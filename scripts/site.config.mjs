@@ -9,8 +9,9 @@ export const SITE = {
 // Orden de las hojas de estilo (se concatenan en este orden, igual que el <head> original)
 export const CSS_FILES = ["bootstrap.css", "font-awesome.min.css", "style.css", "responsive.css", "reposteria-luxury.css"];
 
-// Scripts comunes a todas las páginas (en orden) + los propios de cada página
-export const JS_COMUNES = ["jquery-3.4.1.min.js", "bootstrap.js", "custom.js", "antojos.js"];
+// Scripts comunes a todas las páginas (en orden) + los propios de cada página.
+// Se cargan con defer en el <head>. No se usa jQuery ni el JS de Bootstrap (no hay componentes que lo necesiten).
+export const JS_COMUNES = ["custom.js", "antojos.js"];
 
 export const PAGINAS = [
   {

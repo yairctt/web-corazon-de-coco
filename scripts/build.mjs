@@ -108,7 +108,7 @@ function dockVars(activo) {
 
 async function renderPagina(p, contenido) {
   const scripts = [];
-  for (const s of [...JS_COMUNES, ...(p.scripts || [])]) scripts.push(`  <script src="${await emitirJs(s)}"></script>`);
+  for (const s of [...JS_COMUNES, ...(p.scripts || [])]) scripts.push(`  <script defer src="${await emitirJs(s)}"></script>`);
   const vars = {
     title: p.title,
     description: p.description,
@@ -125,7 +125,7 @@ async function renderPagina(p, contenido) {
       `  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" />`,
     ].join("\n"),
     cssHead: `  <link rel="stylesheet" href="${CSS_PLACEHOLDER}" />`,
-    scriptsHead: "",
+    scriptsHead: scripts.join("\n"),
     headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
     ...(p.vars || {}),
@@ -149,8 +149,6 @@ async function renderPagina(p, contenido) {
   {{> footer}}
 
   {{> whatsapp-float}}
-
-${scripts.join("\n")}
 
   {{> dock}}
 
@@ -213,6 +211,7 @@ for (const s of salidas) {
       collapseWhitespace: true,
       conservativeCollapse: true, // nunca elimina por completo el espacio entre elementos en línea
       removeComments: true,
+      collapseBooleanAttributes: true,
       minifyCSS: true,
       minifyJS: true,
       decodeEntities: false,
