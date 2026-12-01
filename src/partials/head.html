@@ -1,13 +1,22 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-621TZX65NL"></script>
+  <!-- Google tag (gtag.js): la configuración y los eventos se encolan de inmediato en dataLayer;
+       la librería se descarga después de "load", cuando el navegador está libre (no compite con la página). -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { dataLayer.push(arguments); }
     gtag('js', new Date());
     gtag('config', 'G-621TZX65NL');
+    window.addEventListener('load', function () {
+      var cargar = function () {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-621TZX65NL';
+        document.head.appendChild(s);
+      };
+      if ('requestIdleCallback' in window) requestIdleCallback(cargar, { timeout: 3000 }); else setTimeout(cargar, 1500);
+    });
   </script>
 
   <title>{{title}}</title>
@@ -34,6 +43,7 @@
 {{{fontsHead}}}
 {{{cssHead}}}
 {{{scriptsHead}}}
-  <!-- Vercel Web Analytics -->
-  <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
+  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio) -->
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
 {{{headExtra}}}
