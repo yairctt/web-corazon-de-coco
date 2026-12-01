@@ -94,7 +94,7 @@
     if (modalDesc) modalDesc.innerHTML = descripcion;
 
     if (modalActionLink) {
-      const waLink = "https://wa.me/5212881409816?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre);
+      const waLink = "https://wa.me/5212881409816?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
       modalActionLink.href = waLink;
     }
 

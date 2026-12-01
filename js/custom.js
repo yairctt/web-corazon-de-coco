@@ -202,3 +202,27 @@ function cerrarTopBar() {
         } catch (e) {}
     }
 }
+
+// ==========================================================================
+// 5. MEDICIÓN DE CLICS A WHATSAPP (GA4)
+// ==========================================================================
+// Número único del negocio para todos los enlaces wa.me
+window.WHATSAPP_NUMERO = "5212881409816";
+
+// Envía el evento click_whatsapp a GA4 con el origen del clic
+window.trackWa = function(origen) {
+    try {
+        if (typeof window.gtag === 'function') {
+            window.gtag('event', 'click_whatsapp', { origen: origen || 'desconocido' });
+        }
+    } catch (e) {}
+};
+
+// Delegación: cualquier enlace a wa.me (también los generados por JS) dispara trackWa
+// usando su atributo data-wa-origen.
+document.addEventListener('click', function(e) {
+    const enlace = e.target.closest ? e.target.closest('a[href*="wa.me/"]') : null;
+    if (enlace) {
+        window.trackWa(enlace.getAttribute('data-wa-origen'));
+    }
+});

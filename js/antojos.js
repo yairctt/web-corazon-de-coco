@@ -314,7 +314,7 @@ function crearElementosBandejaEnDOM() {
             <span class="cajita-total-label">Total a pagar:</span>
             <span id="cajitaModalTotal" class="cajita-total-val">$0 MXN</span>
           </div>
-          <a id="btnPedirWhatsappCajita" href="#" target="_blank" class="btn-pedir-cajita-wa">
+          <a id="btnPedirWhatsappCajita" href="#" target="_blank" class="btn-pedir-cajita-wa" data-wa-origen="bandeja">
             <i class="fa fa-whatsapp" style="font-size: 1.25rem;"></i> Pedir por WhatsApp
           </a>
         </div>
@@ -425,6 +425,7 @@ function renderizarCajitaModal(items, totalMonto) {
   });
   textoWA += `\nTotal: $${totalMonto} MXN\n`;
   textoWA += `¿Tienen disponibilidad para hoy o mañana? Gracias.`;
+  textoWA += `\n(vía web - bandeja)`;
 
   btnWa.href = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(textoWA)}`;
 }
