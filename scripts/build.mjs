@@ -1,0 +1,189 @@
+// Build del sitio Corazón de Coco: genera dist/ listo para Vercel.
+//   node scripts/build.mjs           -> build de producción
+//   node scripts/build.mjs --rapido  -> igual pero sin minificar HTML (para desarrollo)
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import * as esbuild from "esbuild";
+import { PurgeCSS } from "purgecss";
+import { minify as minificarHtml } from "html-minifier-terser";
+import { SITE, CSS_FILES, JS_COMUNES, PAGINAS } from "./site.config.mjs";
+
+const ROOT = process.cwd();
+const DIST = path.join(ROOT, "dist");
+const SRC = path.join(ROOT, "src");
+const RAPIDO = process.argv.includes("--rapido");
+const t0 = Date.now();
+
+// ---------------------------------------------------------------- utilidades
+const leer = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+const escribir = (p, data) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); };
+const hash = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10);
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Escribe un archivo con hash en dist/assets/<carpeta>/ y devuelve su URL pública. */
+function emitirAsset(carpeta, nombreBase, ext, buf) {
+  const nombre = `${nombreBase}.${hash(buf)}.${ext}`;
+  escribir(path.join(DIST, "assets", carpeta, nombre), buf);
+  return `/assets/${carpeta}/${nombre}`;
+}
+
+function copiarDir(origen, destino, filtro = () => true) {
+  if (!fs.existsSync(origen)) return;
+  for (const e of fs.readdirSync(origen, { withFileTypes: true })) {
+    const o = path.join(origen, e.name), d = path.join(destino, e.name);
+    if (e.isDirectory()) copiarDir(o, d, filtro);
+    else if (filtro(e.name, o)) { fs.mkdirSync(destino, { recursive: true }); fs.copyFileSync(o, d); }
+  }
+}
+
+// Plantillas mínimas: {{> parcial}}, {{{crudo}}}, {{escapado}}
+const parciales = {};
+const parcial = (n) => (parciales[n] ??= leer(path.join(SRC, "partials", `${n}.html`)).replace(/\n$/, ""));
+function render(tpl, vars = {}) {
+  return tpl
+    .replace(/\{\{>\s*([\w-]+)\s*\}\}/g, (_, n) => render(parcial(n), vars))
+    .replace(/\{\{\{\s*([\w-]+)\s*\}\}\}/g, (_, k) => vars[k] ?? "")
+    .replace(/\{\{\s*([\w-]+)\s*\}\}/g, (_, k) => esc(vars[k] ?? ""));
+}
+
+// ---------------------------------------------------------------- 1. limpiar y copiar estáticos
+fs.rmSync(DIST, { recursive: true, force: true });
+copiarDir(path.join(ROOT, "public"), DIST);
+// Fotos WebP actuales con ruta estable /images/<nombre>.webp
+copiarDir(path.join(ROOT, "images"), path.join(DIST, "images"), (n, o) => path.dirname(o) === path.join(ROOT, "images") && n.endsWith(".webp"));
+fs.copyFileSync(path.join(ROOT, "productos.json"), path.join(DIST, "productos.json"));
+
+// ---------------------------------------------------------------- 2. JavaScript (minificado + hash)
+const jsUrls = {};
+const jsFuentes = {};
+async function emitirJs(nombre) {
+  if (jsUrls[nombre]) return jsUrls[nombre];
+  const src = leer(path.join(SRC, "js", nombre));
+  jsFuentes[nombre] = src;
+  const code = nombre.endsWith(".min.js") ? src : (await esbuild.transform(src, { minify: true, target: "es2018", charset: "utf8" })).code;
+  return (jsUrls[nombre] = emitirAsset("js", nombre.replace(/(\.min)?\.js$/, ""), "js", Buffer.from(code)));
+}
+
+// ---------------------------------------------------------------- 3. CSS (concatenado, url() reescritas)
+function cargarCss(nombre) {
+  const dir = path.join(SRC, "css");
+  return leer(path.join(dir, nombre)).replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, q, u) => {
+    if (/^(data:|https?:|\/)/.test(u)) return m;
+    const [limpio, sufijo = ""] = u.split(/(?=[?#])/);
+    const archivo = path.resolve(dir, limpio);
+    if (!fs.existsSync(archivo)) return m; // p. ej. .eot/.svg que el navegador nunca pide
+    const ext = path.extname(archivo).slice(1);
+    const url = emitirAsset(ext.match(/woff2?|ttf|otf/) ? "fonts" : "img", path.basename(archivo, "." + ext), ext, fs.readFileSync(archivo));
+    return `url("${url}${sufijo.replace(/\?[^#]*/, "")}")`;
+  }) + "\n";
+}
+const cssCrudo = CSS_FILES.map(cargarCss).join("\n");
+const CSS_PLACEHOLDER = "/__CSS_BUNDLE__";
+
+// ---------------------------------------------------------------- 4. páginas
+function dockVars(activo) {
+  return { dock_inicio: activo === "inicio" ? " active" : "", dock_disenar: activo === "disenar" ? " active" : "", dock_catalogo: activo === "catalogo" ? " active" : "", dock_menu: activo === "menu" ? " active" : "" };
+}
+
+async function renderPagina(p, contenido) {
+  const scripts = [];
+  for (const s of [...JS_COMUNES, ...(p.scripts || [])]) scripts.push(`  <script src="${await emitirJs(s)}"></script>`);
+  const vars = {
+    title: p.title,
+    description: p.description,
+    canonical: SITE.url + p.ruta,
+    ogType: p.ogType || "website",
+    ogImage: SITE.url + (p.ogImage?.path || SITE.ogImage.path),
+    ogImageWidth: p.ogImage?.width || SITE.ogImage.width,
+    ogImageHeight: p.ogImage?.height || SITE.ogImage.height,
+    ogImageAlt: p.ogImage?.alt || SITE.ogImage.alt,
+    twitterCard: "summary_large_image",
+    fontsHead: [
+      `  <link rel="preconnect" href="https://fonts.googleapis.com" />`,
+      `  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />`,
+      `  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" />`,
+    ].join("\n"),
+    cssHead: `  <link rel="stylesheet" href="${CSS_PLACEHOLDER}" />`,
+    scriptsHead: "",
+    headExtra: (p.headExtra || []).map((n) => "  " + parcial(n)).join("\n"),
+    ...dockVars(p.dock),
+  };
+  return render(
+    `<!DOCTYPE html>
+<html lang="es">
+
+<head>
+{{> head}}
+</head>
+
+<body>
+
+  {{> topbar}}
+
+  {{> header}}
+
+  ${contenido}
+
+  {{> footer}}
+
+  {{> whatsapp-float}}
+
+${scripts.join("\n")}
+
+  {{> dock}}
+
+  {{> drawer}}
+
+</body>
+
+</html>
+`, vars);
+}
+
+const salidas = []; // { archivo, html }
+for (const p of PAGINAS) {
+  const contenido = leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim();
+  salidas.push({ archivo: `${p.archivo}.html`, html: await renderPagina(p, contenido) });
+}
+
+// ---------------------------------------------------------------- 5. purgar, minificar y emitir CSS
+const purgado = await new PurgeCSS().purge({
+  content: [
+    ...salidas.map((s) => ({ raw: s.html, extension: "html" })),
+    ...Object.values(jsFuentes).map((raw) => ({ raw, extension: "js" })),
+  ],
+  css: [{ raw: cssCrudo }],
+  fontFace: false,
+  keyframes: false,
+  variables: false,
+  safelist: {
+    // estados que se agregan por JS o por interacción
+    standard: ["open", "show", "active", "activa", "has-items", "top-bar-hidden", "modal-open-scroll-lock", "d-none",
+      "rebanada-agotada", "hot", "fade", "collapse", "collapsing", "disabled"],
+    greedy: [/^modal/, /^boutique-modal/, /^cajita/, /^bandeja/, /^antojo-toast/],
+  },
+});
+const cssMin = (await esbuild.transform(purgado[0].css, { loader: "css", minify: true, charset: "utf8" })).code;
+const cssUrl = emitirAsset("css", "site", "css", Buffer.from(cssMin));
+
+// ---------------------------------------------------------------- 6. HTML final
+for (const s of salidas) {
+  let html = s.html.replace(CSS_PLACEHOLDER, cssUrl);
+  if (!RAPIDO) {
+    html = await minificarHtml(html, {
+      collapseWhitespace: true,
+      conservativeCollapse: true, // nunca elimina por completo el espacio entre elementos en línea
+      removeComments: true,
+      minifyCSS: true,
+      minifyJS: true,
+      decodeEntities: false,
+    });
+  }
+  escribir(path.join(DIST, s.archivo), html);
+}
+
+const kb = (n) => (n / 1024).toFixed(1) + " KB";
+console.log(`Build listo en ${Date.now() - t0} ms -> dist/`);
+console.log(`  CSS: ${kb(Buffer.byteLength(cssCrudo))} -> purgado+minificado ${kb(Buffer.byteLength(cssMin))}`);
+console.log(`  Páginas: ${salidas.length}`);
