@@ -123,3 +123,14 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 - Los archivos de `/assets/` llevan un hash en el nombre (por ejemplo `site.3f9a1c2b7e.css`) y se cachean
   1 año: al cambiar el contenido cambia el nombre, así que no hay que invalidar nada a mano.
 - `/images/` tiene nombres estables y se cachea 1 semana.
+
+## Analítica
+
+- **Google Analytics 4** (`G-621TZX65NL`): la configuración está en `src/partials/head.html`. Para no
+  frenar la carga en teléfonos lentos, la librería se descarga en la primera interacción (scroll, toque,
+  tecla) o a los 4 segundos; los eventos ocurridos antes quedan en cola y se envían igual.
+- Cada clic a WhatsApp envía el evento `click_whatsapp` con el parámetro `origen`
+  (flotante, footer, menu, bandeja, cotizador, catalogo, producto, contacto). En GA4 hay que registrar
+  `origen` como dimensión personalizada de evento para verlo en los informes.
+- **Vercel Web Analytics** usa `/_vercel/insights/script.js`: debe estar activado en el proyecto de Vercel
+  (pestaña *Analytics*). En local esa ruta responde vacía.

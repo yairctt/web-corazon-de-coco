@@ -2,21 +2,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
   <!-- Google tag (gtag.js): la configuración y los eventos se encolan de inmediato en dataLayer;
-       la librería se descarga después de "load", cuando el navegador está libre (no compite con la página). -->
+       la librería se descarga en la primera interacción (scroll, toque, tecla, ratón) o a los 4 s de
+       cargar la página, lo que ocurra antes, para no competir con la carga en teléfonos lentos. -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { dataLayer.push(arguments); }
     gtag('js', new Date());
     gtag('config', 'G-621TZX65NL');
-    window.addEventListener('load', function () {
-      var cargar = function () {
+    (function () {
+      var hecho = false, eventos = ['scroll', 'pointerdown', 'keydown', 'touchstart', 'mousemove'];
+      function cargar() {
+        if (hecho) return;
+        hecho = true;
+        eventos.forEach(function (e) { window.removeEventListener(e, cargar); });
         var s = document.createElement('script');
         s.async = true;
         s.src = 'https://www.googletagmanager.com/gtag/js?id=G-621TZX65NL';
         document.head.appendChild(s);
-      };
-      if ('requestIdleCallback' in window) requestIdleCallback(cargar, { timeout: 3000 }); else setTimeout(cargar, 1500);
-    });
+      }
+      eventos.forEach(function (e) { window.addEventListener(e, cargar, { once: true, passive: true }); });
+      window.addEventListener('load', function () { setTimeout(cargar, 4000); });
+    })();
   </script>
 
   <title>{{title}}</title>
