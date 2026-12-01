@@ -15,7 +15,7 @@ const ANTOJOS_BASE = [
     nombre: "Cheesecake Helado de Oreo",
     descripcion: "Cremosa base tipo helado con galletas Oreo crujientes.",
     precio: 60,
-    imagen: "images/postre.png",
+    imagen: "images/postre.webp",
     badge: "Más vendido",
     esHot: true,
     disponible: true
@@ -25,7 +25,7 @@ const ANTOJOS_BASE = [
     nombre: "Cheesecake con Fresas",
     descripcion: "Queso crema suave con fresas frescas maceradas al momento.",
     precio: 65,
-    imagen: "images/chesscake_con_fresas.png",
+    imagen: "images/chesscake_con_fresas.webp",
     badge: "Gourmet",
     esHot: false,
     disponible: true
@@ -35,7 +35,7 @@ const ANTOJOS_BASE = [
     nombre: "Rebanada Red Velvet",
     descripcion: "Bizcocho de terciopelo rojo con frosting tradicional de queso crema.",
     precio: 60,
-    imagen: "images/clasico_red_velvet.png",
+    imagen: "images/clasico_red_velvet.webp",
     badge: "Clásico",
     esHot: true,
     disponible: true
@@ -45,7 +45,7 @@ const ANTOJOS_BASE = [
     nombre: "Pastel Matilda Triple Chocolate",
     descripcion: "Tres capas de chocolate fudge húmedo e intenso.",
     precio: 65,
-    imagen: "images/pastel_matilda.png",
+    imagen: "images/pastel_matilda.webp",
     badge: "Especial",
     esHot: true,
     disponible: true
@@ -55,7 +55,7 @@ const ANTOJOS_BASE = [
     nombre: "Pay de Queso Cremoso",
     descripcion: "Receta horneada sobre base crujiente de galleta de mantequilla.",
     precio: 50,
-    imagen: "images/pay_de_queso.png",
+    imagen: "images/pay_de_queso.webp",
     badge: "Tradicional",
     esHot: false,
     disponible: true
@@ -65,7 +65,7 @@ const ANTOJOS_BASE = [
     nombre: "Carlota de Limón Helada",
     descripcion: "Capas de crema cítrica refrescante y galleta María.",
     precio: 45,
-    imagen: "images/postres_enteros.png",
+    imagen: "images/postres_enteros.webp",
     badge: "Cítrico",
     esHot: false,
     disponible: true
@@ -75,7 +75,7 @@ const ANTOJOS_BASE = [
     nombre: "Chocoflan Tradicional",
     descripcion: "Pastel de chocolate esponjoso con flan napolitano horneado.",
     precio: 50,
-    imagen: "images/chocofl.png",
+    imagen: "images/chocofl.webp",
     badge: "Dos en uno",
     esHot: false,
     disponible: true
@@ -85,7 +85,7 @@ const ANTOJOS_BASE = [
     nombre: "Brownie con Chispas",
     descripcion: "Horneado con nuez y trozos de chocolate semi-amargo.",
     precio: 35,
-    imagen: "images/brownie.png",
+    imagen: "images/brownie.webp",
     badge: "Horneado hoy",
     esHot: false,
     disponible: true
@@ -95,7 +95,7 @@ const ANTOJOS_BASE = [
     nombre: "Copa de Fresas con Brillo",
     descripcion: "Fresas seleccionadas cubiertas de chocolate y acabado comestible.",
     precio: 85,
-    imagen: "images/fresas_con_brillo.png",
+    imagen: "images/fresas_con_brillo.webp",
     badge: "Exclusivo",
     esHot: false,
     disponible: true
@@ -105,7 +105,7 @@ const ANTOJOS_BASE = [
     nombre: "Mini Pastel Cumple-mes",
     descripcion: "Porción para 1-2 personas. Vainilla húmeda con avellana.",
     precio: 180,
-    imagen: "images/pastel_2_meses.png",
+    imagen: "images/pastel_2_meses.webp",
     badge: "Para compartir",
     esHot: true,
     disponible: true
@@ -115,12 +115,18 @@ const ANTOJOS_BASE = [
 let catalogoAntojos = [];
 let bandejaAntojos = {};
 
+// Las fotos se migraron de PNG a WebP: corrige rutas antiguas guardadas en localStorage
+function migrarRutaImagen(ruta) {
+  return typeof ruta === "string" ? ruta.replace(/^(images\/[^/]+)\.png$/, "$1.webp") : ruta;
+}
+
 // Cargar catálogo desde localStorage o inicializar con base
 function cargarCatalogoAntojos() {
   try {
     const guardado = localStorage.getItem("corazon_catalogo_antojos_v2");
     if (guardado) {
       catalogoAntojos = JSON.parse(guardado);
+      catalogoAntojos.forEach(item => { item.imagen = migrarRutaImagen(item.imagen); });
     } else {
       catalogoAntojos = JSON.parse(JSON.stringify(ANTOJOS_BASE));
     }
@@ -142,6 +148,7 @@ function cargarBandejaStorage() {
     const guardado = localStorage.getItem("corazon_bandeja_antojos");
     if (guardado) {
       bandejaAntojos = JSON.parse(guardado);
+      Object.values(bandejaAntojos).forEach(item => { item.imagen = migrarRutaImagen(item.imagen); });
     }
   } catch (e) {
     bandejaAntojos = {};
@@ -183,7 +190,7 @@ function renderizarGridAntojos() {
   const contenedor = document.getElementById("gridAntojos");
   if (!contenedor) return;
 
-  contenedor.innerHTML = catalogoAntojos.map(item => {
+  contenedor.innerHTML = catalogoAntojos.map((item, idx) => {
     const estaDisponible = item.disponible !== false;
     const badgeClass = item.esHot ? "rebanada-badge hot" : "rebanada-badge";
     const statusOverlay = estaDisponible ? "" : `
@@ -200,7 +207,7 @@ function renderizarGridAntojos() {
           <span class="${badgeClass}">${item.badge || 'Del día'}</span>
           
           <div class="pastry-circle-frame compact">
-            <img src="${item.imagen}" alt="${item.nombre}" loading="lazy">
+            <img src="${item.imagen}" alt="${item.nombre}" width="500" height="500"${idx === 0 ? '' : ' loading="lazy"'}>
           </div>
           
           <div class="rebanada-info">
@@ -395,7 +402,7 @@ function renderizarCajitaModal(items, totalMonto) {
 
   body.innerHTML = items.map(item => `
     <div class="cajita-item-row">
-      <img src="${item.imagen}" alt="${item.nombre}" class="cajita-item-img">
+      <img src="${item.imagen}" alt="${item.nombre}" class="cajita-item-img" width="500" height="500" loading="lazy">
       <div class="cajita-item-det">
         <div class="cajita-item-nombre">${item.nombre}</div>
         <div class="cajita-item-precio">$${item.precio} c/u &bull; Subtotal: $${item.precio * item.qty}</div>
@@ -526,16 +533,16 @@ function crearModalAdminEnDOM() {
               </div>
               <div class="col-12 mb-2">
                 <select id="nuevaFoto" class="form-control form-control-sm">
-                  <option value="images/postre.png">Foto: Cheesecake Oreo</option>
-                  <option value="images/chesscake_con_fresas.png">Foto: Cheesecake Fresas</option>
-                  <option value="images/clasico_red_velvet.png">Foto: Red Velvet</option>
-                  <option value="images/pastel_matilda.png">Foto: Chocolate Matilda</option>
-                  <option value="images/pay_de_queso.png">Foto: Pay de Queso</option>
-                  <option value="images/postres_enteros.png">Foto: Carlota de Limón</option>
-                  <option value="images/chocofl.png">Foto: Chocoflan</option>
-                  <option value="images/brownie.png">Foto: Brownies</option>
-                  <option value="images/fresas_con_brillo.png">Foto: Fresas preparadas</option>
-                  <option value="images/cupcakes_happy.png">Foto: Cupcakes</option>
+                  <option value="images/postre.webp">Foto: Cheesecake Oreo</option>
+                  <option value="images/chesscake_con_fresas.webp">Foto: Cheesecake Fresas</option>
+                  <option value="images/clasico_red_velvet.webp">Foto: Red Velvet</option>
+                  <option value="images/pastel_matilda.webp">Foto: Chocolate Matilda</option>
+                  <option value="images/pay_de_queso.webp">Foto: Pay de Queso</option>
+                  <option value="images/postres_enteros.webp">Foto: Carlota de Limón</option>
+                  <option value="images/chocofl.webp">Foto: Chocoflan</option>
+                  <option value="images/brownie.webp">Foto: Brownies</option>
+                  <option value="images/fresas_con_brillo.webp">Foto: Fresas preparadas</option>
+                  <option value="images/cupcakes_happy.webp">Foto: Cupcakes</option>
                 </select>
               </div>
               <div class="col-12">
@@ -630,7 +637,7 @@ function renderizarAdminItemsList() {
     const isDisp = item.disponible !== false;
     return `
       <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #fcf9f5; border-radius: 12px; border: 1px solid #eee; gap: 10px;">
-        <img src="${item.imagen}" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover;">
+        <img src="${item.imagen}" alt="" width="38" height="38" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover;">
         <div style="flex-grow: 1;">
           <div style="font-weight: 700; font-size: 0.88rem; color: #2E4057;">${item.nombre}</div>
           <div style="font-size: 0.78rem; color: #777;">
