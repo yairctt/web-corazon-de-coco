@@ -389,7 +389,7 @@ function renderizarCajitaModal(items, totalMonto) {
         <i class="fa fa-shopping-basket" style="font-size: 2.8rem; color: #D6C7BE; margin-bottom: 14px;"></i>
         <h5 style="color: var(--c-brand-dark, #2E4057); font-weight: 700; margin-bottom: 8px;">Tu bandeja está vacía</h5>
         <p style="color: #777; font-size: 0.92rem; margin-bottom: 18px;">Agrega una o más rebanadas frescas para continuar con tu pedido.</p>
-        <a href="index.html#antojos" onclick="cerrarModalCajita()" class="btn-primary-custom" style="font-size: 0.88rem; padding: 9px 22px; text-decoration: none;">
+        <a href="/#antojos" onclick="cerrarModalCajita()" class="btn-primary-custom" style="font-size: 0.88rem; padding: 9px 22px; text-decoration: none;">
           <i class="fa fa-cutlery mr-1"></i> Ver Rebanadas de Hoy
         </a>
       </div>
