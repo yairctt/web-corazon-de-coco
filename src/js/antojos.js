@@ -7,121 +7,25 @@
 
 const WHATSAPP_PHONE = "5212881409816";
 
-// Catálogo base de porciones individuales y antojitos del día (fotos reales circulares)
-const ANTOJOS_BASE = [
-  {
-    id: "cheesecake-oreo",
-    nombre: "Cheesecake Helado de Oreo",
-    descripcion: "Cremosa base tipo helado con galletas Oreo crujientes.",
-    precio: 60,
-    imagen: "images/postre.webp",
-    badge: "Más vendido",
-    esHot: true,
-    disponible: true
-  },
-  {
-    id: "cheesecake-fresas",
-    nombre: "Cheesecake con Fresas",
-    descripcion: "Queso crema suave con fresas frescas maceradas al momento.",
-    precio: 65,
-    imagen: "images/chesscake_con_fresas.webp",
-    badge: "Gourmet",
-    esHot: false,
-    disponible: true
-  },
-  {
-    id: "red-velvet",
-    nombre: "Rebanada Red Velvet",
-    descripcion: "Bizcocho de terciopelo rojo con frosting tradicional de queso crema.",
-    precio: 60,
-    imagen: "images/clasico_red_velvet.webp",
-    badge: "Clásico",
-    esHot: true,
-    disponible: true
-  },
-  {
-    id: "pastel-matilda",
-    nombre: "Pastel Matilda Triple Chocolate",
-    descripcion: "Tres capas de chocolate fudge húmedo e intenso.",
-    precio: 65,
-    imagen: "images/pastel_matilda.webp",
-    badge: "Especial",
-    esHot: true,
-    disponible: true
-  },
-  {
-    id: "pay-queso",
-    nombre: "Pay de Queso Cremoso",
-    descripcion: "Receta horneada sobre base crujiente de galleta de mantequilla.",
-    precio: 50,
-    imagen: "images/pay_de_queso.webp",
-    badge: "Tradicional",
-    esHot: false,
-    disponible: true
-  },
-  {
-    id: "carlota-limon",
-    nombre: "Carlota de Limón Helada",
-    descripcion: "Capas de crema cítrica refrescante y galleta María.",
-    precio: 45,
-    imagen: "images/postres_enteros.webp",
-    badge: "Cítrico",
-    esHot: false,
-    disponible: true
-  },
-  {
-    id: "chocoflan",
-    nombre: "Chocoflan Tradicional",
-    descripcion: "Pastel de chocolate esponjoso con flan napolitano horneado.",
-    precio: 50,
-    imagen: "images/chocofl.webp",
-    badge: "Dos en uno",
-    esHot: false,
-    disponible: true
-  },
-  {
-    id: "brownie-chispas",
-    nombre: "Brownie con Chispas",
-    descripcion: "Horneado con nuez y trozos de chocolate semi-amargo.",
-    precio: 35,
-    imagen: "images/brownie.webp",
-    badge: "Horneado hoy",
-    esHot: false,
-    disponible: true
-  },
-  {
-    id: "fresas-brillo",
-    nombre: "Copa de Fresas con Brillo",
-    descripcion: "Fresas seleccionadas cubiertas de chocolate y acabado comestible.",
-    precio: 85,
-    imagen: "images/fresas_con_brillo.webp",
-    badge: "Exclusivo",
-    esHot: false,
-    disponible: true
-  },
-  {
-    id: "mini-pastel-2m",
-    nombre: "Mini Pastel Cumple-mes",
-    descripcion: "Porción para 1-2 personas. Vainilla húmeda con avellana.",
-    precio: 180,
-    imagen: "images/pastel_2_meses.webp",
-    badge: "Para compartir",
-    esHot: true,
-    disponible: true
-  }
-];
-
 let catalogoAntojos = [];
 let bandejaAntojos = {};
 
-// Las fotos se migraron de PNG a WebP: corrige rutas antiguas guardadas en localStorage
+// Corrige rutas antiguas guardadas en localStorage: .png -> .webp y relativas -> absolutas
 function migrarRutaImagen(ruta) {
-  return typeof ruta === "string" ? ruta.replace(/^(images\/[^/]+)\.png$/, "$1.webp") : ruta;
+  if (typeof ruta !== "string") return ruta;
+  return ruta.replace(/^\/?(images\/[^/]+)\.png$/, "/$1.webp").replace(/^images\//, "/images/");
 }
 
-// El catálogo del día viene del código (ya no hay panel admin); se borra el que guardaba el panel anterior
+// Las rebanadas del día vienen pre-renderizadas en el HTML (data/antojos.json -> build).
+// Se leen de los atributos data-* de cada tarjeta. Se borra el catálogo que guardaba el panel admin anterior.
 function cargarCatalogoAntojos() {
-  catalogoAntojos = JSON.parse(JSON.stringify(ANTOJOS_BASE));
+  catalogoAntojos = [...document.querySelectorAll("[data-antojo-id]")].map(card => ({
+    id: card.dataset.antojoId,
+    nombre: card.dataset.nombre,
+    precio: Number(card.dataset.precio),
+    imagen: card.dataset.imagen,
+    disponible: !card.classList.contains("rebanada-agotada")
+  }));
   try { localStorage.removeItem("corazon_catalogo_antojos_v2"); } catch (e) {}
 }
 
@@ -148,69 +52,10 @@ function guardarBandejaStorage() {
 document.addEventListener("DOMContentLoaded", () => {
   cargarCatalogoAntojos();
   cargarBandejaStorage();
-  renderizarGridAntojos();
   crearElementosBandejaEnDOM();
   actualizarUIBandeja();
 
 });
-
-// Renderizar tarjetas de rebanadas en el Store
-function renderizarGridAntojos() {
-  const contenedor = document.getElementById("gridAntojos");
-  if (!contenedor) return;
-
-  contenedor.innerHTML = catalogoAntojos.map((item, idx) => {
-    const estaDisponible = item.disponible !== false;
-    const badgeClass = item.esHot ? "rebanada-badge hot" : "rebanada-badge";
-    const statusOverlay = estaDisponible ? "" : `
-      <div style="position: absolute; inset: 0; background: rgba(255,255,255,0.88); border-radius: 20px; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
-        <span style="background: #2E4057; color: #FFF; font-weight: 700; font-size: 0.8rem; padding: 5px 14px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">Agotado por hoy</span>
-        <p style="color: #666; font-size: 0.78rem; margin-top: 5px; margin-bottom: 0;">Horneamos más pronto</p>
-      </div>
-    `;
-
-    return `
-      <div class="col-6 col-md-4 col-lg-3 mb-3 d-flex rebanada-col">
-        <div class="rebanada-card w-100 ${estaDisponible ? '' : 'rebanada-agotada'}" style="position: relative;">
-          ${statusOverlay}
-          <span class="${badgeClass}">${item.badge || 'Del día'}</span>
-          
-          <div class="pastry-circle-frame compact">
-            <img src="${item.imagen}" alt="${item.nombre}" width="500" height="500"${idx === 0 ? '' : ' loading="lazy"'}>
-          </div>
-          
-          <div class="rebanada-info">
-            <h3 class="rebanada-name">${item.nombre}</h3>
-            <p class="rebanada-desc">${item.descripcion}</p>
-          </div>
-
-          <div class="rebanada-footer">
-            <div class="rebanada-price-row">
-              <div class="rebanada-price">$${item.precio} <span>MXN</span></div>
-              ${estaDisponible ? `
-                <div class="qty-control" id="qty-wrapper-${item.id}">
-                  <button type="button" class="qty-btn" onclick="cambiarQtyCard('${item.id}', -1)" aria-label="Disminuir">-</button>
-                  <span class="qty-val" id="qty-val-${item.id}">1</span>
-                  <button type="button" class="qty-btn" onclick="cambiarQtyCard('${item.id}', 1)" aria-label="Aumentar">+</button>
-                </div>
-              ` : `<span style="font-size: 0.85rem; color: #888; font-weight: 600;">Agotado</span>`}
-            </div>
-
-            ${estaDisponible ? `
-              <button type="button" class="btn-add-antojo" onclick="agregarAlCarritoCard('${item.id}')">
-                <i class="fa fa-shopping-basket"></i> Agregar a mi pedido
-              </button>
-            ` : `
-              <button type="button" class="btn-add-antojo" disabled style="opacity: 0.5; cursor: not-allowed; background: #999;">
-                No disponible hoy
-              </button>
-            `}
-          </div>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
 
 window.cambiarQtyCard = function(id, delta) {
   const span = document.getElementById(`qty-val-${id}`);

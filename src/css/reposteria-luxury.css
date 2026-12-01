@@ -2538,3 +2538,43 @@ body.modal-open-scroll-lock {
   cursor: default;
   user-select: none;
 }
+
+/* ==========================================================================
+   PÁGINAS DE PRODUCTO (/catalogo/<categoria>/<producto>) Y TARJETAS-ENLACE
+   ========================================================================== */
+a.boutique-product-card,
+a.boutique-product-card:hover,
+a.boutique-product-card:focus {
+  color: inherit;
+  text-decoration: none;
+}
+
+.producto-breadcrumb a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.producto-detalle-img {
+  width: 320px !important;
+  height: 320px !important;
+}
+
+.producto-detalle-nota {
+  color: #555;
+  font-size: 0.92rem;
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+@media (max-width: 767.98px) {
+  .producto-detalle-img {
+    width: 260px !important;
+    height: 260px !important;
+  }
+  .producto-detalle .boutique-modal-desc,
+  .producto-detalle-nota,
+  .producto-detalle .boutique-modal-actions {
+    text-align: center;
+  }
+}

@@ -7,7 +7,9 @@ import crypto from "node:crypto";
 import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
+import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, PAGINAS } from "./site.config.mjs";
+import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, rutaAbs } from "./lib/contenido.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
@@ -52,7 +54,25 @@ fs.rmSync(DIST, { recursive: true, force: true });
 copiarDir(path.join(ROOT, "public"), DIST);
 // Fotos WebP actuales con ruta estable /images/<nombre>.webp
 copiarDir(path.join(ROOT, "images"), path.join(DIST, "images"), (n, o) => path.dirname(o) === path.join(ROOT, "images") && n.endsWith(".webp"));
-fs.copyFileSync(path.join(ROOT, "productos.json"), path.join(DIST, "productos.json"));
+
+// Datos
+const antojos = JSON.parse(leer(path.join(ROOT, "data", "antojos.json")));
+const catalogo = prepararCatalogo(JSON.parse(leer(path.join(ROOT, "productos.json"))));
+
+/** HTML de una foto de producto. */
+function img(ruta, { alt, lazy = true } = {}) {
+  return `<img src="${rutaAbs(ruta)}" alt="${esc(alt)}" width="500" height="500"${lazy ? ' loading="lazy"' : ""}>`;
+}
+
+// Imagen para redes sociales de cada producto (JPEG 500x500, ruta estable /images/og/<nombre>.jpg)
+for (const p of catalogo) {
+  const base = path.basename(p.imagen, path.extname(p.imagen));
+  p.ogImagen = `/images/og/${base}.jpg`;
+  const destino = path.join(DIST, p.ogImagen);
+  if (fs.existsSync(destino)) continue; // dos productos pueden compartir foto
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  await sharp(path.join(ROOT, p.imagen)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
+}
 
 // ---------------------------------------------------------------- 2. JavaScript (minificado + hash)
 const jsUrls = {};
@@ -98,7 +118,7 @@ async function renderPagina(p, contenido) {
     ogImageWidth: p.ogImage?.width || SITE.ogImage.width,
     ogImageHeight: p.ogImage?.height || SITE.ogImage.height,
     ogImageAlt: p.ogImage?.alt || SITE.ogImage.alt,
-    twitterCard: "summary_large_image",
+    twitterCard: p.twitterCard || "summary_large_image",
     fontsHead: [
       `  <link rel="preconnect" href="https://fonts.googleapis.com" />`,
       `  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />`,
@@ -106,8 +126,9 @@ async function renderPagina(p, contenido) {
     ].join("\n"),
     cssHead: `  <link rel="stylesheet" href="${CSS_PLACEHOLDER}" />`,
     scriptsHead: "",
-    headExtra: (p.headExtra || []).map((n) => "  " + parcial(n)).join("\n"),
+    headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
+    ...(p.vars || {}),
   };
   return render(
     `<!DOCTYPE html>
@@ -141,11 +162,28 @@ ${scripts.join("\n")}
 `, vars);
 }
 
-const salidas = []; // { archivo, html }
+// Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{catalogo}}})
+const contenidoGenerado = { antojos: renderAntojos(antojos, img), catalogo: renderCatalogo(catalogo, img) };
+
+const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
   const contenido = leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim();
-  salidas.push({ archivo: `${p.archivo}.html`, html: await renderPagina(p, contenido) });
+  salidas.push({ archivo: `${p.archivo}.html`, ruta: p.ruta, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
 }
+
+// Una página estática por producto: /catalogo/<categoria>/<slug>
+for (const item of catalogo) {
+  const { contenido, meta } = paginaProducto(item, catalogo, img, SITE);
+  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+}
+
+// sitemap.xml con todas las URLs
+const hoy = new Date().toISOString().slice(0, 10);
+escribir(path.join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${salidas.map((s) => `  <url><loc>${SITE.url}${s.ruta}</loc><lastmod>${hoy}</lastmod></url>`).join("\n")}
+</urlset>
+`);
 
 // ---------------------------------------------------------------- 5. purgar, minificar y emitir CSS
 const purgado = await new PurgeCSS().purge({

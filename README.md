@@ -48,6 +48,54 @@ dist/           salida del build (no se sube a git)
 ```
 
 - **Cambiar un texto de una página**: edita `src/pages/<página>.html`.
+- **Rebanadas del día y catálogo**: ver las dos secciones siguientes.
+
+## Actualizar las "Rebanadas del Día" (`data/antojos.json`)
+
+Las rebanadas se generan en el HTML durante el build a partir de `data/antojos.json`
+(Google y las vistas previas de WhatsApp las ven aunque no haya JavaScript). Cada rebanada es un objeto:
+
+```json
+{
+  "id": "red-velvet",
+  "nombre": "Rebanada Red Velvet",
+  "descripcion": "Bizcocho de terciopelo rojo con frosting tradicional de queso crema.",
+  "precio": 60,
+  "imagen": "images/clasico_red_velvet.webp",
+  "badge": "Clásico",
+  "esHot": true,
+  "disponible": true
+}
+```
+
+| Campo | Para qué sirve |
+|---|---|
+| `id` | Identificador único, sin espacios ni acentos (se usa en la bandeja del cliente). No lo cambies en una rebanada existente. |
+| `nombre`, `descripcion` | Textos de la tarjeta. |
+| `precio` | Precio en MXN, solo el número. |
+| `imagen` | Foto en `images/` (formato `.webp`). |
+| `badge` | Etiqueta pequeña ("Más vendido", "Nuevo"…). |
+| `esHot` | `true` resalta la etiqueta. |
+| `disponible` | `false` muestra la tarjeta como "Agotado por hoy" y desactiva el botón. |
+
+Pasos para cambiar precios o disponibilidad:
+
+1. Abre `data/antojos.json` en VS Code y edita los valores (respeta comas y comillas: VS Code marca en rojo si el JSON queda mal).
+2. `npm run dev` y revisa <http://localhost:3000>.
+3. Publica con `git add -A`, `git commit -m "Rebanadas del día"` y `git push origin main`. Vercel publica en 1–2 minutos.
+
+## Catálogo y páginas de producto (`productos.json`)
+
+`productos.json` agrupa los productos por categoría (`nombre`, `imagen`, `descripcion`, `etiqueta` opcional).
+El build genera con él la galería de `/product` y **una página por producto** en
+`/catalogo/<categoria>/<producto>` (con su título, descripción, imagen para redes y datos estructurados),
+además de `sitemap.xml`.
+
+- La dirección de cada página sale del nombre (por ejemplo "Pastel Dragon Ball" → `/catalogo/pasteles/pastel-dragon-ball`).
+  Si dos productos de la misma categoría tienen el mismo nombre, al segundo se le añade `-2`.
+- **Cambiar el nombre de un producto cambia su URL.** Si la página ya estaba publicada, agrega una redirección
+  de la URL vieja a la nueva en `vercel.json` (sección `redirects`) para no perder visitas de Google.
+- La función `/api/chat` también lee `productos.json`.
 - **Cambiar header, footer, menú o dock**: edita el parcial correspondiente en `src/partials/` (se aplica a todas las páginas).
 - **Cambiar título o descripción SEO**: `scripts/site.config.mjs`.
 
