@@ -8,7 +8,7 @@ export const SITE = {
 
 // Orden de las hojas de estilo (se concatenan en este orden, igual que el <head> original).
 // "@iconos" = CSS de Font Awesome generado por scripts/lib/iconos.mjs (fuente de métricas + sprite SVG).
-export const CSS_FILES = ["bootstrap.css", "@iconos", "style.css", "responsive.css", "reposteria-luxury.css"];
+export const CSS_FILES = ["fuentes.css", "bootstrap.css", "@iconos", "style.css", "responsive.css", "reposteria-luxury.css"];
 
 // Scripts comunes a todas las páginas (en orden) + los propios de cada página.
 // Se cargan con defer en el <head>. No se usa jQuery ni el JS de Bootstrap (no hay componentes que lo necesiten).
@@ -54,3 +54,6 @@ export const PAGINAS = [
     dock: "menu",
   },
 ];
+
+// Fuentes que se precargan en el <head> (la del H1: Dancing Script)
+export const FUENTES_PRECARGA = ["dancing-script-latin.woff2"];

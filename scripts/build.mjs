@@ -8,7 +8,7 @@ import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
-import { SITE, CSS_FILES, JS_COMUNES, PAGINAS } from "./site.config.mjs";
+import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA } from "./site.config.mjs";
 import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, rutaAbs } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
 
@@ -108,9 +108,11 @@ function cargarCss(nombre) {
     if (!fs.existsSync(archivo)) return m; // p. ej. .eot/.svg que el navegador nunca pide
     const ext = path.extname(archivo).slice(1);
     const url = emitirAsset(ext.match(/woff2?|ttf|otf/) ? "fonts" : "img", path.basename(archivo, "." + ext), ext, fs.readFileSync(archivo));
+    assetsCss[path.basename(archivo)] = url;
     return `url("${url}${sufijo.replace(/\?[^#]*/, "")}")`;
   }) + "\n";
 }
+const assetsCss = {}; // nombre de archivo -> URL con hash (p. ej. para precargar fuentes)
 const cssCrudo = CSS_FILES.map((f) => (f === "@iconos" ? iconos.css(iconosUsados) : cargarCss(f))).join("\n");
 const CSS_PLACEHOLDER = "/__CSS_BUNDLE__";
 
@@ -132,11 +134,8 @@ async function renderPagina(p, contenido) {
     ogImageHeight: p.ogImage?.height || SITE.ogImage.height,
     ogImageAlt: p.ogImage?.alt || SITE.ogImage.alt,
     twitterCard: p.twitterCard || "summary_large_image",
-    fontsHead: [
-      `  <link rel="preconnect" href="https://fonts.googleapis.com" />`,
-      `  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />`,
-      `  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" />`,
-    ].join("\n"),
+    // Fuente del H1 (Dancing Script) precargada; las @font-face están en el CSS (src/css/fuentes.css)
+    fontsHead: FUENTES_PRECARGA.map((f) => `  <link rel="preload" href="${assetsCss[f]}" as="font" type="font/woff2" crossorigin />`).join("\n"),
     cssHead: `  <link rel="stylesheet" href="${CSS_PLACEHOLDER}" />`,
     scriptsHead: scripts.join("\n"),
     headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
