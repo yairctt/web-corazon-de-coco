@@ -36,7 +36,7 @@
 
         // Si ya no quedan menús ni modales abiertos en pantalla, liberar completamente el scroll
         const hayOverlaysAbiertos = document.querySelector(
-            ".cajita-modal-overlay.open, .app-drawer-overlay.open, .boutique-modal.show, #adminModalOverlay.open"
+            ".cajita-modal-overlay.open, .app-drawer-overlay.open, .boutique-modal.show"
         );
 
         if (!hayOverlaysAbiertos || scrollLockCount === 0) {
@@ -108,9 +108,6 @@ document.addEventListener("DOMContentLoaded", function() {
             }
             if (typeof window.cerrarModalCajita === "function") {
                 window.cerrarModalCajita();
-            }
-            if (typeof window.cerrarModalAdmin === "function") {
-                window.cerrarModalAdmin();
             }
             if (typeof window.cerrarModal === "function") {
                 window.cerrarModal();
