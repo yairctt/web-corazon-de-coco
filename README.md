@@ -24,7 +24,8 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Compila y abre un servidor local en <http://localhost:3000> (si el puerto está ocupado usa el siguiente: 3001, 3002…). Recompila solo al guardar cualquier archivo de `src/`, `data/`, `public/`, `images/` o `productos.json`. Recarga el navegador para ver el cambio. |
-| `npm run build` | Build de producción en `dist/` (HTML/CSS/JS minificados, CSS purgado, nombres con hash). |
+| `npm run build` | Build de producción en `dist/` (HTML/CSS/JS minificados, CSS purgado, nombres con hash). Al final revisa los enlaces y **falla si alguno da 404 o pasa por una redirección**. |
+| `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
 | `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
 
 > No abras los `.html` de `src/` directamente en el navegador ni con Live Server: son plantillas.
@@ -88,9 +89,13 @@ Pasos para cambiar precios o disponibilidad:
 ## Catálogo y páginas de producto (`productos.json`)
 
 `productos.json` agrupa los productos por categoría (`nombre`, `imagen`, `descripcion`, `etiqueta` opcional).
-El build genera con él la galería de `/product` y **una página por producto** en
-`/catalogo/<categoria>/<producto>` (con su título, descripción, imagen para redes y datos estructurados),
-además de `sitemap.xml`.
+El build genera con él el catálogo completo (`/catalogo`), **una página por categoría**
+(`/catalogo/<categoria>`) y **una página por producto** (`/catalogo/<categoria>/<producto>`), cada una con su
+título, descripción, imagen para redes y datos estructurados, además de `sitemap.xml`.
+
+- Los textos SEO de cada categoría (H1, título, descripción e introducción) están en `CATEGORIAS`, en
+  `scripts/site.config.mjs`. **Si agregas una categoría nueva a `productos.json`, agrégala también ahí**
+  (el build se detiene con un aviso si falta).
 
 - La dirección de cada página sale del nombre (por ejemplo "Pastel Dragon Ball" → `/catalogo/pasteles/pastel-dragon-ball`).
   Si dos productos de la misma categoría tienen el mismo nombre, al segundo se le añade `-2`.
@@ -134,3 +139,19 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
   `origen` como dimensión personalizada de evento para verlo en los informes.
 - **Vercel Web Analytics** usa `/_vercel/insights/script.js`: debe estar activado en el proyecto de Vercel
   (pestaña *Analytics*). En local esa ruta responde vacía.
+
+## URLs del sitio
+
+| Página | URL |
+|---|---|
+| Inicio | `/` |
+| Catálogo completo | `/catalogo` |
+| Categoría | `/catalogo/<categoria>` (pasteles, mesas-de-postres, cupcakes, postres-enteros, fresas) |
+| Producto | `/catalogo/<categoria>/<producto>` |
+| Cotizador | `/disenar` |
+| Nosotros | `/nosotros` |
+| Contacto | `/contacto` |
+
+Las direcciones antiguas (`/product`, `/about`, `/contact` y sus versiones `.html`) redirigen con 308 a las nuevas
+(`vercel.json` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
+final: `npm run build` lo comprueba con `scripts/check-links.mjs`.
