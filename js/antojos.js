@@ -424,7 +424,7 @@ function renderizarCajitaModal(items, totalMonto) {
     textoWA += `• ${it.qty}x ${it.nombre} ($${it.precio * it.qty} MXN)\n`;
   });
   textoWA += `\nTotal: $${totalMonto} MXN\n`;
-  textoWA += `¿Tienen disponibilidad para hoy o mañana? Gracias.`;
+  textoWA += `¿Qué día tienen disponibilidad? Gracias.`;
   textoWA += `\n(vía web - bandeja)`;
 
   btnWa.href = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(textoWA)}`;

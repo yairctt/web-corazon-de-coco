@@ -29,7 +29,7 @@
         {
             "nombre": "Pastel Los Picapiedra",
             "imagen": "images/pastel_pica_piedras.webp",
-            "descripcion": "Diseño de Los Picapiedra con relleno cremoso de chocolate, ideal para celebrar momentos especiales"
+            "descripcion": "Diseño de Los Picapiedra con relleno cremoso de chocolate, ideal para celebrar momentos especiales."
         },
         {
             "nombre": "Pastel Snoopy",
@@ -150,7 +150,7 @@
         {
             "nombre": "Mini Pastel Día de las Madres",
             "imagen": "images/f_dia_mami.webp",
-            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de cafe."
+            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de café."
         },
         {
             "nombre": "Pastel chico cumple-mes",
@@ -160,7 +160,7 @@
         {
             "nombre": "Pastel de Dinosaurios",
             "imagen": "images/dino_pastel.webp",
-            "descripcion": "Bizchoco de vainilla humedecido en 3 leches chocolatada relleno con crema de avellanas."
+            "descripcion": "Bizcocho de vainilla humedecido en 3 leches chocolatada relleno con crema de avellanas."
         },
         {
             "nombre": "Pastel Los Ángeles Dodgers",
@@ -180,7 +180,7 @@
         {
             "nombre": "Pastel chico cumple-mes",
             "imagen": "images/pastel_naranjas.webp",
-            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de cafe."
+            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de café."
         },
         {
             "nombre": "Mini-pastel de girasoles",
@@ -215,7 +215,7 @@
         {
             "nombre": "Pastel vintage",
             "imagen": "images/pastel_arcoiris.webp",
-            "descripcion": "Un corazón lleno de color, con detalles que recuerdan a esos pasteles de antes pero en versión mágica"
+            "descripcion": "Un corazón lleno de color, con detalles que recuerdan a esos pasteles de antes pero en versión mágica."
         },
         {
             "nombre": "Red velvet con fruta fresca",
@@ -304,7 +304,7 @@
         {
             "nombre": "Torre de Cupcakes",
             "imagen": "images/cupcakes_happy.webp",
-            "descripcion": "Cupckaes de Red Velvet con chocolate y decoración de feliz cumpleaños."
+            "descripcion": "Cupcakes de Red Velvet con chocolate y decoración de feliz cumpleaños."
         },
         {
             "nombre": "Cupcakes en forma de pastel",
