@@ -2593,3 +2593,24 @@ picture.foto {
 picture.foto > img {
   display: block;
 }
+
+/* ==========================================================================
+   MODAL DEL CATÁLOGO: DOS ACCIONES (Pedir por WhatsApp + Ver detalles)
+   ========================================================================== */
+.boutique-modal-actions.acciones-doble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Botón secundario sobre fondo blanco: mismo estilo que .btn-outline-custom con borde de marca */
+.btn-outline-custom.btn-sobre-blanco {
+  border-color: var(--c-brand-primary) !important;
+}
+
+@media (max-width: 767.98px) {
+  .boutique-modal-actions.acciones-doble {
+    justify-content: center;
+  }
+}

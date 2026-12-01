@@ -1,48 +1,62 @@
 /**
  * product.js - Catálogo: el HTML ya viene pre-renderizado desde el build.
- * Cada tarjeta es un enlace real a la página del producto; con JS se abre
- * además la vista rápida (modal) como mejora progresiva.
+ * Cada tarjeta es un enlace real a la página del producto; con JS, un clic normal
+ * abre además la vista rápida (modal) como mejora progresiva.
+ *
+ * Historial:
+ *  - Al abrir el modal se hace pushState a la URL del producto (/catalogo/...).
+ *  - Cerrar el modal (×, fondo, Escape) vuelve atrás en el historial (-> /product).
+ *  - El botón "atrás" del navegador/celular cierra el modal en vez de salir del catálogo;
+ *    "adelante" lo vuelve a abrir.
+ *  - "Ver detalles" sustituye la entrada del modal por /product antes de navegar, para
+ *    que "atrás" desde la página del producto regrese al catálogo.
  * Corazón de Coco
  */
 
 (function () {
   'use strict';
 
-  // 1. Modal Quick-View Boutique
-  window.abrirModal = function (nombre, imagen, descripcion) {
+  const WHATSAPP = "5212881409816";
+  const esModal = (estado) => !!(estado && estado.cdcModal);
+
+  // ------------------------------------------------------------------ Modal (solo la parte visual)
+  function mostrarModal(card) {
     const modal = document.getElementById('modalProducto');
-    if (!modal) return;
+    if (!modal || !card) return;
+    const nombre = card.dataset.nombre;
+    const url = card.getAttribute('href');
 
     const modalNombre = document.getElementById('modalNombre');
     const modalImagen = document.getElementById('modalImagen');
     const modalDesc = document.getElementById('modalDescripcion');
-    const modalActionLink = document.querySelector('.boutique-modal-actions a');
+    const linkWa = document.getElementById('modalWhatsapp');
+    const linkDetalles = document.getElementById('modalVerDetalles');
 
     if (modalNombre) modalNombre.textContent = nombre;
     if (modalImagen) {
-      modalImagen.src = imagen;
+      modalImagen.src = card.dataset.imagen;
       modalImagen.alt = nombre;
     }
-    if (modalDesc) modalDesc.innerHTML = descripcion;
-
-    if (modalActionLink) {
-      const waLink = "https://wa.me/5212881409816?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
-      modalActionLink.href = waLink;
+    if (modalDesc) modalDesc.innerHTML = card.dataset.descripcion;
+    if (linkWa) {
+      linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
     }
+    if (linkDetalles) linkDetalles.href = url;
 
-    modal.classList.add('show');
-    if (typeof window.lockBodyScroll === 'function') {
-      window.lockBodyScroll();
-    } else {
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
+    if (!modal.classList.contains('show')) {
+      modal.classList.add('show');
+      if (typeof window.lockBodyScroll === 'function') {
+        window.lockBodyScroll();
+      } else {
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+      }
     }
-  };
+  }
 
-  window.cerrarModal = function () {
+  function ocultarModal() {
     const modal = document.getElementById('modalProducto');
-    if (!modal) return;
-
+    if (!modal || !modal.classList.contains('show')) return;
     modal.classList.remove('show');
     if (typeof window.unlockBodyScroll === 'function') {
       window.unlockBodyScroll();
@@ -50,23 +64,80 @@
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
     }
+  }
+
+  const tarjetaPorUrl = (url) => document.querySelector('#catalogo a.boutique-product-card[href="' + CSS.escape(url) + '"]');
+
+  // ------------------------------------------------------------------ API pública (la usan custom.js y onclick)
+  window.abrirModal = function (card) {
+    mostrarModal(card);
+    const url = card.getAttribute('href');
+    if (!esModal(history.state)) {
+      history.pushState({ cdcModal: url }, '', url);
+    } else {
+      history.replaceState({ cdcModal: url }, '', url);
+    }
   };
 
-  // 2. Listeners
+  // Cerrar = volver a la entrada anterior (/product); el popstate oculta el modal
+  window.cerrarModal = function () {
+    if (esModal(history.state)) {
+      history.back();
+    } else {
+      ocultarModal();
+    }
+  };
+
+  // ------------------------------------------------------------------ Eventos
   document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('modalProducto');
-    const spanCerrar = document.querySelector('.boutique-modal-close');
-
-    // Clic normal en una tarjeta -> vista rápida. Ctrl/Cmd/Shift/botón central abren la página del producto.
     const catalogo = document.getElementById('catalogo');
+    const spanCerrar = document.querySelector('.boutique-modal-close');
+    const linkDetalles = document.getElementById('modalVerDetalles');
+    const urlCatalogo = location.pathname.startsWith('/catalogo/') ? '/product' : location.pathname + location.search + location.hash;
+
+    // Si la página se abrió con un estado de modal (p. ej. recarga), mostrarlo
+    if (esModal(history.state)) {
+      const card = tarjetaPorUrl(history.state.cdcModal);
+      if (card) mostrarModal(card); else history.replaceState(null, '', urlCatalogo);
+    }
+
+    // Clic normal en una tarjeta -> vista rápida.
+    // Ctrl/Cmd/Shift/Alt + clic, clic central o "abrir en pestaña nueva" siguen el enlace (sin preventDefault).
     if (catalogo && modal) {
       catalogo.addEventListener('click', function (e) {
         const card = e.target.closest('a.boutique-product-card');
         if (!card || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        window.abrirModal(card.dataset.nombre, card.dataset.imagen, card.dataset.descripcion);
+        window.abrirModal(card);
       });
     }
+
+    // "Ver detalles": navegar a la página del producto dejando /product como entrada anterior
+    if (linkDetalles) {
+      linkDetalles.addEventListener('click', function (e) {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        const destino = linkDetalles.getAttribute('href');
+        if (esModal(history.state)) history.replaceState(null, '', urlCatalogo);
+        location.assign(destino);
+      });
+    }
+
+    // Atrás/adelante del navegador
+    window.addEventListener('popstate', function (e) {
+      if (esModal(e.state)) {
+        const card = tarjetaPorUrl(e.state.cdcModal);
+        if (card) mostrarModal(card);
+      } else {
+        ocultarModal();
+      }
+    });
+
+    // Al volver con la caché del navegador (bfcache), sincronizar el modal con la URL
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted && !esModal(history.state)) ocultarModal();
+    });
 
     if (spanCerrar) {
       spanCerrar.onclick = window.cerrarModal;
