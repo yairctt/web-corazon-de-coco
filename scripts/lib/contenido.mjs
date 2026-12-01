@@ -85,7 +85,7 @@ export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = 
               <div class="boutique-badge-container">
                 ${badge}
                 <div class="boutique-product-img-wrapper">
-                  ${img(item.imagen, { alt: item.nombre, lazy, prioridad, sizes: "(max-width: 767.98px) 175px, 220px" })}
+                  ${img(item.imagen, { alt: "", lazy, prioridad, sizes: "(max-width: 767.98px) 175px, 220px" })}
                 </div>
               </div>
               <div class="boutique-product-info text-center mt-3">

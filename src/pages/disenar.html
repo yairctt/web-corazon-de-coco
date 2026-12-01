@@ -32,6 +32,7 @@
       <div id="builderDisenoSeleccionadoAviso" style="display: none; margin-bottom: 25px;"></div>
       
       <div class="row">
+        <h2 class="sr-only">Configura tu pastel</h2>
         <!-- Columna Izquierda: Opciones paso a paso -->
         <div class="col-lg-8">
           <div class="builder-card-container">
@@ -212,7 +213,7 @@
               </div>
               <div class="row">
                 <div class="col-md-6 mb-3">
-                  <label style="font-size: 0.88rem; font-weight: 700; color: #2E4057;">Ocasión:</label>
+                  <label for="builderTematica" style="font-size: 0.88rem; font-weight: 700; color: #2E4057;">Ocasión:</label>
                   <select id="builderTematica" class="form-control" style="border-radius: 12px; height: 46px;">
                     <option value="Cumpleaños">Cumpleaños</option>
                     <option value="Aniversario">Aniversario / Pareja</option>
@@ -223,7 +224,7 @@
                   </select>
                 </div>
                 <div class="col-md-6 mb-3">
-                  <label style="font-size: 0.88rem; font-weight: 700; color: #2E4057;">Dedicatoria en el pastel (Opcional):</label>
+                  <label for="builderDedicatoria" style="font-size: 0.88rem; font-weight: 700; color: #2E4057;">Dedicatoria en el pastel (Opcional):</label>
                   <input type="text" id="builderDedicatoria" class="form-control" placeholder="Ej. ¡Feliz Cumpleaños Mariana!" style="border-radius: 12px; height: 46px;">
                 </div>
               </div>
@@ -237,7 +238,7 @@
               </div>
               <div class="row align-items-center">
                 <div class="col-md-6 mb-2">
-                  <input type="date" id="builderFecha" class="form-control" style="border-radius: 12px; height: 46px; font-weight: 700;">
+                  <input type="date" id="builderFecha" aria-label="Fecha de tu evento" class="form-control" style="border-radius: 12px; height: 46px; font-weight: 700;">
                 </div>
                 <div class="col-md-6">
                   <small style="color: #666; font-size: 0.85rem; line-height: 1.3; display: block;">
@@ -325,7 +326,7 @@
             <div class="boutique-img-ring">
               <img src="images/pastel_stich.webp" alt="Pastel Stitch" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
-            <h6 class="boutique-item-title">Pastel Stitch Infantil</h6>
+            <h3 class="h6 boutique-item-title">Pastel Stitch Infantil</h3>
             <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Temático Stitch', 'images/pastel_stich.webp')">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
@@ -338,7 +339,7 @@
             <div class="boutique-img-ring">
               <img src="images/pastel_c_rosas.webp" alt="Pastel con Rosas" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
-            <h6 class="boutique-item-title">Pastel Floral con Rosas</h6>
+            <h3 class="h6 boutique-item-title">Pastel Floral con Rosas</h3>
             <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Floral con Rosas Naturales', 'images/pastel_c_rosas.webp')">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
@@ -351,7 +352,7 @@
             <div class="boutique-img-ring">
               <img src="images/pastel_dragon_ball.webp" alt="Pastel Dragon Ball" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
-            <h6 class="boutique-item-title">Pastel Dragon Ball</h6>
+            <h3 class="h6 boutique-item-title">Pastel Dragon Ball</h3>
             <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Dragon Ball 3 Leches', 'images/pastel_dragon_ball.webp')">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
@@ -364,7 +365,7 @@
             <div class="boutique-img-ring">
               <img src="images/pastel_vin_bco.webp" alt="Pastel Vintage Blanco" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
-            <h6 class="boutique-item-title">Pastel Vintage Blanco</h6>
+            <h3 class="h6 boutique-item-title">Pastel Vintage Blanco</h3>
             <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Vintage Blanco Elegante', 'images/pastel_vin_bco.webp')">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
