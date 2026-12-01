@@ -12,13 +12,25 @@ const TIPOS = {
   ".jpg": "image/jpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml",
 };
 
+// Redirecciones simples de vercel.json (sin parámetros ni condiciones de host), para probar en local
+function cargarRedirecciones() {
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(process.cwd(), "vercel.json"), "utf8"));
+    return new Map((v.redirects || []).filter((r) => !r.has && !r.source.includes(":")).map((r) => [r.source, r]));
+  } catch { return new Map(); }
+}
+
 export function servir(raiz, puerto) {
   raiz = path.resolve(raiz);
+  const redirecciones = cargarRedirecciones();
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split("?")[0]);
     if (p.startsWith("/_vercel/") || p.startsWith("/api/")) { res.writeHead(204); return res.end(); } // sin funciones en local
+    const r = redirecciones.get(p);
+    if (r) { res.writeHead(r.permanent === false ? 307 : 308, { Location: r.destination }); return res.end(); }
     if (p.endsWith("/")) p += "index.html";
     let f = path.join(raiz, p);
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory() && fs.existsSync(path.join(f, "index.html"))) f = path.join(f, "index.html"); // /catalogo -> catalogo/index.html
     if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f += ".html"; // cleanUrls
     if (!f.startsWith(raiz) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });

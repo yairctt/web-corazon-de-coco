@@ -8,8 +8,8 @@ import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
-import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA } from "./site.config.mjs";
-import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, rutaAbs } from "./lib/contenido.mjs";
+import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
+import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, rutaAbs } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
 
@@ -190,7 +190,15 @@ const contenidoGenerado = { antojos: renderAntojos(antojos, img), catalogo: rend
 const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
   const contenido = fotosEstaticas(leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim());
-  salidas.push({ archivo: `${p.archivo}.html`, ruta: p.ruta, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
+  salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
+}
+
+// Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
+for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
+  const cfg = CATEGORIAS[categoria];
+  if (!cfg) throw new Error(`Falta la categoría "${categoria}" en CATEGORIAS (scripts/site.config.mjs)`);
+  const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
+  salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
 }
 
 // Una página estática por producto: /catalogo/<categoria>/<slug>

@@ -104,7 +104,7 @@ export function renderCatalogo(catalogo, img) {
     html += `
         <div class="boutique-category-section mb-5 pb-3" id="${slugify(categoria)}">
           <div class="heading_container heading_center mb-5">
-            <h2 class="boutique-category-title">${esc(categoria)}</h2>
+            <h2 class="boutique-category-title"><a href="/catalogo/${slugify(categoria)}">${esc(categoria)}</a></h2>
           </div>
           <div class="row">${items.map((p) => tarjetaProducto(p, img, { lazy: i !== 0, prioridad: i++ === 0 })).join("")}
           </div>
@@ -144,8 +144,9 @@ export function paginaProducto(item, catalogo, img, SITE) {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Inicio", item: SITE.url + "/" },
-          { "@type": "ListItem", position: 2, name: "Catálogo", item: SITE.url + "/product" },
-          { "@type": "ListItem", position: 3, name: item.nombre, item: url },
+          { "@type": "ListItem", position: 2, name: "Catálogo", item: SITE.url + "/catalogo" },
+          { "@type": "ListItem", position: 3, name: item.categoria, item: `${SITE.url}/catalogo/${item.catSlug}` },
+          { "@type": "ListItem", position: 4, name: item.nombre, item: url },
         ],
       },
     ],
@@ -157,13 +158,13 @@ export function paginaProducto(item, catalogo, img, SITE) {
       <div class="d-flex flex-column align-items-start">
         <nav aria-label="Ruta de navegación" class="store-greeting-kicker producto-breadcrumb">
           <a href="/">Inicio</a> <span aria-hidden="true">›</span>
-          <a href="/product">Catálogo</a> <span aria-hidden="true">›</span>
-          <a href="/product#${item.catSlug}">${esc(item.categoria)}</a> <span aria-hidden="true">›</span>
+          <a href="/catalogo">Catálogo</a> <span aria-hidden="true">›</span>
+          <a href="/catalogo/${item.catSlug}">${esc(item.categoria)}</a> <span aria-hidden="true">›</span>
           <span aria-current="page">${esc(item.nombre)}</span>
         </nav>
         <h1 class="store-greeting-title">${esc(item.nombre)}</h1>
         <div class="app-chips-scroll w-100">
-          <a href="/product#${item.catSlug}" class="app-chip">
+          <a href="/catalogo/${item.catSlug}" class="app-chip">
             <i class="fa fa-arrow-left"></i> Volver al catálogo
           </a>
           <a href="/disenar" class="app-chip">
@@ -216,6 +217,93 @@ ${mostrar.length ? `
       ogType: "product",
       twitterCard: "summary",
       ogImage: { path: item.ogImagen, width: 500, height: 500, alt: item.nombre },
+      jsonld: `  <script type="application/ld+json">${JSON.stringify(jsonld)}</script>`,
+    },
+  };
+}
+
+// ------------------------------------------------------------------ Página de categoría
+/** /catalogo/<categoria>: H1 propio, breadcrumb, chips a las demás categorías y sus tarjetas. */
+export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
+  const items = catalogo.filter((p) => p.categoria === categoria);
+  const catSlug = items[0].catSlug;
+  const ruta = `/catalogo/${catSlug}`;
+  const url = SITE.url + ruta;
+  const categorias = [...new Map(catalogo.map((p) => [p.catSlug, p.categoria])).entries()];
+
+  const jsonld = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": url + "#pagina",
+        name: cfg.h1,
+        description: cfg.description.replace("{n}", items.length),
+        url,
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: items.length,
+          itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.nombre, url: SITE.url + p.url })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Inicio", item: SITE.url + "/" },
+          { "@type": "ListItem", position: 2, name: "Catálogo", item: SITE.url + "/catalogo" },
+          { "@type": "ListItem", position: 3, name: categoria, item: url },
+        ],
+      },
+    ],
+  };
+
+  const chips = categorias.map(([slug, nombre]) =>
+    `<a href="/catalogo/${slug}" class="app-chip${slug === catSlug ? " active" : ""}"${slug === catSlug ? ' aria-current="page"' : ""}>${esc(nombre)}</a>`).join("\n          ");
+
+  const contenido = `<!-- Categoría: ${esc(categoria)} -->
+  <section class="app-store-hero">
+    <div class="container">
+      <div class="d-flex flex-column align-items-start">
+        <nav aria-label="Ruta de navegación" class="store-greeting-kicker producto-breadcrumb">
+          <a href="/">Inicio</a> <span aria-hidden="true">›</span>
+          <a href="/catalogo">Catálogo</a> <span aria-hidden="true">›</span>
+          <span aria-current="page">${esc(categoria)}</span>
+        </nav>
+        <h1 class="store-greeting-title">${esc(cfg.h1)}</h1>
+        <p class="store-greeting-subtitle">${esc(cfg.intro)}</p>
+        <div class="app-chips-scroll w-100">
+          <a href="/catalogo" class="app-chip">
+            <i class="fa fa-arrow-left"></i> Catálogo completo
+          </a>
+          ${chips}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="product_section" style="background-color: var(--color-white); padding: 25px 0 60px 0;">
+    <div class="container">
+      <div class="boutique-category-section">
+        <h2 class="sr-only">${items.length} diseños de ${esc(categoria.toLowerCase())}</h2>
+        <div class="row">${items.map((p, i) => tarjetaProducto(p, img, { lazy: i !== 0, prioridad: i === 0 })).join("")}
+        </div>
+      </div>
+      <div class="text-center mt-4">
+        <a href="/disenar" class="btn-primary-custom">
+          <i class="fa fa-magic"></i> ¿Buscas otro diseño? Cotiza tu pastel a medida
+        </a>
+      </div>
+    </div>
+  </section>`;
+
+  return {
+    contenido,
+    meta: {
+      title: cfg.title,
+      description: cfg.description.replace("{n}", items.length),
+      ruta,
+      ogImage: { path: items[0].ogImagen, width: 500, height: 500, alt: items[0].nombre },
+      twitterCard: "summary",
       jsonld: `  <script type="application/ld+json">${JSON.stringify(jsonld)}</script>`,
     },
   };

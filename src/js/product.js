@@ -5,10 +5,10 @@
  *
  * Historial:
  *  - Al abrir el modal se hace pushState a la URL del producto (/catalogo/...).
- *  - Cerrar el modal (×, fondo, Escape) vuelve atrás en el historial (-> /product).
+ *  - Cerrar el modal (×, fondo, Escape) vuelve atrás en el historial (-> /catalogo).
  *  - El botón "atrás" del navegador/celular cierra el modal en vez de salir del catálogo;
  *    "adelante" lo vuelve a abrir.
- *  - "Ver detalles" sustituye la entrada del modal por /product antes de navegar, para
+ *  - "Ver detalles" sustituye la entrada del modal por /catalogo antes de navegar, para
  *    que "atrás" desde la página del producto regrese al catálogo.
  * Corazón de Coco
  */
@@ -79,7 +79,7 @@
     }
   };
 
-  // Cerrar = volver a la entrada anterior (/product); el popstate oculta el modal
+  // Cerrar = volver a la entrada anterior (/catalogo); el popstate oculta el modal
   window.cerrarModal = function () {
     if (esModal(history.state)) {
       history.back();
@@ -94,7 +94,9 @@
     const catalogo = document.getElementById('catalogo');
     const spanCerrar = document.querySelector('.boutique-modal-close');
     const linkDetalles = document.getElementById('modalVerDetalles');
-    const urlCatalogo = location.pathname.startsWith('/catalogo/') ? '/product' : location.pathname + location.search + location.hash;
+    // Si la página se cargó con la URL de un producto (recarga con el modal abierto), el catálogo es /catalogo
+    const esUrlProducto = /^\/catalogo\/[^/]+\/[^/]+/.test(location.pathname);
+    const urlCatalogo = esUrlProducto ? '/catalogo' : location.pathname + location.search + location.hash;
 
     // Si la página se abrió con un estado de modal (p. ej. recarga), mostrarlo
     if (esModal(history.state)) {
@@ -113,7 +115,7 @@
       });
     }
 
-    // "Ver detalles": navegar a la página del producto dejando /product como entrada anterior
+    // "Ver detalles": navegar a la página del producto dejando /catalogo como entrada anterior
     if (linkDetalles) {
       linkDetalles.addEventListener('click', function (e) {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

@@ -14,6 +14,7 @@ export const CSS_FILES = ["fuentes.css", "bootstrap.css", "@iconos", "style.css"
 // Se cargan con defer en el <head>. No se usa jQuery ni el JS de Bootstrap (no hay componentes que lo necesiten).
 export const JS_COMUNES = ["custom.js", "antojos.js"];
 
+// Cada página se genera en dist/<salida> (por defecto <archivo>.html; con cleanUrls se sirve sin .html)
 export const PAGINAS = [
   {
     archivo: "index",
@@ -24,8 +25,9 @@ export const PAGINAS = [
     headExtra: ["jsonld-bakery"],
   },
   {
-    archivo: "product",
-    ruta: "/product",
+    archivo: "catalogo",
+    ruta: "/catalogo",
+    salida: "catalogo/index.html", // /catalogo convive con la carpeta /catalogo/<categoria>/
     title: "Catálogo de Pasteles y Postres | Corazón de Coco Cosamaloapan",
     description: "Más de 75 diseños de pasteles temáticos, cupcakes, fresas y mesas de postres hechos en Cosamaloapan, Veracruz. Cotiza tu favorito por WhatsApp.",
     dock: "catalogo",
@@ -40,15 +42,15 @@ export const PAGINAS = [
     scripts: ["builder.js"],
   },
   {
-    archivo: "about",
-    ruta: "/about",
+    archivo: "nosotros",
+    ruta: "/nosotros",
     title: "Nuestra Historia | Corazón de Coco, Repostería en Cosamaloapan",
     description: "Conoce Corazón de Coco: repostería artesanal y pasteles personalizados hechos con dedicación en Cosamaloapan, Veracruz.",
     dock: "menu",
   },
   {
-    archivo: "contact",
-    ruta: "/contact",
+    archivo: "contacto",
+    ruta: "/contacto",
     title: "Contacto y Pedidos | Corazón de Coco Cosamaloapan, Veracruz",
     description: "Pide tus pasteles y postres en Cosamaloapan, Veracruz. Escríbenos por WhatsApp al 288 140 9816 o síguenos en Instagram y Facebook.",
     dock: "menu",
@@ -57,3 +59,38 @@ export const PAGINAS = [
 
 // Fuentes que se precargan en el <head> (la del H1: Dancing Script)
 export const FUENTES_PRECARGA = ["dancing-script-latin.woff2"];
+
+// Páginas por categoría (/catalogo/<categoria>). La clave es el nombre de la categoría en productos.json.
+// title <= 60 caracteres aprox.; description <= 155 ({n} = número de productos de la categoría).
+export const CATEGORIAS = {
+  "Pasteles": {
+    h1: "Pasteles personalizados en Cosamaloapan",
+    title: "Pasteles personalizados en Cosamaloapan | Corazón de Coco",
+    description: "{n} diseños de pasteles temáticos y personalizados para cumpleaños, aniversarios, bautizos y más en Cosamaloapan, Veracruz. Cotiza por WhatsApp.",
+    intro: "Pasteles hechos a la medida para cada celebración: temáticos, vintage, con flores naturales o de varios pisos.",
+  },
+  "Mesas de Postres": {
+    h1: "Mesas de postres en Cosamaloapan",
+    title: "Mesas de postres en Cosamaloapan | Corazón de Coco",
+    description: "Mesas de postres dulces y saladas para bodas, XV años y eventos en Cosamaloapan, Veracruz. Mira nuestros montajes y cotiza el tuyo por WhatsApp.",
+    intro: "Montajes de postres dulces y salados para bodas, XV años, cumpleaños y eventos de empresa.",
+  },
+  "Cupcakes": {
+    h1: "Cupcakes personalizados en Cosamaloapan",
+    title: "Cupcakes personalizados en Cosamaloapan | Corazón de Coco",
+    description: "Cupcakes decorados, torres de cupcakes y combos con mini pastel para tus celebraciones en Cosamaloapan, Veracruz. Cotiza por WhatsApp.",
+    intro: "Cupcakes decorados a mano, torres y combos con mini pastel para regalar o compartir.",
+  },
+  "Postres Enteros": {
+    h1: "Postres enteros en Cosamaloapan",
+    title: "Postres enteros en Cosamaloapan | Corazón de Coco",
+    description: "Cheesecakes, pay de queso, flanes, red velvet, chocoflan y brownies enteros para compartir en Cosamaloapan, Veracruz. Pide por WhatsApp.",
+    intro: "Cheesecakes, flanes, pays y pasteles clásicos enteros para tu reunión o sobremesa.",
+  },
+  "Fresas": {
+    h1: "Fresas decoradas en Cosamaloapan",
+    title: "Fresas decoradas en Cosamaloapan | Corazón de Coco",
+    description: "Fresas con brillo, con mazapán y personalizadas para regalo o eventos en Cosamaloapan, Veracruz. Cotiza tus fresas decoradas por WhatsApp.",
+    intro: "Fresas seleccionadas con acabados comestibles, ideales para regalo o para la mesa de tu evento.",
+  },
+};

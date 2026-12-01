@@ -16,14 +16,34 @@
       "permanent": true
     },
     {
-      "source": "/catalogo",
-      "destination": "/product",
-      "permanent": false
+      "source": "/product",
+      "destination": "/catalogo",
+      "permanent": true
     },
     {
-      "source": "/catalogo/:categoria",
-      "destination": "/product#:categoria",
-      "permanent": false
+      "source": "/product.html",
+      "destination": "/catalogo",
+      "permanent": true
+    },
+    {
+      "source": "/about",
+      "destination": "/nosotros",
+      "permanent": true
+    },
+    {
+      "source": "/about.html",
+      "destination": "/nosotros",
+      "permanent": true
+    },
+    {
+      "source": "/contact",
+      "destination": "/contacto",
+      "permanent": true
+    },
+    {
+      "source": "/contact.html",
+      "destination": "/contacto",
+      "permanent": true
     }
   ],
   "headers": [
