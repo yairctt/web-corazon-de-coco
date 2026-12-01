@@ -10,6 +10,7 @@ import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, PAGINAS } from "./site.config.mjs";
 import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, rutaAbs } from "./lib/contenido.mjs";
+import { crearIconos } from "./lib/iconos.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
@@ -74,12 +75,24 @@ for (const p of catalogo) {
   await sharp(path.join(ROOT, p.imagen)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
 }
 
+// ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
+const iconos = crearIconos(path.join(SRC, "iconos", "fontawesome-webfont.ttf"), path.join(SRC, "iconos", "font-awesome.min.css"));
+const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || [])])];
+const textosConIconos = [
+  ...fs.readdirSync(path.join(SRC, "pages")).map((f) => leer(path.join(SRC, "pages", f))),
+  ...fs.readdirSync(path.join(SRC, "partials")).map((f) => leer(path.join(SRC, "partials", f))),
+  ...archivosJs.map((f) => leer(path.join(SRC, "js", f))),
+  leer(path.join(ROOT, "scripts", "lib", "contenido.mjs")),
+];
+const iconosUsados = iconos.usados(textosConIconos);
+const spriteUrl = emitirAsset("img", "iconos", "svg", Buffer.from(iconos.sprite(iconosUsados)));
+
 // ---------------------------------------------------------------- 2. JavaScript (minificado + hash)
 const jsUrls = {};
 const jsFuentes = {};
 async function emitirJs(nombre) {
   if (jsUrls[nombre]) return jsUrls[nombre];
-  const src = leer(path.join(SRC, "js", nombre));
+  const src = iconos.transformar(leer(path.join(SRC, "js", nombre)), spriteUrl);
   jsFuentes[nombre] = src;
   const code = nombre.endsWith(".min.js") ? src : (await esbuild.transform(src, { minify: true, target: "es2018", charset: "utf8" })).code;
   return (jsUrls[nombre] = emitirAsset("js", nombre.replace(/(\.min)?\.js$/, ""), "js", Buffer.from(code)));
@@ -98,7 +111,7 @@ function cargarCss(nombre) {
     return `url("${url}${sufijo.replace(/\?[^#]*/, "")}")`;
   }) + "\n";
 }
-const cssCrudo = CSS_FILES.map(cargarCss).join("\n");
+const cssCrudo = CSS_FILES.map((f) => (f === "@iconos" ? iconos.css(iconosUsados) : cargarCss(f))).join("\n");
 const CSS_PLACEHOLDER = "/__CSS_BUNDLE__";
 
 // ---------------------------------------------------------------- 4. páginas
@@ -130,7 +143,7 @@ async function renderPagina(p, contenido) {
     ...dockVars(p.dock),
     ...(p.vars || {}),
   };
-  return render(
+  return iconos.transformar(render(
     `<!DOCTYPE html>
 <html lang="es">
 
@@ -157,7 +170,7 @@ async function renderPagina(p, contenido) {
 </body>
 
 </html>
-`, vars);
+`, vars), spriteUrl);
 }
 
 // Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{catalogo}}})

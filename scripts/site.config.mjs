@@ -6,8 +6,9 @@ export const SITE = {
   ogImage: { path: "/images/og-corazon-de-coco.jpg", width: 1200, height: 630, alt: "Pastel con frutos frescos de Corazón de Coco, Cosamaloapan" },
 };
 
-// Orden de las hojas de estilo (se concatenan en este orden, igual que el <head> original)
-export const CSS_FILES = ["bootstrap.css", "font-awesome.min.css", "style.css", "responsive.css", "reposteria-luxury.css"];
+// Orden de las hojas de estilo (se concatenan en este orden, igual que el <head> original).
+// "@iconos" = CSS de Font Awesome generado por scripts/lib/iconos.mjs (fuente de métricas + sprite SVG).
+export const CSS_FILES = ["bootstrap.css", "@iconos", "style.css", "responsive.css", "reposteria-luxury.css"];
 
 // Scripts comunes a todas las páginas (en orden) + los propios de cada página.
 // Se cargan con defer en el <head>. No se usa jQuery ni el JS de Bootstrap (no hay componentes que lo necesiten).
