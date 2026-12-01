@@ -156,12 +156,15 @@ export function paginaProducto(item, catalogo, img, SITE) {
     <div class="container">
       <div class="d-flex flex-column align-items-start">
         <nav aria-label="Ruta de navegación" class="store-greeting-kicker producto-breadcrumb">
-          <a href="/product">Catálogo</a> <span aria-hidden="true">›</span> <a href="/product#${item.catSlug}">${esc(item.categoria)}</a>
+          <a href="/">Inicio</a> <span aria-hidden="true">›</span>
+          <a href="/product">Catálogo</a> <span aria-hidden="true">›</span>
+          <a href="/product#${item.catSlug}">${esc(item.categoria)}</a> <span aria-hidden="true">›</span>
+          <span aria-current="page">${esc(item.nombre)}</span>
         </nav>
         <h1 class="store-greeting-title">${esc(item.nombre)}</h1>
         <div class="app-chips-scroll w-100">
-          <a href="/product" class="app-chip">
-            <i class="fa fa-th-large"></i> Ver todo el catálogo
+          <a href="/product#${item.catSlug}" class="app-chip">
+            <i class="fa fa-arrow-left"></i> Volver al catálogo
           </a>
           <a href="/disenar" class="app-chip">
             <i class="fa fa-magic"></i> Diseñar un pastel a medida
@@ -196,7 +199,7 @@ ${mostrar.length ? `
     <div class="container">
       <div class="boutique-category-section">
         <div class="heading_container heading_center mb-5">
-          <h2 class="boutique-category-title">Más ${esc(item.categoria.toLowerCase())}</h2>
+          <h2 class="boutique-category-title">También te puede gustar</h2>
         </div>
         <div class="row justify-content-center">${mostrar.map((p) => tarjetaProducto(p, img)).join("")}
         </div>
