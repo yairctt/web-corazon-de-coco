@@ -118,44 +118,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    // D. Animación de contadores de confianza (si existen en la vista)
-    const counters = document.querySelectorAll('.counter-number');
-    if (counters.length > 0) {
-        const speed = 200;
-        const animateCounters = () => {
-            counters.forEach(counter => {
-                const updateCount = () => {
-                    const target = +counter.getAttribute('data-target');
-                    const count = +counter.innerText;
-                    const inc = target / speed;
-
-                    if (count < target) {
-                        counter.innerText = Math.ceil(count + inc);
-                        setTimeout(updateCount, 10);
-                    } else {
-                        counter.innerText = target;
-                    }
-                };
-                updateCount();
-            });
-        };
-
-        const observer = new IntersectionObserver((entries, obs) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    animateCounters();
-                    obs.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.5 });
-
-        const counterSection = document.querySelector('.trust-bar-section');
-        if (counterSection) {
-            observer.observe(counterSection);
-        }
-    }
-
-    // E. Estado guardado de la barra superior (Top Bar)
+    // D. Estado guardado de la barra superior (Top Bar)
     try {
         if (sessionStorage.getItem('cdc_topbar_dismissed') === 'true') {
             const topBar = document.querySelector('.top-bar');
@@ -164,30 +127,6 @@ document.addEventListener("DOMContentLoaded", function() {
             }
         }
     } catch (e) {}
-
-    // F. Owl Carousel seguro (solo si la librería Owl y el elemento existen)
-    if (typeof $ !== 'undefined' && $.fn && typeof $.fn.owlCarousel === 'function') {
-        const $carousel = $(".client_owl-carousel");
-        if ($carousel.length > 0) {
-            $carousel.owlCarousel({
-                loop: true,
-                margin: 0,
-                dots: false,
-                nav: true,
-                autoplay: true,
-                autoplayHoverPause: true,
-                navText: [
-                    '<i class="fa fa-angle-left" aria-hidden="true"></i>',
-                    '<i class="fa fa-angle-right" aria-hidden="true"></i>'
-                ],
-                responsive: {
-                    0: { items: 1 },
-                    768: { items: 2 },
-                    1000: { items: 2 }
-                }
-            });
-        }
-    }
 });
 
 // ==========================================================================
@@ -202,3 +141,27 @@ function cerrarTopBar() {
         } catch (e) {}
     }
 }
+
+// ==========================================================================
+// 5. MEDICIÓN DE CLICS A WHATSAPP (GA4)
+// ==========================================================================
+// Número único del negocio para todos los enlaces wa.me
+window.WHATSAPP_NUMERO = "5212881409816";
+
+// Envía el evento click_whatsapp a GA4 con el origen del clic
+window.trackWa = function(origen) {
+    try {
+        if (typeof window.gtag === 'function') {
+            window.gtag('event', 'click_whatsapp', { origen: origen || 'desconocido' });
+        }
+    } catch (e) {}
+};
+
+// Delegación: cualquier enlace a wa.me (también los generados por JS) dispara trackWa
+// usando su atributo data-wa-origen.
+document.addEventListener('click', function(e) {
+    const enlace = e.target.closest ? e.target.closest('a[href*="wa.me/"]') : null;
+    if (enlace) {
+        window.trackWa(enlace.getAttribute('data-wa-origen'));
+    }
+});

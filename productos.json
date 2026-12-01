@@ -2,403 +2,403 @@
     "Pasteles": [
         {
             "nombre": "Mini Pastel cumple-mes",
-            "imagen": "images/pastel_2_meses.png",
+            "imagen": "images/pastel_2_meses.webp",
             "descripcion": "Bizcocho de vainilla relleno de crema de avellanas."
         },
         {
             "nombre": "Pastel con Rosas",
-            "imagen": "images/pastel_c_rosas.png",
+            "imagen": "images/pastel_c_rosas.webp",
             "descripcion": "Elegante pastel decorado con rosas naturales y relleno de queso crema."
         },
         {
             "nombre": "Pastel Dragon Ball",
-            "imagen": "images/pastel_dragon_ball.png",
+            "imagen": "images/pastel_dragon_ball.webp",
             "descripcion": "Diseño temático de Dragon Ball, bizcocho de vainilla humedecido en tres leches.",
             "etiqueta": "Popular"
         },
         {
             "nombre": "Pastel con Frutos",
-            "imagen": "images/pastel_frutos.png",
+            "imagen": "images/pastel_frutos.webp",
             "descripcion": "Bizcocho esponja con topping de frutos frescos de temporada."
         },
         {
             "nombre": "Pastel Where is Chicky",
-            "imagen": "images/pastel_globos.png",
+            "imagen": "images/pastel_globos.webp",
             "descripcion": "Pastel doble altura de red velvet con acabados profesionales de alta repostería."
         },
         {
             "nombre": "Pastel Los Picapiedra",
-            "imagen": "images/pastel_pica_piedras.png",
-            "descripcion": "Diseño de Los Picapiedra con relleno cremoso de chocolate, ideal para celebrar momentos especiales"
+            "imagen": "images/pastel_pica_piedras.webp",
+            "descripcion": "Diseño de Los Picapiedra con relleno cremoso de chocolate, ideal para celebrar momentos especiales."
         },
         {
             "nombre": "Pastel Snoopy",
-            "imagen": "images/pastel_snoppy_21.png",
+            "imagen": "images/pastel_snoppy_21.webp",
             "descripcion": "Edición especial de Snoopy para cumpleaños 21, decorado a mano."
         },
         {
             "nombre": "Pastel Vintage Blanco",
-            "imagen": "images/pastel_vin_bco.png",
+            "imagen": "images/pastel_vin_bco.webp",
             "descripcion": "Estilo vintage con detalles en blanco, bizcocho de vainilla y relleno de chocolate."
         },
         {
             "nombre": "Pastel Happy Birthday",
-            "imagen": "images/red_moños.png",
+            "imagen": "images/red_moños.webp",
             "descripcion": "Pastel de vainilla humedecido de tres leches con relleno de chocolate."
         },
         {
             "nombre": "Pastel de Aniversario de Boda",
-            "imagen": "images/cumple_y_aniversario_boda.png",
+            "imagen": "images/cumple_y_aniversario_boda.webp",
             "descripcion": "Un diseño especial de doble propósito, ideal para celebraciones compartidas con un toque elegante."
         },
         {
             "nombre": "Mini pastel con Flores Naturales",
-            "imagen": "images/minipastel_flores_naturales.png",
+            "imagen": "images/minipastel_flores_naturales.webp",
             "descripcion": "Pequeño en tamaño pero grande en estilo, decorado con flores frescas y naturales."
         },
         {
             "nombre": "Mini pastel de Aniversario",
-            "imagen": "images/pastel_3er_aniversario.png",
+            "imagen": "images/pastel_3er_aniversario.webp",
             "descripcion": "Bizcocho humedecido en tres leches, perfecto para celebrar momentos especiales."
         },
         {
             "nombre": "Pastel Cowgirl",
-            "imagen": "images/pastel_comboy.png",
+            "imagen": "images/pastel_comboy.webp",
             "descripcion": "Diseño temático con detalles inspirados en el estilo vaquero."
         },
         {
             "nombre": "Pastel en Plancha",
-            "imagen": "images/pastel_de_plancha.png",
+            "imagen": "images/pastel_de_plancha.webp",
             "descripcion": "Formato rectangular ideal para compartir en reuniones grandes, con un decorado tradicional."
         },
         {
             "nombre": "Pastel Doble Altura",
-            "imagen": "images/pastel_doble_altura.png",
+            "imagen": "images/pastel_doble_altura.webp",
             "descripcion": "Impactante pastel de estructura alta, decorado con acabados modernos y elegantes."
         },
         {
             "nombre": "Pastel Flork",
-            "imagen": "images/pastel_flork.png",
+            "imagen": "images/pastel_flork.webp",
             "descripcion": "Decorado con el divertido personaje Flork y frases personalizadas de lettering.",
             "etiqueta": "Favorito"
         },
         {
             "nombre": "Pastel con Rosetones",
-            "imagen": "images/pastel_rosetones.png",
+            "imagen": "images/pastel_rosetones.webp",
             "descripcion": "Cubierto totalmente con elegantes rosetones de betún suave en degradado."
         },
         {
             "nombre": "Pastel con Perlas Comestibles",
-            "imagen": "images/pastel_con_perlas_comestibles.png",
+            "imagen": "images/pastel_con_perlas_comestibles.webp",
             "descripcion": "Elegante diseño decorado con perlas de azúcar, red velvet y relleno de queso crema."
         },
         {
             "nombre": "Pastel Chico",
-            "imagen": "images/happy_by.png",
+            "imagen": "images/happy_by.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de fresas con crema."
         },
         {
             "nombre": "Pastel Rojo",
-            "imagen": "images/pastel_44.png",
+            "imagen": "images/pastel_44.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de chocolate."
         },
         {
             "nombre": "Mini pastel de Aniversario",
-            "imagen": "images/1st_anni.png",
+            "imagen": "images/1st_anni.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de chocolate. "
         },
         {
             "nombre": "Pastel Brilloso",
-            "imagen": "images/rojo_brillo_pastel.png",
+            "imagen": "images/rojo_brillo_pastel.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de fresas con crema."
         },
         {
             "nombre": "Mini pastel de Cumpleaños",
-            "imagen": "images/HBO.png",
+            "imagen": "images/HBO.webp",
             "descripcion": "Bizcocho de vainilla con relleno de crema de avellanas."
         },
         {
             "nombre": "Pastel de cumpleaños",
-            "imagen": "images/beige_pastel.png",
+            "imagen": "images/beige_pastel.webp",
             "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno con crema de avellanas."
         },
         {
             "nombre": "Mini pastel de cumpleaños",
-            "imagen": "images/mylove_pastel_azul.png",
+            "imagen": "images/mylove_pastel_azul.webp",
             "descripcion": "Bizcocho de vainilla humedecido en 3 leches con relleno de crema de avellanas. "
         },
         {
             "nombre": "Pastel con flores",
-            "imagen": "images/pastel_pisos.png",
+            "imagen": "images/pastel_pisos.webp",
             "descripcion": "Impresionante pastel de pisos con diferentes sabores."
         },
         {
             "nombre": "Mini pastel cumple-mes",
-            "imagen": "images/5_monts.png",
+            "imagen": "images/5_monts.webp",
             "descripcion": "Pan esponja humedecido en 3 leches chocolatada relleno de cookies and cream."
         },
         {
             "nombre": "Mini pastel con cupcakes",
-            "imagen": "images/pastel_person.png",
+            "imagen": "images/pastel_person.webp",
             "descripcion": "Bizcocho de vainilla relleno de cajeta con 2 cupcakes red velvet. "
         },
         {
             "nombre": "Pastel chico brilloso",
-            "imagen": "images/happy_rojo.png",
+            "imagen": "images/happy_rojo.webp",
             "descripcion": "Pan red velvet relleno de zarzamora con queso crema."
         },
         {
             "nombre": "Mini Pastel Día de las Madres",
-            "imagen": "images/f_dia_mami.png",
-            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de cafe."
+            "imagen": "images/f_dia_mami.webp",
+            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de café."
         },
         {
             "nombre": "Pastel chico cumple-mes",
-            "imagen": "images/6_meses_pastel.png",
+            "imagen": "images/6_meses_pastel.webp",
             "descripcion": "Bizcocho de vainilla remojado en tres leches con relleno de nuez."
         },
         {
             "nombre": "Pastel de Dinosaurios",
-            "imagen": "images/dino_pastel.png",
-            "descripcion": "Bizchoco de vainilla humedecido en 3 leches chocolatada relleno con crema de avellanas."
+            "imagen": "images/dino_pastel.webp",
+            "descripcion": "Bizcocho de vainilla humedecido en 3 leches chocolatada relleno con crema de avellanas."
         },
         {
             "nombre": "Pastel Los Ángeles Dodgers",
-            "imagen": "images/pastel_beis_papa.png",
+            "imagen": "images/pastel_beis_papa.webp",
             "descripcion": "Bizcocho de red velvet relleno de queso con zarzamora y figuras de fondant."
         },
         {
             "nombre": "Blank Space cake",
-            "imagen": "images/pastel_blanco.png",
+            "imagen": "images/pastel_blanco.webp",
             "descripcion": "Bizcocho de red velvet<br> relleno con crema<br> de avellanas."
         },
         {
             "nombre": "Pastel de tres cuartos de Club Misterio",
-            "imagen": "images/pastel_gus.png",
+            "imagen": "images/pastel_gus.webp",
             "descripcion": "Bizcocho esponja de vainilla mojado en 3 leches chocolatada relleno con crema de avellanas e imágenes comestibles."
         },
         {
             "nombre": "Pastel chico cumple-mes",
-            "imagen": "images/pastel_naranjas.png",
-            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de cafe."
+            "imagen": "images/pastel_naranjas.webp",
+            "descripcion": "Bizcocho de vainilla humedecido en 3 leches relleno de café."
         },
         {
             "nombre": "Mini-pastel de girasoles",
-            "imagen": "images/pastel_rosas_amarillas.png",
+            "imagen": "images/pastel_rosas_amarillas.webp",
             "descripcion": "Bizcocho de vainilla humedecido en 3 leches chocolatada relleno de cookies and cream."
         },
         {
             "nombre": "Pastel minimalista",
-            "imagen": "images/pastel_17.png",
+            "imagen": "images/pastel_17.webp",
             "descripcion": "Pastel red velvet relleno de queso crema."
         },
         {
             "nombre": "Pastel de Toy Story",
-            "imagen": "images/pastel_liam.png",
+            "imagen": "images/pastel_liam.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de nuez."
         },
         {
             "nombre": "Pastel de Rosita Fresita",
-            "imagen": "images/pastel_rosita.png",
+            "imagen": "images/pastel_rosita.webp",
             "descripcion": "Bizcocho de vainilla remojado en tres leches con relleno de coco con piña."
         },
         {
             "nombre": "Pastel de Winnie Pooh",
-            "imagen": "images/pastel_winieeh.png",
+            "imagen": "images/pastel_winieeh.webp",
             "descripcion": "Un pastel lleno de miel y amor remojado en tres leches con relleno de zarzamora."
         },
         {
             "nombre": "Pastel Rústico",
-            "imagen": "images/pastel_piso_fresa.png",
+            "imagen": "images/pastel_piso_fresa.webp",
             "descripcion": "Pastel con frutas frescas de vainilla remojado en tres leches con relleno de cookies and cream."
         },
         {
             "nombre": "Pastel vintage",
-            "imagen": "images/pastel_arcoiris.png",
-            "descripcion": "Un corazón lleno de color, con detalles que recuerdan a esos pasteles de antes pero en versión mágica"
+            "imagen": "images/pastel_arcoiris.webp",
+            "descripcion": "Un corazón lleno de color, con detalles que recuerdan a esos pasteles de antes pero en versión mágica."
         },
         {
             "nombre": "Red velvet con fruta fresca",
-            "imagen": "images/pastel_piso_fresas.png",
+            "imagen": "images/pastel_piso_fresas.webp",
             "descripcion": "Capas de red velvet, cubiertas con crema suave y frutas frescas que realzan su sabor."
         },
         {
             "nombre": "Vintage Snoopy",
-            "imagen": "images/pastel_snoppy.png",
+            "imagen": "images/pastel_snoppy.webp",
             "descripcion": "Cada detalle hecho a mano, desde los tonos empolvados hasta los brillos sutiles."
         },
         {
             "nombre": "Pastel de Bautizo",
-            "imagen": "images/pastel_alanna.png",
+            "imagen": "images/pastel_alanna.webp",
             "descripcion": "Este tres leches con crema batida fue creado para acompañar un momento lleno de amor."
         },
         {
             "nombre": "Pastel Squid Game",
-            "imagen": "images/mini_squid.png",
+            "imagen": "images/mini_squid.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de chocolate."
         },
         {
             "nombre": "Pastel Snoopy",
-            "imagen": "images/pastel_snoppy_globos.png",
+            "imagen": "images/pastel_snoppy_globos.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de chocolate."
         },
         {
             "nombre": "Pastel Stitch",
-            "imagen": "images/pastel_stich.png",
+            "imagen": "images/pastel_stich.webp",
             "descripcion": "Cubierto con buttercream, decoración en forma de corazón y finos detalles de alta repostería."
         },
         {
             "nombre": "Pastel tipo Matilda",
-            "imagen": "images/pastel_choco_fresas.png",
+            "imagen": "images/pastel_choco_fresas.webp",
             "descripcion": "Pastel personalizado con cubierta de chocolate y con rosas comestibles."
         },
         {
             "nombre": "Pastel tipo Tradicional",
-            "imagen": "images/pastel_bllanco_cumple.png",
+            "imagen": "images/pastel_bllanco_cumple.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de piña con coco."
         },
         {
             "nombre": "Monstruo Come Galletas",
-            "imagen": "images/pastel_mostro_come_galletas.png",
+            "imagen": "images/pastel_mostro_come_galletas.webp",
             "descripcion": "Bizcocho de vainilla humedecido en tres leches con relleno de cookies and cream."
         }
     ],
     "Mesas de Postres": [
         {
             "nombre": "Mesa de postres dulces/salados",
-            "imagen": "images/mesa_postres.png",
+            "imagen": "images/mesa_postres.webp",
             "descripcion": "Postres dulces: Chocoflan, flan, fresas con crema, tartas de blueberries y natillas de almendra. Postres salados: tartas de queso, mini volovanes de pollo, cacahuates y chicharrones."
         },
         {
             "nombre": "Mesa de postres para XV años",
-            "imagen": "images/mesa_pan.png",
+            "imagen": "images/mesa_pan.webp",
             "descripcion": "Mesa para 150 personas con opciones dulces y saladas. Dulces: red velvet, chocoflan, fresas con crema, flan, tarta de mermelada de fresa con crema diplomática y tarta de crema pastelera con crema de fresa. Salados: cacahuates, chicharrones y churritos."
         },
         {
             "nombre": "Mesa de postres para 90 personas",
-            "imagen": "images/mesa_dulces.png",
+            "imagen": "images/mesa_dulces.webp",
             "descripcion": "Postres dulces: chocoflan, fresas con crema, red velvet, tarta de vainilla, cheesecake de queso con mermelada de fresa, pay de queso, tarta de mermelada con crema diplomática, natilla de vainilla y cake pops de red velvet."
         },
         {
             "nombre": "Mesa de postres para bodas",
-            "imagen": "images/mesa_postres_fav.png",
+            "imagen": "images/mesa_postres_fav.webp",
             "descripcion": "Montaje elegante para bodas. Incluye: Cupcakes, tartas de queso, limón y crema diplomática, manzanas enchiladas, red velvet, mojaditos de cajeta, trufas y natilla de nuez. Cada detalle hecho para complementar un momento tan especial con el sello de Corazón de Coco."
         }
     ],
     "Cupcakes": [
         {
             "nombre": "Cupcakes con flores comestibles",
-            "imagen": "images/cupcakes_con_flores_comestibles.png",
+            "imagen": "images/cupcakes_con_flores_comestibles.webp",
             "descripcion": "Delicados cupcakes decorados con flores naturales comestibles y detalles en fondant."
         },
         {
             "nombre": "Cupcakes de vainilla con blueberry",
-            "imagen": "images/cupcakes_de_vainilla_c_blueberry.png",
+            "imagen": "images/cupcakes_de_vainilla_c_blueberry.webp",
             "descripcion": "Esponjosos cupcakes de vainilla con moras frescas y un toque de crema suave."
         },
         {
             "nombre": "Mini pastel con Cupcakes",
-            "imagen": "images/cupcakes_y_minipastel.png",
+            "imagen": "images/cupcakes_y_minipastel.webp",
             "descripcion": "Combo perfecto que incluye un mini pastel central acompañado de cupcakes a juego."
         },
         {
             "nombre": "Torre de Cupcakes",
-            "imagen": "images/cupcakes_happy.png",
-            "descripcion": "Cupckaes de Red Velvet con chocolate y decoración de feliz cumpleaños."
+            "imagen": "images/cupcakes_happy.webp",
+            "descripcion": "Cupcakes de Red Velvet con chocolate y decoración de feliz cumpleaños."
         },
         {
             "nombre": "Cupcakes en forma de pastel",
-            "imagen": "images/valentin_day.png",
+            "imagen": "images/valentin_day.webp",
             "descripcion": "Cuatro cupcakes en forma de pastel con fruta fresca y decoraciones a mano."
         }
     ],
     "Postres Enteros": [
         {
             "nombre": "Pastel de zanahoria",
-            "imagen": "images/pastel_de_zanahoria.png",
+            "imagen": "images/pastel_de_zanahoria.webp",
             "descripcion": "Receta tradicional gourmet con especias, nuez y una suave cobertura de crema de queso."
         },
         {
             "nombre": "Carlota de limón",
-            "imagen": "images/postres_enteros.png",
+            "imagen": "images/postres_enteros.webp",
             "descripcion": "Postre frío clásico con capas de galleta y una crema cítrica refrescante.",
             "etiqueta": "Clásico"
         },
         {
             "nombre": "Pay de queso",
-            "imagen": "images/pay_de_queso.png",
+            "imagen": "images/pay_de_queso.webp",
             "descripcion": "Textura cremosa sobre una base de galleta crujiente, horneado a la perfección."
         },
         {
             "nombre": "Red Velvet relleno de Cheesecake",
-            "imagen": "images/postres.png",
+            "imagen": "images/postres.webp",
             "descripcion": "Increíble combinación de bizcocho red velvet con un corazón cremoso de cheesecake."
         },
         {
             "nombre": "Cheesecake con fresas",
-            "imagen": "images/chesscake_con_fresas.png",
+            "imagen": "images/chesscake_con_fresas.webp",
             "descripcion": "Suave cheesecake de la casa decorado con fresas frescas."
         },
         {
             "nombre": "Chocoflan",
-            "imagen": "images/chocofl.png",
+            "imagen": "images/chocofl.webp",
             "descripcion": "Exquisito Chocoflan napolitano de alta repostería."
         },
         {
             "nombre": "Cheesecake Helado de oreo",
-            "imagen": "images/postre.png",
+            "imagen": "images/postre.webp",
             "descripcion": "Cheesecake tipo helado de oreo. Perfecto para los amantes de la oreo."
         },
         {
             "nombre": "Pay de queso",
-            "imagen": "images/pan_postre.png",
+            "imagen": "images/pan_postre.webp",
             "descripcion": "Clásico pay de queso.<br>Suave y delicioso."
         },
         {
             "nombre": "Flan de Cajeta",
-            "imagen": "images/glaseado.png",
+            "imagen": "images/glaseado.webp",
             "descripcion": "Clásico flan de cajeta.<br>Suave y delicioso."
         },
         {
             "nombre": "Flan Napolitano",
-            "imagen": "images/flan_napolitano.png",
+            "imagen": "images/flan_napolitano.webp",
             "descripcion": "Clásico flan napolitano.<br>Suave y delicioso."
         },
         {
             "nombre": "Galletas con chispas de chocolate",
-            "imagen": "images/galletas.png",
+            "imagen": "images/galletas.webp",
             "descripcion": "Variedad de galletas horneadas, perfectas para acompañar tu café o como detalle especial."
         },
         {
             "nombre": "Clásico Red Velvet",
-            "imagen": "images/clasico_red_velvet.png",
+            "imagen": "images/clasico_red_velvet.webp",
             "descripcion": "El favorito de siempre: bizcocho aterciopelado con su distintivo color rojizo y frosting de queso crema."
         },
         {
             "nombre": "Pastel Matilda",
-            "imagen": "images/pastel_matilda.png",
+            "imagen": "images/pastel_matilda.webp",
             "descripcion": "Pastel triple de chocolate. Ideal para los amantes del chocolate."
         },
         {
             "nombre": "Brownies",
-            "imagen": "images/brownie.png",
+            "imagen": "images/brownie.webp",
             "descripcion": "Brownies con chispas de chocolate. Perfectos para acompañar tu café o como detalle especial."
         }
     ],
     "Fresas": [
         {
             "nombre": "Fresas con brillo",
-            "imagen": "images/fresas_con_brillo.png",
+            "imagen": "images/fresas_con_brillo.webp",
             "descripcion": "Elegantes fresas seleccionadas con un acabado brillante comestible, ideales para regalo."
         },
         {
             "nombre": "Fresas con Mazapán",
-            "imagen": "images/fresas_mazapan.png",
+            "imagen": "images/fresas_mazapan.webp",
             "descripcion": "Una combinación única de fresas cubiertas con chocolate y una lluvia de mazapán gourmet."
         },
         {
             "nombre": "Fresas Personalizadas",
-            "imagen": "images/fresas_personalizadas.png",
+            "imagen": "images/fresas_personalizadas.webp",
             "descripcion": "Fresas decoradas con diseños exclusivos según tu evento o preferencia de color."
         }
     ]

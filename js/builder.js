@@ -144,6 +144,7 @@ function actualizarResumenBuilder() {
   }
   mensaje += `• Fecha del evento: ${formatearFecha(configPastel.fechaEntrega)}\n\n`;
   mensaje += `¿Me podrían compartir la cotización y disponibilidad en agenda? ¡Muchas gracias!`;
+  mensaje += `\n(vía web - cotizador)`;
 
   if (btnWa) {
     btnWa.href = `https://wa.me/5212881409816?text=${encodeURIComponent(mensaje)}`;

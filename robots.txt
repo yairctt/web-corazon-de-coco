@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /images/_sin_usar/
+Disallow: /images/_originales/
+
+Sitemap: https://www.corazondcoco.com/sitemap.xml

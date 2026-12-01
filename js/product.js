@@ -32,6 +32,7 @@
     if (!contenedor) return;
 
     let html = '';
+    let indiceImagen = 0; // la primera imagen visible se carga sin lazy
 
     for (const [categoria, items] of Object.entries(productos)) {
       html += `
@@ -55,7 +56,7 @@
               <div class="boutique-badge-container">
                 ${badgeHtml}
                 <div class="boutique-product-img-wrapper">
-                  <img src="${item.imagen}" alt="${item.nombre}">
+                  <img src="${item.imagen}" alt="${item.nombre}" width="500" height="500"${indiceImagen++ === 0 ? '' : ' loading="lazy"'}>
                 </div>
               </div>
               <div class="boutique-product-info text-center mt-3">
@@ -93,7 +94,7 @@
     if (modalDesc) modalDesc.innerHTML = descripcion;
 
     if (modalActionLink) {
-      const waLink = "https://wa.me/5212881409816?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre);
+      const waLink = "https://wa.me/5212881409816?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
       modalActionLink.href = waLink;
     }
 
