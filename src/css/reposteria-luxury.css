@@ -2578,3 +2578,18 @@ a.boutique-product-card:focus {
     text-align: center;
   }
 }
+
+/* ==========================================================================
+   FOTOS <picture> (AVIF/WebP generadas en el build)
+   Los marcos de foto son flex: el <picture> ocupa el lugar que tenía la <img> como
+   elemento flex (mismo tamaño y misma línea base, el borde inferior).
+   ========================================================================== */
+picture.foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+picture.foto > img {
+  display: block;
+}

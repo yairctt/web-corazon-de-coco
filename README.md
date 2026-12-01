@@ -40,7 +40,8 @@ src/
   js/           scripts del sitio
   fonts/        fuentes
 public/         se copia tal cual a dist/ (robots.txt, favicon, imagen para redes sociales)
-images/         fotos de productos (images/_sin_usar/ es archivo histórico y no se publica)
+images/fuentes/ fotos originales de productos (PNG/JPG); el build genera AVIF y WebP en varios tamaños
+images/_sin_usar/ archivo histórico de fotos (no se publica)
 productos.json  catálogo (también lo usa la función /api/chat)
 scripts/        build.mjs, dev.mjs, serve.mjs y site.config.mjs (títulos, descripciones y scripts por página)
 api/            funciones serverless de Vercel (/api/chat)
@@ -73,7 +74,7 @@ Las rebanadas se generan en el HTML durante el build a partir de `data/antojos.j
 | `id` | Identificador único, sin espacios ni acentos (se usa en la bandeja del cliente). No lo cambies en una rebanada existente. |
 | `nombre`, `descripcion` | Textos de la tarjeta. |
 | `precio` | Precio en MXN, solo el número. |
-| `imagen` | Foto en `images/` (formato `.webp`). |
+| `imagen` | `images/<nombre>.webp`, donde `<nombre>` es una foto de `images/fuentes/` (por ejemplo `images/fuentes/brownie.png`). |
 | `badge` | Etiqueta pequeña ("Más vendido", "Nuevo"…). |
 | `esHot` | `true` resalta la etiqueta. |
 | `disponible` | `false` muestra la tarjeta como "Agotado por hoy" y desactiva el botón. |
@@ -96,6 +97,12 @@ además de `sitemap.xml`.
 - **Cambiar el nombre de un producto cambia su URL.** Si la página ya estaba publicada, agrega una redirección
   de la URL vieja a la nueva en `vercel.json` (sección `redirects`) para no perder visitas de Google.
 - La función `/api/chat` también lee `productos.json`.
+
+### Agregar una foto nueva
+
+1. Copia la foto original (PNG o JPG, idealmente de 800 px o más por lado, cuadrada) a `images/fuentes/`, con un nombre sin espacios: `pastel_unicornio.png`.
+2. En `productos.json` o `data/antojos.json` escribe `"imagen": "images/pastel_unicornio.webp"`.
+3. El build genera las versiones AVIF/WebP (400 y 800 px) y la de redes sociales. La primera vez tarda un poco más; después usa caché.
 - **Cambiar header, footer, menú o dock**: edita el parcial correspondiente en `src/partials/` (se aplica a todas las páginas).
 - **Cambiar título o descripción SEO**: `scripts/site.config.mjs`.
 

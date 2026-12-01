@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA } from "./site.config.mjs";
 import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, rutaAbs } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
+import { crearImagenes } from "./lib/imagenes.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
@@ -53,16 +54,26 @@ function render(tpl, vars = {}) {
 // ---------------------------------------------------------------- 1. limpiar y copiar estáticos
 fs.rmSync(DIST, { recursive: true, force: true });
 copiarDir(path.join(ROOT, "public"), DIST);
-// Fotos WebP actuales con ruta estable /images/<nombre>.webp
-copiarDir(path.join(ROOT, "images"), path.join(DIST, "images"), (n, o) => path.dirname(o) === path.join(ROOT, "images") && n.endsWith(".webp"));
 
 // Datos
 const antojos = JSON.parse(leer(path.join(ROOT, "data", "antojos.json")));
 const catalogo = prepararCatalogo(JSON.parse(leer(path.join(ROOT, "productos.json"))));
 
-/** HTML de una foto de producto. */
-function img(ruta, { alt, lazy = true } = {}) {
-  return `<img src="${rutaAbs(ruta)}" alt="${esc(alt)}" width="500" height="500"${lazy ? ' loading="lazy"' : ""}>`;
+// ---------------------------------------------------------------- Fotos: AVIF + WebP 400w/800w con hash
+const imagenes = crearImagenes({ root: ROOT, dist: DIST, emitirAsset, cacheDir: path.join(ROOT, "node_modules", ".cache", "cdc-imagenes") });
+const fotosEnPaginas = fs.readdirSync(path.join(SRC, "pages"))
+  .flatMap((f) => [...leer(path.join(SRC, "pages", f)).matchAll(/<img src="\/?(images\/[^"]+\.webp)"/g)].map((m) => m[1]));
+await imagenes.procesarTodas([...antojos.map((a) => a.imagen), ...catalogo.map((p) => p.imagen), ...fotosEnPaginas]);
+
+/** HTML de una foto de producto: <picture> con AVIF/WebP y srcset. */
+const img = (ruta, opciones) => imagenes.picture(ruta, opciones);
+
+/** Convierte las <img src="images/….webp"> escritas a mano en las páginas en <picture> (usa su atributo sizes). */
+function fotosEstaticas(html) {
+  return html.replace(/<img src="\/?(images\/[^"]+\.webp)"([^>]*)>/g, (m, ruta, resto) => {
+    const at = (n) => (resto.match(new RegExp(`\\s${n}="([^"]*)"`)) || [])[1];
+    return img(ruta, { alt: at("alt"), sizes: at("sizes") || "100vw", lazy: /loading="lazy"/.test(resto), extra: at("style") ? `style="${at("style")}"` : "" });
+  });
 }
 
 // Imagen para redes sociales de cada producto (JPEG 500x500, ruta estable /images/og/<nombre>.jpg)
@@ -72,7 +83,8 @@ for (const p of catalogo) {
   const destino = path.join(DIST, p.ogImagen);
   if (fs.existsSync(destino)) continue; // dos productos pueden compartir foto
   fs.mkdirSync(path.dirname(destino), { recursive: true });
-  await sharp(path.join(ROOT, p.imagen)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
+  const estable = path.join(DIST, imagenes.info.get(p.imagen.replace(/^\//, "")).estable);
+  await sharp(estable).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
 }
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
@@ -177,7 +189,7 @@ const contenidoGenerado = { antojos: renderAntojos(antojos, img), catalogo: rend
 
 const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
-  const contenido = leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim();
+  const contenido = fotosEstaticas(leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim());
   salidas.push({ archivo: `${p.archivo}.html`, ruta: p.ruta, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
 }
 
