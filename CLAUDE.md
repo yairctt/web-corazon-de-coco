@@ -25,7 +25,7 @@ docs/guia/        capturas de GUIA_PANEL.md (guía para la dueña)
 
 | Comando | Para qué |
 |---|---|
-| `npm run dev` | Build rápido + servidor en http://localhost:3000 (si está ocupado, 3001…); recompila al guardar |
+| `npm run dev` | Build rápido + servidor en http://localhost:3000 (si está ocupado, 3001…); recompila al guardar; ejecuta `/api/*` contra Supabase dev |
 | `npm run build` | `check:vercel` → build de producción en `dist/` → revisión de enlaces (falla con 404 o redirecciones) |
 | `npm run preview` | Sirve `dist/` en http://localhost:4173 |
 | `npm run check:vercel` | Ejecuta `vercel.mjs` como Vercel (esbuild, proceso hijo, 10 s) y lo valida contra el esquema oficial |
@@ -62,6 +62,8 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
 - El repo está en OneDrive: bloquea borrados en `.git` (avisos `failed to delete .git/worktrees/...`, inofensivos) y
   archivos recién escritos en `dist/` (el build escribe solo lo que cambió y borra lo sobrante al final).
 - El servidor de desarrollo puede quedar en el puerto 3001 si el 3000 está ocupado; Auth de dev acepta ambos.
+- Si `npm run dev` está abierto, recompila `dist/` en modo rápido al guardar: para pruebas y auditorías, correr
+  `npm run build` justo antes (y tener en cuenta que dos builds a la vez pueden pisarse).
 - Safari (iPhone) no codifica WebP desde canvas: el panel sube JPEG en ese caso (el bucket `fotos` acepta ambos).
 - Los Previews de Vercel están protegidos con login: para probarlos hay que abrirlos con sesión de Vercel.
 - `vercel.mjs` se ejecuta empaquetado en `.vercel/`: rutas con `process.cwd()`, nunca `import.meta.url`;

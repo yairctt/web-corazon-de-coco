@@ -194,6 +194,20 @@ Los crons están en `vercel.mjs` y Vercel los ejecuta solo en producción, con `
 Las administradoras pueden listar y descargar los respaldos desde el panel (Más → Respaldos y fotos), pero no
 subirlos ni borrarlos.
 
+### Pedidos desde la web
+
+- **Cliente:** “Hacer pedido” (bandeja) y “Enviar pedido” (cotizador) abren el formulario (`src/js/pedido.js` y
+  `src/css/pedido.css`, que se descargan solo al usarse). Envía a `POST /api/pedido`, que valida el origen, Cloudflare
+  Turnstile y los límites, y llama a `crear_pedido_web()` con la clave secreta.
+- **Reglas** (en la base de datos, `evaluar_fecha`): franjas de 2 h del horario; rebanadas para hoy (hasta
+  `rebanadas_limite_minutos` antes del cierre) o mañana; pasteles con anticipación y capacidad por día (solo pasteles);
+  días bloqueados o sin domicilio; zonas de entrega con costo.
+- **Variables:** `TURNSTILE_SITE_KEY` (pública, va en el HTML), `TURNSTILE_SECRET_KEY` y `HASH_SALT` (solo servidor).
+  En local y en Preview se usan las claves de prueba de Turnstile.
+- **En local:** `npm run dev` ejecuta `/api/*` contra Supabase **dev** (nunca producción).
+- **Aviso de privacidad:** `src/pages/aviso-de-privacidad.html`. Mientras tenga la marca `TODO-CONTADOR`, el build
+  recuerda revisarlo con el contador.
+
 ### Migración inicial del contenido
 
 `node scripts/migrar-a-supabase.mjs <dev|prod> [--simular] [--confirmar-produccion]` copia a Supabase el contenido
