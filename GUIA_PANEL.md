@@ -51,10 +51,15 @@ su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
 
 <img src="docs/guia/20-inventario.jpg" width="390" alt="Inventario de una rebanada">
 
-- **Interruptor:** verde = **Disponible**; apagado = **Agotado por hoy**. Si te equivocaste, toca **Deshacer**.
+- **Interruptor = En el menú hoy:** encendido, la rebanada sale en el sitio. Apagado, **no aparece** en el sitio y
+  nadie la puede pedir (en el panel dice *Fuera del menú*). Úsalo para las que hoy no hiciste. Si te equivocaste, toca
+  **Deshacer**.
 - **Piezas (opcional):** toca **Contar** o el número para escribir cuántas hay. Con **−** descuentas cada venta en
   tienda y con **+** sumas. Los pedidos de la web se descuentan solos.
-- En el sitio nunca se ve el número: solo **Disponible**, **¡Últimas piezas!** (2 o menos) o **Agotado**.
+- Las piezas solo deciden lo que ve el cliente de las que están en el menú: **Disponible**, **¡Últimas piezas!**
+  (2 o menos) o **Agotado** (0). En el sitio nunca se ve el número.
+- Si prefieres que las agotadas desaparezcan del sitio, enciende **Ajustes → Ocultar rebanadas agotadas**.
+- Si ninguna rebanada queda a la vista, el sitio invita a pedir un pastel por encargo.
 - Para dejar de contar una rebanada, toca el número y luego **Dejar de contar**.
 - **Entregas de hoy y mañana:** toca **Entregado** cuando el cliente se lleve su pedido. El botón **WhatsApp** abre
   la conversación con el cliente.
@@ -97,7 +102,9 @@ su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
 <img src="docs/guia/07-rebanadas.jpg" width="260" alt="Lista de rebanadas"> <img src="docs/guia/09-editar-rebanada.jpg" width="260" alt="Editar rebanada">
 
 - Toca una rebanada para cambiar su foto, nombre, descripción, precio o etiqueta (por ejemplo *Más vendido*).
-- **Mostrar en el sitio:** apágalo si por un tiempo no la vas a hacer (mejor que borrarla).
+- **En el menú hoy:** lo mismo que el interruptor de *Hoy*.
+- **Rebanada activa:** apágala si por una temporada no la vas a hacer (mejor que borrarla): deja de salir en *Hoy* y
+  en el sitio, pero se queda guardada.
 - **Nueva rebanada:** botón rosa abajo. Necesita foto.
 - Todo se ve **al instante** en el sitio.
 
@@ -162,6 +169,8 @@ Todo se ve al instante en el sitio:
 - **Aviso de la barra superior:** el mensaje que se ve arriba en todas las páginas.
 - **Cerrado temporalmente:** el sitio avisa que no estás tomando pedidos y el cotizador no deja elegir fechas hasta tu
   regreso. También está en *Hoy → Cerrar temporalmente*. Para volver, toca **Volver a abrir**.
+- **Ocultar rebanadas agotadas:** apagada, las que llegan a 0 piezas salen como *Agotado*; encendida, desaparecen del
+  sitio hasta que sumes piezas.
 - **Días de anticipación** y **pedidos por día** (déjalo vacío si no quieres límite).
 - **Horario** de cada día (los días cerrados no aparecen en la página de contacto).
 - **Zona de entrega**, **métodos de pago**, **precios “desde”** y el **WhatsApp** del negocio.
