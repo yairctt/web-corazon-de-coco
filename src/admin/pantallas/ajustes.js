@@ -105,6 +105,13 @@ export async function formulario(ctx) {
         <p class="nota">Cuando un día llega al límite, el cotizador ya no deja elegirlo. Vacío = sin límite.</p>
       </section>
 
+      <section class="tarjeta seccion" id="rebanadas-sitio">
+        <h2 class="titulo-seccion"><i class="fa fa-birthday-cake"></i> Rebanadas en el sitio</h2>
+        <div class="opcion"><span class="texto-opcion">Ocultar rebanadas agotadas<small>Apagada, las que llegan a 0 piezas salen como “Agotado”. Encendida, desaparecen del sitio hasta que vuelvas a sumar piezas.</small></span>
+          ${interruptor({ nombre: "ocultar_rebanadas_agotadas", marcado: a.ocultar_rebanadas_agotadas, etiqueta: "Ocultar rebanadas agotadas" })}</div>
+        <p class="nota">Las que apagas en “Hoy” (fuera del menú) nunca salen en el sitio.</p>
+      </section>
+
       <section class="tarjeta seccion" id="pedidos-web">
         <h2 class="titulo-seccion"><i class="fa fa-globe"></i> Pedidos desde la web</h2>
         <div class="opcion"><span class="texto-opcion">Entrega a domicilio<small>Apagada, el sitio solo ofrece “Paso a recogerlo”.</small></span>
@@ -245,6 +252,7 @@ export async function formulario(ctx) {
       cerrado: d.cerrado, cerrado_mensaje: d.cerrado_mensaje.trim() || null, cerrado_hasta: d.cerrado_hasta || null,
       dias_anticipacion: dias, capacidad_por_dia: d.capacidad_por_dia === "" ? null : Number(d.capacidad_por_dia),
       horario, zona_entrega: d.zona_entrega.trim() || null,
+      ocultar_rebanadas_agotadas: d.ocultar_rebanadas_agotadas,
       domicilio_activo: d.domicilio_activo, rebanadas_limite_minutos: Number(d.rebanadas_limite_minutos), anticipo_porcentaje: porcentaje, metodos_pago: [...new Set(metodos)], precios_desde: precios, whatsapp: wa,
     };
     try {
