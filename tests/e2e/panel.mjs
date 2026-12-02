@@ -69,7 +69,7 @@ try {
   const idReb = await primer.getAttribute("data-rebanada");
   const antes = (await servicio.from("rebanadas").select("disponible").eq("id", idReb).single()).data.disponible;
   await p.locator(".interruptor").first().click();
-  await toastCon(antes ? "agotado por hoy" : "disponible");
+  await toastCon(antes ? "fuera del menú" : "en el menú");
   let ahora = (await servicio.from("rebanadas").select("disponible").eq("id", idReb).single()).data.disponible;
   ok(ahora === !antes, "interruptor cambia disponible en la base");
   await p.locator(".toast button", { hasText: "Deshacer" }).first().click();

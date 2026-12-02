@@ -53,7 +53,8 @@ before(async () => {
 
   const rebanadas = await insertar("rebanadas", [
     { nombre: "[PRUEBA] Disponible", precio: 50 },
-    { nombre: "[PRUEBA] Agotada", precio: 50, disponible: false },
+    { nombre: "[PRUEBA] Fuera del menú", precio: 50, disponible: false },
+    { nombre: "[PRUEBA] Sin piezas", precio: 50, stock: 0 },
     { nombre: "[PRUEBA] No publicada", precio: 50, publicada: false },
   ]);
   creados.rebanadas.push(...rebanadas.map((r) => r.id));
@@ -125,10 +126,23 @@ describe("Público (clave publishable)", () => {
     assert.deepEqual(data.map((p) => p.nombre), ["[PRUEBA] Producto visible"]);
   });
 
-  test("lee las rebanadas publicadas, incluidas las agotadas", async () => {
-    const { data, error } = await publico.from("rebanadas").select("nombre, disponible").like("nombre", "[PRUEBA]%").order("nombre");
+  test("lee solo las rebanadas del menú de hoy (incluidas las agotadas); no las fuera del menú ni las inactivas", async () => {
+    const { data, error } = await publico.from("rebanadas").select("nombre, nivel").like("nombre", "[PRUEBA]%").order("nombre");
     assert.equal(error, null);
-    assert.deepEqual(data, [{ nombre: "[PRUEBA] Agotada", disponible: false }, { nombre: "[PRUEBA] Disponible", disponible: true }]);
+    assert.deepEqual(data, [{ nombre: "[PRUEBA] Disponible", nivel: "disponible" }, { nombre: "[PRUEBA] Sin piezas", nivel: "agotado" }]);
+  });
+
+  test("con “Ocultar rebanadas agotadas”, las de 0 piezas tampoco se ven", async () => {
+    await servicio.from("ajustes").update({ ocultar_rebanadas_agotadas: true }).eq("id", 1);
+    try {
+      const { data, error } = await publico.from("rebanadas").select("nombre").like("nombre", "[PRUEBA]%");
+      assert.equal(error, null);
+      assert.deepEqual(data, [{ nombre: "[PRUEBA] Disponible" }]);
+      const { data: comoAdmin } = await servicio.from("rebanadas").select("nombre").like("nombre", "[PRUEBA]%");
+      assert.equal(comoAdmin.length, 4, "el panel sigue viendo todas");
+    } finally {
+      await servicio.from("ajustes").update({ ocultar_rebanadas_agotadas: false }).eq("id", 1);
+    }
   });
 
   test("lee los ajustes (una fila)", async () => {
