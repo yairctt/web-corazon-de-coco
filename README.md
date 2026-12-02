@@ -27,6 +27,8 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 | `npm run build` | Build de producción en `dist/` (HTML/CSS/JS minificados, CSS purgado, nombres con hash). Al final revisa los enlaces y **falla si alguno da 404 o pasa por una redirección**. |
 | `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
 | `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
+| `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. |
+| `node scripts/capturas-guia.mjs` | Vuelve a generar las capturas de `GUIA_PANEL.md` (`docs/guia/`) con datos de ejemplo en dev, que se borran al final. |
 
 > No abras los `.html` de `src/` directamente en el navegador ni con Live Server: son plantillas.
 > Usa siempre `npm run dev`.
@@ -165,7 +167,7 @@ Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción
 | `node scripts/supabase.mjs dev db push --yes` | Aplica las migraciones de `supabase/migrations/` al proyecto **dev**. |
 | `node scripts/supabase.mjs prod db push --yes --confirmar-produccion` | Las aplica a **producción** (hazlo solo después de probar en dev). |
 | `node scripts/supabase.mjs <dev\|prod> migration list` | Muestra qué migraciones tiene aplicadas cada proyecto. |
-| `npm run test:db` | Pruebas de seguridad (RLS), slugs y redirecciones. **Siempre contra dev**; los datos de prueba llevan `[PRUEBA]` y se borran al terminar. |
+| `npm run test:db` | Pruebas de seguridad (RLS), slugs, redirecciones, Storage y de las funciones `/api` (con un Deploy Hook simulado). **Siempre contra dev**; los datos de prueba se borran al terminar. |
 | `node scripts/crear-admin.mjs prod --confirmar-produccion` | Da de alta la cuenta de la dueña (`ADMIN_EMAIL`) como administradora. Si no existe, pide la contraseña (no se guarda). |
 | `node scripts/crear-admin.mjs dev --prueba` | Crea la cuenta de pruebas (`TEST_ADMIN_EMAIL`) en dev. |
 
@@ -178,6 +180,18 @@ Reglas de la base de datos:
 - **Slugs**: se generan solos al crear una categoría, producto o rebanada y no cambian al editar el nombre. Si se cambia
   un slug a mano, se borra o se oculta un producto, la base de datos registra la redirección en `redirecciones`
   (308 si es permanente, 307 si el producto solo está oculto).
+
+### Funciones del servidor, crons y respaldos
+
+| Ruta | Qué hace | Variables (Vercel) |
+|---|---|---|
+| `POST /api/publicar` | La llama el panel. Verifica la sesión y que sea administradora con `solicitar_publicacion()` (una publicación cada 2 min) y llama al Deploy Hook. | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VERCEL_DEPLOY_HOOK_URL` |
+| `GET /api/keepalive` | Cron diario: una consulta mínima para que el proyecto gratuito de Supabase no se pause. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
+| `GET /api/respaldo` | Cron semanal (lunes): JSON con todas las tablas (sin cuentas) en el bucket privado `respaldos/semanal/`; conserva los últimos 8. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (solo Production) |
+
+Los crons están en `vercel.mjs` y Vercel los ejecuta solo en producción, con `Authorization: Bearer <CRON_SECRET>`.
+Las administradoras pueden listar y descargar los respaldos desde el panel (Más → Respaldos y fotos), pero no
+subirlos ni borrarlos.
 
 ### Migración inicial del contenido
 

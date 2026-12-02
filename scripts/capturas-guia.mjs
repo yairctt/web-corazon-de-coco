@@ -1,0 +1,143 @@
+// Genera las capturas de GUIA_PANEL.md (docs/guia/*.jpg) con datos de ejemplo en Supabase DEV y los borra al final.
+//   npm run build && node scripts/capturas-guia.mjs
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import sharp from "sharp";
+import { chromium } from "playwright-core";
+import { createClient } from "@supabase/supabase-js";
+import { proyecto } from "./lib/entorno.mjs";
+import { servir } from "./serve.mjs";
+import { CHROME, exigirDistDev } from "../tests/e2e/_comun.mjs";
+
+const dev = proyecto("dev");
+exigirDistDev("dist", new URL(dev.url).hostname.split(".")[0]);
+const SALIDA = path.join("docs", "guia");
+fs.mkdirSync(SALIDA, { recursive: true });
+const servicio = createClient(dev.url, dev.secret, { auth: { persistSession: false } });
+const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
+const manana = new Date(Date.parse(hoy) + 864e5).toISOString().slice(0, 10);
+const EJEMPLO = "[EJEMPLO GUÍA]";
+
+const srv = await servir("dist", 5310);
+const B = `http://127.0.0.1:${srv.puerto}`;
+const br = await chromium.launch({ executablePath: CHROME });
+const ctx = await br.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await ctx.route(/\/api\/publicar/, (r) => r.fulfill({ status: 202, body: "{}" }));
+const p = await ctx.newPage();
+const creados = [];
+
+/** Captura la pantalla visible (o un elemento) y la guarda como JPEG de 390 px de ancho. */
+async function capturar(nombre, { selector, alto } = {}) {
+  await p.waitForTimeout(400);
+  const buf = selector ? await p.locator(selector).first().screenshot() : await p.screenshot({ clip: alto ? { x: 0, y: 0, width: 390, height: alto } : undefined });
+  await sharp(buf).resize({ width: 390 * 2 }).jpeg({ quality: 78, mozjpeg: true }).toFile(path.join(SALIDA, `${nombre}.jpg`));
+  console.log(`  ${nombre}.jpg`);
+}
+
+try {
+  // Datos de ejemplo (nombres inventados)
+  const { data: peds } = await servicio.from("pedidos").insert([
+    { cliente: "Ana Pérez", telefono: "2881000001", descripcion: "Pastel de fresas, 20 personas", fecha: hoy, hora: "17:00", entrega: "recoger", total: 650, anticipo: 300, estado: "confirmado", notas: EJEMPLO },
+    { cliente: "Luis Gómez", telefono: "2881000002", descripcion: "Mesa de postres", fecha: manana, hora: "12:00", entrega: "domicilio", direccion: "Calle Ejemplo 10", total: 1800, anticipo: 1800, estado: "en_preparacion", notas: EJEMPLO },
+  ]).select("id");
+  creados.push(...peds.map((x) => x.id));
+
+  // Entrar
+  await p.goto(`${B}/admin/`);
+  await p.locator("#form-entrar").waitFor();
+  await capturar("01-entrar");
+  await p.fill('input[name="correo"]', dev.env.TEST_ADMIN_EMAIL);
+  await p.fill('input[name="contrasena"]', dev.env.TEST_ADMIN_PASSWORD);
+  await p.click('#form-entrar button[type="submit"]');
+  await p.locator("#rebanadas-hoy .lista").waitFor({ timeout: 20000 });
+  await capturar("02-hoy");
+  await p.locator("#t-entregas").scrollIntoViewIfNeeded();
+  await p.evaluate(() => window.scrollBy(0, -70));
+  await capturar("03-entregas");
+
+  // Pedido nuevo
+  await p.goto(`${B}/admin/#/pedidos/nuevo`);
+  await p.locator("#form-pedido").waitFor();
+  await p.fill('[name="cliente"]', "Carmen Ruiz");
+  await p.fill('[name="telefono"]', "2881000003");
+  await p.fill('[name="descripcion"]', "Pastel de chocolate con dedicatoria");
+  await p.fill('[name="fecha"]', manana);
+  await capturar("04-pedido-nuevo");
+  await p.goto(`${B}/admin/#/pedidos`);
+  await p.locator(".total-mes").waitFor();
+  await capturar("05-pedidos");
+  await p.goto(`${B}/admin/#/pedidos/calendario?dia=${manana}&mes=${manana.slice(0, 7)}`);
+  await p.locator(".mes").waitFor();
+  await capturar("06-calendario");
+
+  // Rebanadas y cambiar orden
+  await p.goto(`${B}/admin/#/rebanadas`);
+  await p.locator("#orden-rebanadas").waitFor();
+  await capturar("07-rebanadas");
+  await p.click('[data-orden="iniciar"]');
+  await capturar("08-cambiar-orden");
+  await p.click('[data-orden="cancelar"]');
+  await p.locator("#orden-rebanadas a.cuerpo").first().click();
+  await p.locator("#form-rebanada").waitFor();
+  await capturar("09-editar-rebanada");
+
+  // Recorte de foto
+  const foto = path.join(os.tmpdir(), "guia-foto.jpg");
+  await sharp(path.join("images", "fuentes", fs.readdirSync(path.join("images", "fuentes")).find((f) => /pastel|fresa/i.test(f)) || fs.readdirSync(path.join("images", "fuentes"))[0])).jpeg().toFile(foto);
+  const [elegir] = await Promise.all([p.waitForEvent("filechooser"), p.click('[data-accion="elegir-foto"]')]);
+  await elegir.setFiles(foto);
+  await p.locator(".recorte").waitFor();
+  await capturar("10-recorte");
+  await p.click('.recorte [data-r="cancelar"]');
+  fs.rmSync(foto, { force: true });
+
+  // Catálogo con barra de publicación
+  await p.evaluate(() => localStorage.setItem("cdc-panel-publicar", JSON.stringify({ pendienteDesde: Date.now() })));
+  await p.goto(`${B}/admin/#/catalogo`);
+  await p.locator("#lista-productos .lista").waitFor();
+  await capturar("11-catalogo");
+  await p.evaluate(() => localStorage.removeItem("cdc-panel-publicar"));
+  await p.locator("#lista-productos a.cuerpo").first().click();
+  await p.locator("#form-producto").waitFor();
+  await p.click('[data-accion="quitar"]');
+  await p.locator(".hoja").waitFor();
+  await capturar("12-ocultar-o-borrar");
+  await p.click('.hoja [data-r="no"]');
+
+  // Promoción con vista previa
+  await p.goto(`${B}/admin/#/promos/nueva`);
+  await p.locator("#form-promo").waitFor();
+  await p.fill('[name="titulo"]', "2x1 en rebanadas los martes");
+  await p.fill('[name="texto"]', "Solo en tienda, hasta agotar existencias.");
+  await p.fill('[name="boton_texto"]', "Ver rebanadas");
+  await p.fill('[name="boton_url"]', "/#antojos");
+  await p.locator(".vista-previa").scrollIntoViewIfNeeded();
+  await capturar("13-promo-vista-previa");
+  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("cdc-borrador:")) localStorage.removeItem(k); });
+
+  // Ajustes, cerrar temporalmente, respaldos
+  await p.goto(`${B}/admin/#/ajustes`);
+  await p.locator("#form-ajustes").waitFor();
+  await capturar("14-ajustes");
+  await p.goto(`${B}/admin/#/hoy`);
+  await p.locator("#rebanadas-hoy .lista").waitFor();
+  await p.click('.acceso[data-accion="cerrar"]');
+  await p.locator(".hoja").waitFor();
+  await capturar("15-cerrar-temporalmente");
+  await p.keyboard.press("Escape");
+  await p.goto(`${B}/admin/#/respaldos`);
+  await p.locator("#semanales .lista, #semanales .vacio").first().waitFor();
+  await capturar("16-respaldos");
+  await p.goto(`${B}/admin/#/mas`);
+  await p.locator('[data-accion="salir"]').waitFor();
+  // En la guía no aparece ningún correo real
+  await p.evaluate(() => { const s = document.querySelector(".seccion .nota strong"); if (s) s.textContent = "tucorreo@ejemplo.com"; });
+  await capturar("17-mas");
+} finally {
+  if (creados.length) await servicio.from("pedidos").delete().in("id", creados);
+  await servicio.from("pedidos").delete().eq("notas", EJEMPLO);
+  await br.close();
+  srv.close();
+}
+console.log(`Capturas en ${SALIDA}/`);
