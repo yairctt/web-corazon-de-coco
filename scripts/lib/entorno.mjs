@@ -12,7 +12,7 @@ export function leerEnv(archivo = path.join(process.cwd(), ".env")) {
       env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
     }
   }
-  return { ...env, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(SUPABASE|ADMIN|TEST_ADMIN)/.test(k))) };
+  return { ...env, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(SUPABASE|ADMIN|TEST_ADMIN|TURNSTILE|HASH_SALT)/.test(k))) };
 }
 
 /**
