@@ -20,7 +20,7 @@ import { construirPanel } from "./lib/panel.mjs";
 import { lineasHorario } from "../src/js/comun/horario.mjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
-  htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles,
 } from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
@@ -97,7 +97,7 @@ copiarDir(path.join(ROOT, "public"), DIST);
 const fuente = fuenteDatos();
 const datos = await leerContenido(fuente);
 const catalogo = catalogoDesdeSupabase(datos.categorias, datos.productos);
-const antojos = rebanadasComoAntojos(datos.rebanadas);
+const antojos = rebanadasComoAntojos(rebanadasVisibles(datos.rebanadas, datos.ajustes));
 const ajustes = datos.ajustes;
 const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);

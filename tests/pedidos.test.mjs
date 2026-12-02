@@ -221,6 +221,16 @@ describe("pedidos de rebanadas", () => {
     assert.equal(motivo(await crear(base({ franja: "16:00-19:00" }))), "franja_invalida");
     assert.equal(motivo(await crear(base({ fecha: LUNES }), { ahora: a(`${LUNES}T18:30:00`) })), "hora_limite_pasada");
   });
+  test("una rebanada fuera del menú de hoy no se ve ni se puede pedir aunque tenga piezas", async () => {
+    await servicio.from("rebanadas").update({ disponible: false }).eq("id", rebs.contada.id);
+    try {
+      assert.deepEqual((await publico.from("rebanadas").select("clave").eq("clave", rebs.contada.clave)).data, []);
+      assert.equal(motivo(await crear(base({ items: [{ clave: rebs.contada.clave, cantidad: 1 }] }))), "sin_existencias");
+    } finally {
+      await servicio.from("rebanadas").update({ disponible: true }).eq("id", rebs.contada.id);
+    }
+    assert.equal((await crear(base({ items: [{ clave: rebs.contada.clave, cantidad: 1 }] }))).error, null, "de vuelta en el menú, se puede pedir");
+  });
 });
 
 describe("entrega a domicilio", () => {

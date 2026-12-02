@@ -29,8 +29,8 @@ export async function lista(ctx) {
             <div class="nombre">${esc(r.nombre)}</div>
             <div class="detalle">${dinero(r.precio)}${r.etiqueta ? ` · ${esc(r.etiqueta)}` : ""}</div>
             <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
-              ${r.publicada ? "" : '<span class="chip gris">Oculta</span>'}
-              ${r.nivel === "agotado" ? '<span class="chip rojo">Agotada</span>' : r.nivel === "ultimas" ? '<span class="chip ambar">¡Últimas piezas!</span>' : '<span class="chip verde">Disponible</span>'}
+              ${r.publicada ? "" : '<span class="chip gris">Inactiva</span>'}
+              ${!r.disponible ? '<span class="chip gris">Fuera del menú</span>' : r.nivel === "agotado" ? '<span class="chip rojo">Agotada</span>' : r.nivel === "ultimas" ? '<span class="chip ambar">¡Últimas piezas!</span>' : '<span class="chip verde">Disponible</span>'}
               ${r.stock != null ? `<span class="chip gris">${r.stock} pz</span>` : ""}
             </div>
           </a>
@@ -78,8 +78,8 @@ export async function formulario(ctx) {
         <input class="entrada" name="stock" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="Sin contar" value="${esc(r.stock ?? "")}">
         <span class="ayuda">Si las cuentas, los pedidos de la web las descuentan y el sitio avisa “¡Últimas piezas!” (2 o menos) y “Agotado”. Vacío = no se cuentan.</span></label>
       <div class="tarjeta" style="margin-bottom:16px">
-        <div class="opcion"><span class="texto-opcion">Mostrar en el sitio<small>Si la apagas, la rebanada no aparece.</small></span>${interruptor({ nombre: "publicada", marcado: r.publicada, etiqueta: "Mostrar en el sitio" })}</div>
-        <div class="opcion"><span class="texto-opcion">Disponible hoy<small>Apagado = “Agotado por hoy”.</small></span>${interruptor({ nombre: "disponible", marcado: r.disponible, etiqueta: "Disponible hoy" })}</div>
+        <div class="opcion"><span class="texto-opcion">En el menú hoy<small>Apagada, no aparece en el sitio ni se puede pedir. Encendida, el cliente ve “Disponible”, “¡Últimas piezas!” o “Agotado” según las piezas.</small></span>${interruptor({ nombre: "disponible", marcado: r.disponible, etiqueta: "En el menú hoy" })}</div>
+        <div class="opcion"><span class="texto-opcion">Rebanada activa<small>Apagada, se guarda pero no sale ni en “Hoy” ni en el sitio (por ejemplo, una de temporada).</small></span>${interruptor({ nombre: "publicada", marcado: r.publicada, etiqueta: "Rebanada activa" })}</div>
         <div class="opcion"><span class="texto-opcion">Resaltar etiqueta<small>La etiqueta se ve en color.</small></span>${interruptor({ nombre: "resaltada", marcado: r.resaltada, etiqueta: "Resaltar etiqueta" })}</div>
       </div>
       ${id ? `<button type="button" class="btn peligro chico" data-accion="borrar" style="margin-bottom:8px"><i class="fa fa-trash"></i> Borrar rebanada</button>` : ""}
@@ -119,7 +119,7 @@ export async function formulario(ctx) {
         if (stock !== (r.stock ?? null)) await q(() => sb.rpc("fijar_stock", { p_rebanada: guardada.id, p_cantidad: stock }));
       });
       borrador.limpiar();
-      toast(fila.publicada ? "Guardado. Ya se ve en el sitio." : "Guardado (oculta en el sitio).");
+      toast(!fila.publicada ? "Guardado (inactiva, no sale en el sitio)." : fila.disponible ? "Guardado. Ya se ve en el sitio." : "Guardado (fuera del menú de hoy, no sale en el sitio).");
       location.hash = "#/rebanadas";
     } catch (err) { toast(err.message, { error: true }); }
   });
@@ -128,7 +128,7 @@ export async function formulario(ctx) {
     if (!e.target.closest('[data-accion="borrar"]')) return;
     const si = await confirmar({
       titulo: `¿Borrar “${r.nombre}”?`,
-      texto: "Si solo no la vas a hacer por un tiempo, mejor apaga “Mostrar en el sitio”. Borrarla no se puede deshacer.",
+      texto: "Si solo no la vas a hacer por un tiempo, mejor apaga “Rebanada activa”. Borrarla no se puede deshacer.",
       si: "Borrar", peligro: true,
     });
     if (!si) return;

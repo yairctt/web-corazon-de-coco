@@ -43,9 +43,9 @@ async function pagina(ruta, modificar = {}) {
   await ctx.close();
 }
 
-// 2. Una rebanada agotada y otra con precio nuevo
+// 2. Una rebanada agotada (0 piezas, sigue en el menú) y otra con precio nuevo
 {
-  const { p, ctx, errores } = await pagina("/", { rebanadas: (d) => d.map((r) => r.clave === "red-velvet" ? { ...r, disponible: false } : r.clave === "brownie-chispas" ? { ...r, precio: 42 } : r) });
+  const { p, ctx, errores } = await pagina("/", { rebanadas: (d) => d.map((r) => r.clave === "red-velvet" ? { ...r, nivel: "agotado" } : r.clave === "brownie-chispas" ? { ...r, precio: 42 } : r) });
   ok(await p.evaluate(() => document.querySelector('[data-antojo-id="red-velvet"]').classList.contains("rebanada-agotada")), "rebanada marcada como agotada en vivo");
   ok((await p.textContent('[data-antojo-id="brownie-chispas"] .rebanada-price')).includes("$42"), "precio actualizado en vivo");
   ok(await p.evaluate(() => document.querySelectorAll("#gridAntojos picture").length === 10), "se reutilizan las fotos optimizadas (<picture>)");
@@ -58,9 +58,29 @@ async function pagina(ruta, modificar = {}) {
   await ctx.close();
 }
 
-// 3. Ninguna disponible: subtítulo + invitación
+// 2b. Fuera del menú: la rebanada desaparece del sitio (aunque esté en el HTML publicado)
+{
+  const { p, ctx, errores } = await pagina("/", { rebanadas: (d) => d.map((r) => r.clave === "red-velvet" ? { ...r, disponible: false } : r) });
+  ok(!(await p.locator('[data-antojo-id="red-velvet"]').count()), "fuera del menú: no aparece en el sitio");
+  ok((await p.locator("#gridAntojos .rebanada-card").count()) > 0 && !(await p.evaluate(() => document.querySelector('[data-cdc="sin-rebanadas"]').innerHTML.trim())), "las demás siguen y no sale la invitación");
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  await ctx.close();
+}
+
+// 2c. "Ocultar rebanadas agotadas": la de 0 piezas tampoco aparece
+{
+  const { p, ctx } = await pagina("/", {
+    ajustes: (d) => d.map((a) => ({ ...a, ocultar_rebanadas_agotadas: true })),
+    rebanadas: (d) => d.map((r) => r.clave === "red-velvet" ? { ...r, nivel: "agotado" } : r),
+  });
+  ok(!(await p.locator('[data-antojo-id="red-velvet"]').count()), "con “Ocultar rebanadas agotadas”, la agotada no aparece");
+  await ctx.close();
+}
+
+// 3. Ninguna en el menú: subtítulo + invitación (grilla vacía)
 {
   const { p, ctx } = await pagina("/", { rebanadas: (d) => d.map((r) => ({ ...r, disponible: false })) });
+  ok((await p.locator("#gridAntojos .rebanada-card").count()) === 0, "ninguna en el menú: la grilla queda vacía");
   ok((await p.textContent('[data-cdc="subtitulo-rebanadas"]')).includes("se terminaron"), "subtítulo de 'sin rebanadas'");
   ok(await p.isVisible(".sin-rebanadas"), "aparece la invitación a pedir por encargo");
   ok((await p.getAttribute('.sin-rebanadas a[data-wa-origen="sin-rebanadas"]', "href")).includes("wa.me"), "botón de WhatsApp con origen 'sin-rebanadas'");

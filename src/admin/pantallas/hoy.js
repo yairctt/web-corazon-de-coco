@@ -1,4 +1,4 @@
-// Inicio "Hoy": pedidos nuevos por revisar, rebanadas (Disponible/Agotado e inventario − / +), entregas de hoy y
+// Inicio "Hoy": pedidos nuevos por revisar, rebanadas ("En el menú hoy" e inventario − / +), entregas de hoy y
 // mañana y accesos rápidos.
 import { sb, q, urlFoto } from "../lib/sb.js";
 import { $, esc, dinero, toast, esqueletos, errorConReintento, interruptor, abrirHoja, ocupado } from "../lib/ui.js";
@@ -45,6 +45,7 @@ export async function inicio(ctx) {
     </section>`;
 
   let ajustes = null;
+  const ocultarAgotadas = () => !!(ajustes && ajustes.ocultar_rebanadas_agotadas);
   const pintarCerrado = () => {
     const caja = $("#aviso-cerrado", ctx.main);
     $("#texto-cerrar", ctx.main).textContent = ajustes && ajustes.cerrado ? "Volver a abrir" : "Cerrar temporalmente";
@@ -69,13 +70,16 @@ export async function inicio(ctx) {
   };
   activarFlujo(cajaNuevos, (id) => nuevos.find((p) => p.id === id), () => { cargarNuevos(); cargarEntregas(); cargarRebanadas(); });
 
-  // --- Rebanadas: Disponible / Agotado (interruptor) e inventario con − / + (ventas en tienda)
+  // --- Rebanadas: "En el menú hoy" (interruptor: apagada = no aparece en el sitio) e inventario con − / +
+  //     (ventas en tienda), que decide lo que ve el cliente: Disponible / ¡Últimas piezas! / Agotado
   const cajaRebanadas = $("#rebanadas-hoy", ctx.main);
   let rebanadas = [];
   const filaRebanada = (r) => {
-    const [texto, clase] = NIVEL[r.nivel] || NIVEL.disponible;
+    const oculta = !r.disponible || (r.nivel === "agotado" && ocultarAgotadas());
+    const [texto, clase] = !r.disponible ? ["Fuera del menú (no sale en el sitio)", "fuera"]
+      : oculta ? ["Agotada (oculta en el sitio)", "no"] : NIVEL[r.nivel] || NIVEL.disponible;
     return `
-      <li class="fila fila-rebanada" data-fila="${esc(r.id)}">
+      <li class="fila fila-rebanada ${r.disponible ? "" : "fuera-menu"}" data-fila="${esc(r.id)}">
         ${r.foto ? `<img class="foto" src="${esc(urlFoto(r.foto))}" alt="" loading="lazy" width="52" height="52">` : '<span class="foto" aria-hidden="true"></span>'}
         <div class="cuerpo">
           <div class="nombre">${esc(r.nombre)}</div>
@@ -86,13 +90,13 @@ export async function inicio(ctx) {
             <button type="button" class="btn-icono" data-stock="1" data-id="${esc(r.id)}" aria-label="Agregar una de ${esc(r.nombre)}"><i class="fa fa-plus"></i></button>
           </div>
         </div>
-        ${interruptor({ marcado: r.disponible, etiqueta: `${r.nombre}: disponible hoy`, datos: `data-rebanada="${esc(r.id)}" data-nombre="${esc(r.nombre)}" aria-describedby="estado-${esc(r.id)}"` })}
+        ${interruptor({ marcado: r.disponible, etiqueta: `${r.nombre}: en el menú hoy`, datos: `data-rebanada="${esc(r.id)}" data-nombre="${esc(r.nombre)}" aria-describedby="estado-${esc(r.id)}"` })}
       </li>`;
   };
   const resumen = () => {
-    const disp = rebanadas.filter((r) => r.nivel !== "agotado").length;
+    const enMenu = rebanadas.filter((r) => r.disponible).length;
     const el = $("#resumen-rebanadas", ctx.main);
-    if (el) el.textContent = `${disp} de ${rebanadas.length} disponibles. Con − y + llevas la cuenta de las piezas (el sitio solo dice “¡Últimas piezas!” o “Agotado”).`;
+    if (el) el.textContent = `${enMenu} de ${rebanadas.length} en el menú hoy. El interruptor decide si la rebanada sale en el sitio; con − y + llevas las piezas y el cliente ve “Disponible”, “¡Últimas piezas!” (2 o menos) o “Agotado” (0)${ocultarAgotadas() ? ". Las agotadas se ocultan (Ajustes)" : ""}.`;
   };
   const cargarRebanadas = async () => {
     try {
@@ -124,7 +128,7 @@ export async function inicio(ctx) {
     try {
       await q(() => sb.from("rebanadas").update({ disponible: valor }).eq("id", id));
       await repintarRebanada(id);
-      toast(`${nombre}: ${valor ? "disponible" : "agotado por hoy"}`, {
+      toast(`${nombre}: ${valor ? "en el menú, ya sale en el sitio" : "fuera del menú, ya no sale en el sitio"}`, {
         accion: "Deshacer",
         alAccion: () => { const otro = cajaRebanadas.querySelector(`[data-rebanada="${id}"]`); if (otro) cambiarDisponible(otro, !valor); },
       });
@@ -145,8 +149,8 @@ export async function inicio(ctx) {
       try {
         await ocupado(b, () => q(() => sb.rpc("ajustar_stock", { p_rebanada: id, p_delta: delta, p_motivo: delta < 0 ? "venta_tienda" : "ajuste" })));
         const r = await repintarRebanada(id);
-        if (r && r.stock === 0) toast(`${r.nombre}: se terminaron. En el sitio ya sale “Agotado”.`);
-        else if (r && r.nivel === "ultimas" && delta < 0) toast(`${r.nombre}: quedan ${r.stock}. En el sitio sale “¡Últimas piezas!”.`);
+        if (r && r.stock === 0 && r.disponible) toast(`${r.nombre}: se terminaron. ${ocultarAgotadas() ? "Ya no sale en el sitio." : "En el sitio ya sale “Agotado”."}`);
+        else if (r && r.disponible && r.nivel === "ultimas" && delta < 0) toast(`${r.nombre}: quedan ${r.stock}. En el sitio sale “¡Últimas piezas!”.`);
         const otro = cajaRebanadas.querySelector(`[data-stock="${delta}"][data-id="${id}"]`);
         if (otro && !otro.disabled) otro.focus();
       } catch (err) { toast(err.message, { error: true }); }
@@ -203,7 +207,8 @@ export async function inicio(ctx) {
     } catch { /* el aviso es opcional */ }
   };
 
-  await Promise.all([cargarNuevos(), cargarRebanadas(), cargarEntregas(), cargarAjustes()]);
+  // Las rebanadas esperan a los ajustes: "Ocultar rebanadas agotadas" cambia lo que dice cada fila
+  await Promise.all([cargarNuevos(), cargarAjustes().then(cargarRebanadas), cargarEntregas()]);
 }
 
 /** Fijar cuántas piezas hay (o dejar de contar). Devuelve true si cambió. */

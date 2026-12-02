@@ -178,7 +178,7 @@ Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción
 
 Reglas de la base de datos:
 
-- **Público** (clave publishable): solo lee categorías y productos visibles, rebanadas publicadas (también las agotadas),
+- **Público** (clave publishable): solo lee categorías y productos visibles, rebanadas activas y “En el menú hoy” (las agotadas también, salvo con “Ocultar rebanadas agotadas”; ver `rebanada_visible()`),
   ajustes, promociones vigentes y redirecciones; no puede escribir nada. Las fechas no disponibles se consultan con la
   función `fechas_no_disponibles(desde, hasta)`, que devuelve solo fechas.
 - **Administradoras** (tabla `admins`): leen y escriben todo, incluidos pedidos y fechas bloqueadas.

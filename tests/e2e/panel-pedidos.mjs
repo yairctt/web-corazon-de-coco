@@ -148,6 +148,17 @@ try {
   await p.locator(`[data-fila="${reb.id}"] [data-stock="1"]`).click();
   await p.waitForTimeout(800);
   ok((await stock()).stock === 3, "+ suma una pieza");
+  // "En el menú hoy": apagada, la rebanada no aparece en el sitio aunque tenga piezas
+  const publico = createClient(dev.url, dev.publishable, { auth: { persistSession: false } });
+  const visible = async () => ((await publico.from("rebanadas").select("id").eq("id", reb.id)).data || []).length === 1;
+  ok(await visible(), "en el menú: el público la ve");
+  await fila.locator(".interruptor").click();
+  await toastCon("fuera del menú");
+  await p.waitForTimeout(400);
+  ok((await p.textContent(`#estado-${reb.id}`)).includes("Fuera del menú") && !(await visible()), "interruptor apagado: “Fuera del menú” y el público ya no la ve");
+  await p.locator(`[data-fila="${reb.id}"] .interruptor`).click();
+  await toastCon("en el menú");
+  ok(await visible(), "de vuelta en el menú");
 
   // ---------------------------------------------------------------- Pedido manual con rebanadas (descuenta)
   const sManual = (await stock()).stock;
@@ -194,10 +205,12 @@ try {
   await p.locator("#pedidos-web").waitFor();
   await p.locator('#pedidos-web input[name="domicilio_activo"]').locator("xpath=..").click();
   await p.fill('input[name="anticipo_porcentaje"]', "40");
+  await p.locator('#rebanadas-sitio input[name="ocultar_rebanadas_agotadas"]').locator("xpath=..").click();
   await p.click('#form-ajustes button[type="submit"]');
   await toastCon("Ajustes guardados");
-  const { data: aj } = await servicio.from("ajustes").select("domicilio_activo, anticipo_porcentaje").eq("id", 1).single();
+  const { data: aj } = await servicio.from("ajustes").select("domicilio_activo, anticipo_porcentaje, ocultar_rebanadas_agotadas").eq("id", 1).single();
   ok(aj.domicilio_activo === false && aj.anticipo_porcentaje === 40, "ajustes: apagar domicilio y cambiar anticipo a 40 %");
+  ok(aj.ocultar_rebanadas_agotadas === !ajOrig.ocultar_rebanadas_agotadas, "ajustes: “Ocultar rebanadas agotadas” se guarda");
 
   // ---------------------------------------------------------------- Calendario: día sin domicilio
   await servicio.from("fechas_bloqueadas").delete().eq("fecha", enDiez);

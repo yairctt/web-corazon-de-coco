@@ -447,6 +447,8 @@ input[type="date"].entrada, input[type="time"].entrada, input[type="datetime-loc
 .fila-rebanada { align-items: flex-start; }
 .fila-rebanada .interruptor { margin-top: 6px; }
 .estado-rebanada.ultimas { color: var(--ambar); }
+.estado-rebanada.fuera { color: var(--texto-suave); font-weight: 600; }
+.fila-rebanada.fuera-menu .foto, .fila-rebanada.fuera-menu .nombre { opacity: 0.55; }
 .boton-fila { background: none; border: 0; padding: 6px 0; text-align: left; cursor: pointer; color: inherit; min-height: 44px; }
 /* Detalle del pedido */
 .resumen-pedido .pie { display: flex; flex-wrap: wrap; gap: 6px; }
