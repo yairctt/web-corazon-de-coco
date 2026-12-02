@@ -8,7 +8,7 @@ import { asa, activarOrden } from "../lib/ordenar.js";
 export async function lista(ctx) {
   ctx.titulo("Rebanadas");
   ctx.main.innerHTML = `
-    <p class="subtitulo">Arrastra <i class="fa fa-bars"></i> para cambiar el orden en el sitio. Los cambios se ven al instante.</p>
+    <p class="subtitulo">Los cambios se ven al instante en el sitio, en este mismo orden.</p>
     <div id="lista-rebanadas">${esqueletos(5)}</div>
     <a class="btn rosa flotante" href="#/rebanadas/nueva"><i class="fa fa-plus"></i> Nueva rebanada</a>`;
   const caja = $("#lista-rebanadas", ctx.main);

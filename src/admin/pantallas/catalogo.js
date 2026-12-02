@@ -66,7 +66,7 @@ export async function productos(ctx) {
         </a>
         <a class="btn-icono" href="#/catalogo/producto/${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}"><i class="fa fa-chevron-right"></i></a>
       </li>`;
-    caja.innerHTML = `${puedeOrdenar ? '<p class="nota" style="margin-bottom:8px">Arrastra <i class="fa fa-bars"></i> para cambiar el orden en el catálogo.</p>' : c ? "" : '<p class="nota" style="margin-bottom:8px">Elige una categoría para cambiar el orden.</p>'}
+    caja.innerHTML = `${puedeOrdenar ? '' : c ? "" : '<p class="nota" style="margin-bottom:8px">Elige una categoría para cambiar el orden.</p>'}
       <ul class="lista" id="orden-productos">${lista.map(fila).join("")}</ul>
       <p class="nota" style="margin-top:8px">${lista.length} producto${lista.length === 1 ? "" : "s"}</p>`;
     if (puedeOrdenar) soltarOrden = activarOrden($("#orden-productos", caja), { tabla: "productos", alCambiar: marcarCambio });
@@ -244,7 +244,7 @@ export async function categorias(ctx) {
   ctx.main.innerHTML = `
     ${pestanas("categorias")}
     <div id="barra-publicar"></div>
-    <p class="subtitulo">Arrastra <i class="fa fa-bars"></i> para cambiar el orden en el catálogo.</p>
+    <p class="subtitulo">El orden de aquí es el del catálogo del sitio.</p>
     <div id="lista-categorias">${esqueletos(4)}</div>
     <a class="btn rosa flotante" href="#/catalogo/categoria/nueva"><i class="fa fa-plus"></i> Nueva categoría</a>`;
   const soltarBarra = montarBarra($("#barra-publicar", ctx.main));
