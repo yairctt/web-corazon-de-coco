@@ -104,7 +104,7 @@ console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} pro
 
 // Valores de ajustes que se pre-renderizan en todas las páginas (el sitio los actualiza en vivo)
 // Política de seguridad de contenido (CSP). Va en <meta> porque el dominio de Supabase depende del entorno;
-// frame-ancestors y el resto de cabeceras de seguridad están en vercel.json.
+// frame-ancestors y el resto de cabeceras de seguridad están en vercel.mjs.
 const hostSupabase = new URL(fuente.url).origin;
 const CSP = [
   "default-src 'self'",
@@ -319,7 +319,7 @@ for (const item of catalogo) {
 
 // Redirecciones registradas en Supabase (slug cambiado, producto borrado u oculto): página mínima con
 // meta refresh inmediato + canonical al destino (Google la trata como redirección permanente).
-// Las redirecciones fijas del sitio (/product, /about, /contact) siguen siendo 308 en vercel.json.
+// Son el respaldo: en Vercel, vercel.mjs convierte esas mismas redirecciones en 308/307 reales (van antes que los archivos).
 const rutasPublicadas = new Set(salidas.map((s) => s.ruta));
 let redireccionesEscritas = 0;
 for (const r of datos.redirecciones) {

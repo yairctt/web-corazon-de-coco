@@ -86,7 +86,7 @@ se publica un catálogo vacío.
 
 ## Publicar (deploy)
 
-Vercel ejecuta `npm run build` y publica `dist/` (configurado en `vercel.json`). La carpeta `api/`
+Vercel ejecuta `npm run build` y publica `dist/` (configurado en `vercel.mjs`, que reemplaza a `vercel.json`). La carpeta `api/`
 sigue funcionando como funciones serverless.
 
 ```powershell
@@ -126,15 +126,21 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 | Contacto | `/contacto` |
 
 Las direcciones antiguas (`/product`, `/about`, `/contact` y sus versiones `.html`) redirigen con 308 a las nuevas
-(`vercel.json` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
+(`vercel.mjs` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
 final: `npm run build` lo comprueba con `scripts/check-links.mjs`.
+
+Las redirecciones que guarda la base de datos (slug cambiado, producto borrado u oculto) también son reales:
+`vercel.mjs` las lee de Supabase en cada despliegue (`scripts/redirecciones-vercel.mjs`) y las agrega a `redirects`
+(308, o 307 si el producto solo está oculto). Si Supabase no respondiera, el despliegue sigue con las fijas y el build
+deja para esas URLs una página mínima con redirección inmediata. Para comprobarlo en un Preview:
+`node scripts/verificar-redirecciones.mjs https://<url-del-preview> --prod`.
 
 ## Panel de administración (`/admin`)
 
 App de una sola página para la dueña (pensada para iPhone). Se genera en el mismo build
 (`scripts/lib/panel.mjs`) como `dist/admin/index.html` y `dist/admin/nueva-contrasena.html`, con su propio JS
 (supabase-js y SortableJS), su propio CSS y su propia CSP. El sitio público no carga nada del panel y el panel no carga
-Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-Robots-Tag: noindex` en `vercel.json`.
+Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-Robots-Tag: noindex` en `vercel.mjs`.
 
 - **Probar en local**: `npm run dev` y abre `http://localhost:3000/admin`. En local usa el proyecto **dev** de Supabase;
   entra con la cuenta de prueba (`TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD` de `.env`).

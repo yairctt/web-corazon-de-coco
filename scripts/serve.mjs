@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { configVercel } from "./lib/vercel-config.mjs";
 
 const TIPOS = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -12,17 +13,17 @@ const TIPOS = {
   ".jpg": "image/jpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml",
 };
 
-// Redirecciones simples de vercel.json (sin parámetros ni condiciones de host), para probar en local
-function cargarRedirecciones() {
+// Redirecciones simples de vercel.mjs (sin parámetros ni condiciones de host), para probar en local
+async function cargarRedirecciones() {
   try {
-    const v = JSON.parse(fs.readFileSync(path.join(process.cwd(), "vercel.json"), "utf8"));
+    const v = await configVercel();
     return new Map((v.redirects || []).filter((r) => !r.has && !r.source.includes(":")).map((r) => [r.source, r]));
   } catch { return new Map(); }
 }
 
-export function servir(raiz, puerto) {
+export async function servir(raiz, puerto) {
   raiz = path.resolve(raiz);
-  const redirecciones = cargarRedirecciones();
+  const redirecciones = await cargarRedirecciones();
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split("?")[0]);
     if (p.startsWith("/_vercel/") || p.startsWith("/api/")) { res.writeHead(204); return res.end(); } // sin funciones en local
