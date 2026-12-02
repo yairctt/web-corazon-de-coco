@@ -144,7 +144,7 @@ try {
   ok((rpc.data || []).includes(futuro), "la fecha bloqueada sale en la RPC pública (cotizador)");
   await shot("06-calendario");
   await p.click('[data-accion="desbloquear"]');
-  await toastCon("desbloqueado");
+  await toastCon("el día queda normal");
   ok((await servicio.from("fechas_bloqueadas").select("fecha").eq("fecha", futuro)).data.length === 0, "desbloquear fecha");
 
   // ---------------------------------------------------------------- Rebanada nueva con foto (recorte)
