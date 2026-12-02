@@ -425,3 +425,37 @@ input[type="date"].entrada, input[type="time"].entrada, input[type="datetime-loc
 .lista.ordenando .detalle, .lista.ordenando .cuerpo > div[style] { display: none; }
 .barra-orden { margin-bottom: 10px; }
 .barra-orden .nota { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------- Pedidos web e inventario */
+/* Insignia de pedidos nuevos en el menú inferior */
+.nav a { position: relative; }
+.insignia {
+  position: absolute; top: 6px; left: calc(50% + 6px);
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill);
+  background: var(--rojo); color: var(--blanco); font-size: 0.72rem; font-weight: 800; line-height: 20px; text-align: center;
+}
+/* Bandeja de pedidos nuevos en Hoy */
+.bandeja-nuevos { background: var(--ambar-suave); border-radius: var(--radio); padding: 14px 12px 4px; margin-left: -4px; margin-right: -4px; }
+.bandeja-nuevos .titulo-seccion { color: var(--ambar); }
+.contador { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--pill); background: var(--rojo); color: var(--blanco); font-size: 0.85rem; }
+/* − / + */
+.stepper { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; }
+.stepper .btn-icono { width: 44px; height: 44px; border: 1.5px solid var(--borde); background: var(--blanco); font-size: 1rem; }
+.stepper .btn-icono:disabled { opacity: 0.4; }
+.stepper .cantidad { min-width: 32px; text-align: center; font-weight: 800; font-size: 1.05rem; }
+.cantidad-boton { min-width: 64px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--rosa-suave); color: var(--azul); font-weight: 800; cursor: pointer; }
+.fila-rebanada { align-items: flex-start; }
+.fila-rebanada .interruptor { margin-top: 6px; }
+.estado-rebanada.ultimas { color: var(--ambar); }
+.boton-fila { background: none; border: 0; padding: 6px 0; text-align: left; cursor: pointer; color: inherit; min-height: 44px; }
+/* Detalle del pedido */
+.resumen-pedido .pie { display: flex; flex-wrap: wrap; gap: 6px; }
+.lista-items { list-style: none; margin: 0 0 8px; padding: 0; }
+.lista-items li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--borde); }
+.detalles-cotizacion { margin: 0 0 8px; }
+.detalles-cotizacion > div { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--borde); }
+.detalles-cotizacion dt { min-width: 92px; color: var(--texto-suave); font-weight: 600; }
+.detalles-cotizacion dd { margin: 0; font-weight: 600; }
+/* Calendario: días sin domicilio */
+.mes button.sin-domicilio { border-style: dashed; border-color: var(--ambar); }
+.leyenda-mes i.muestra-sin-domicilio { border: 1.5px dashed var(--ambar); background: var(--blanco); }

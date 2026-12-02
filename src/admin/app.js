@@ -10,6 +10,8 @@ import * as promos from "./pantallas/promos.js";
 import * as ajustes from "./pantallas/ajustes.js";
 import * as mas from "./pantallas/mas.js";
 import * as mantenimiento from "./pantallas/mantenimiento.js";
+import * as entrega from "./pantallas/entrega.js";
+import * as mensajes from "./pantallas/mensajes.js";
 
 const app = document.getElementById("app");
 
@@ -37,6 +39,8 @@ const RUTAS = [
   [/^\/promos\/(?<id>[0-9a-f-]{36})$/, promos.formulario, "mas"],
   [/^\/ajustes$/, ajustes.formulario, "mas"],
   [/^\/respaldos$/, mantenimiento.pantalla, "mas"],
+  [/^\/zonas$/, entrega.zonas, "mas"],
+  [/^\/mensajes$/, mensajes.pantalla, "mas"],
 ];
 
 const NAV = [
@@ -72,7 +76,27 @@ function pintarEsqueleto(seccion) {
   for (const a of app.querySelectorAll(".nav a")) {
     if (a.dataset.seccion === seccion) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
+  pintarInsignia();
 }
+
+// ----------------------------------------------------------------------------- Pedidos nuevos (insignia del menú)
+let nuevosPendientes = 0;
+function pintarInsignia() {
+  for (const id of ["hoy", "pedidos"]) {
+    const a = app.querySelector(`.nav a[data-seccion="${id}"]`);
+    if (!a) continue;
+    let b = a.querySelector(".insignia");
+    if (!nuevosPendientes) { if (b) b.remove(); a.removeAttribute("aria-description"); continue; }
+    if (!b) { b = document.createElement("span"); b.className = "insignia"; b.setAttribute("aria-hidden", "true"); a.appendChild(b); }
+    b.textContent = nuevosPendientes > 9 ? "9+" : String(nuevosPendientes);
+    a.setAttribute("aria-description", `${nuevosPendientes} pedido${nuevosPendientes === 1 ? "" : "s"} nuevo${nuevosPendientes === 1 ? "" : "s"}`);
+  }
+}
+async function contarNuevos() {
+  const { count, error } = await sb.from("pedidos").select("id", { count: "exact", head: true }).eq("estado", "nuevo");
+  if (!error) { nuevosPendientes = count || 0; pintarInsignia(); }
+}
+document.addEventListener("cdc:nuevos", (e) => { nuevosPendientes = e.detail; pintarInsignia(); });
 
 async function navegar() {
   const turno = ++navegando;
@@ -220,6 +244,7 @@ alPedirReingreso(async () => {
 
 // ----------------------------------------------------------------------------- Arranque
 let escuchandoRutas = false;
+function alCambiarRuta() { navegar(); contarNuevos(); }
 async function arrancar() {
   const { data } = await sb.auth.getSession();
   if (!data.session) { pantallaEntrar(); return; }
@@ -228,14 +253,21 @@ async function arrancar() {
     pantallaEntrar({ tipo: "rojo", texto: "Esta cuenta no tiene acceso al panel." });
     return;
   }
-  if (!escuchandoRutas) { window.addEventListener("hashchange", navegar); escuchandoRutas = true; }
+  if (!escuchandoRutas) {
+    window.addEventListener("hashchange", alCambiarRuta);
+    escuchandoRutas = true;
+    // La insignia de pedidos nuevos se revisa al volver a la app y cada 2 minutos mientras está a la vista
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && escuchandoRutas) contarNuevos(); });
+    setInterval(() => { if (document.visibilityState === "visible" && escuchandoRutas) contarNuevos(); }, 120000);
+  }
   retomarPublicacion();
   await navegar();
+  contarNuevos();
 }
 
 export async function salir() {
   // Primero se deja de escuchar las rutas: si no, el cambio de "#" volvería a pintar el panel
-  window.removeEventListener("hashchange", navegar);
+  window.removeEventListener("hashchange", alCambiarRuta);
   escuchandoRutas = false;
   navegando++;
   await sb.auth.signOut();

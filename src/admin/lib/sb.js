@@ -29,6 +29,16 @@ export function mensajeError(e) {
   if (e instanceof ErrorPanel) return e.message;
   const msg = String(e.message || "");
   if (!navigator.onLine || /Failed to fetch|NetworkError|Load failed|network/i.test(msg)) return "Sin conexión. Revisa tu internet e intenta de nuevo.";
+  // Reglas de la base de datos (código P0001 con un mensaje corto)
+  if (e.code === "P0001") {
+    const reglas = {
+      sin_existencias: "No alcanzan las piezas de una rebanada. Ajusta el inventario en “Hoy” o la cantidad.",
+      rebanada_no_existe: "Esa rebanada ya no existe.",
+      cantidad_invalida: "La cantidad no es válida (de 0 a 999).",
+      motivo_invalido: "Algo salió mal. Intenta de nuevo.",
+    };
+    if (reglas[msg]) return reglas[msg];
+  }
   switch (e.code) {
     case "23505": return "Ya existe uno con ese nombre o dirección. Usa otro.";
     case "23503": return "No se puede borrar porque otros datos dependen de él (por ejemplo, una categoría con productos).";
