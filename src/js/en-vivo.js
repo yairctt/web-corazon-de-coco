@@ -123,5 +123,11 @@ async function iniciar() {
   document.documentElement.dataset.cdcEnVivo = aj ? "ok" : "sin-datos";
 }
 
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
-else iniciar();
+// El HTML pre-renderizado se pinta primero: la consulta a Supabase espera al evento load
+// y a un momento libre del navegador, para no competir con fuentes, CSS ni la imagen principal (LCP).
+function cuandoEsteLibre() {
+  if ("requestIdleCallback" in window) requestIdleCallback(iniciar, { timeout: 2000 });
+  else setTimeout(iniciar, 200);
+}
+if (document.readyState === "complete") cuandoEsteLibre();
+else window.addEventListener("load", cuandoEsteLibre, { once: true });
