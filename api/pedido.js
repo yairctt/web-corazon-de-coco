@@ -9,6 +9,7 @@
 const crypto = require("crypto");
 const { sb, URL_SB, SECRETA } = require("./_lib/supabase");
 const { mensajePedido } = require("./_lib/mensajes-pedido");
+const { avisarPedidoNuevo } = require("./_lib/avisos");
 
 const MAX_BYTES = 8000;
 const ORIGENES_FIJOS = ["https://www.corazondcoco.com", "https://corazondcoco.com"];
@@ -103,6 +104,14 @@ module.exports = async (req, res) => {
     return res.status(m.estado).json({ ok: false, codigo: m.codigo, mensaje: m.mensaje, campo: m.campo, clave: codigo === "sin_existencias" ? e.details || null : null });
   }
   const d = await r.json();
+  // Aviso a la dueña (push y correo). Nunca hace fallar el pedido; el resumen no lleva teléfono ni dirección.
+  try {
+    await module.exports.avisar({
+      id: d.id, folio: d.folio, tipo: p.tipo, fecha: p.fecha, franja: p.franja, entrega: p.entrega,
+      nombre: (p.nombre || "").trim().split(/\s+/)[0],
+      resumen: p.tipo === "rebanadas" ? (p.items || []).map((i) => `${i.cantidad}× ${String(i.clave).replace(/-/g, " ")}`).join(", ") : (p.cotizacion && p.cotizacion.resumen) || "Pastel personalizado",
+    });
+  } catch (e) { console.error("pedido: aviso falló", e.message); }
   return res.status(201).json({
     ok: true, folio: d.folio, token: d.token, seguimiento: `/pedido/${d.token}`,
     total: d.total, costo_envio: d.costo_envio, envio_por_cotizar: d.envio_por_cotizar,
@@ -110,3 +119,4 @@ module.exports = async (req, res) => {
 };
 
 module.exports.origenPermitido = origenPermitido;
+module.exports.avisar = avisarPedidoNuevo; // las pruebas lo reemplazan para no mandar avisos reales
