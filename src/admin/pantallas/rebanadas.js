@@ -15,7 +15,7 @@ export async function lista(ctx) {
   let soltarOrden = null;
   const cargar = async () => {
     try {
-      const filas = await q(() => sb.from("rebanadas").select("id, nombre, precio, foto, publicada, disponible, etiqueta, orden").order("orden").order("nombre"));
+      const filas = await q(() => sb.from("rebanadas").select("id, nombre, precio, foto, publicada, disponible, etiqueta, orden, stock, nivel").order("orden").order("nombre"));
       if (!ctx.vigente()) return;
       if (!filas.length) {
         caja.innerHTML = `<div class="vacio"><i class="fa fa-birthday-cake"></i><p>Aún no hay rebanadas.</p></div>`;
@@ -30,7 +30,8 @@ export async function lista(ctx) {
             <div class="detalle">${dinero(r.precio)}${r.etiqueta ? ` · ${esc(r.etiqueta)}` : ""}</div>
             <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
               ${r.publicada ? "" : '<span class="chip gris">Oculta</span>'}
-              ${r.disponible ? '<span class="chip verde">Disponible</span>' : '<span class="chip rojo">Agotada</span>'}
+              ${r.nivel === "agotado" ? '<span class="chip rojo">Agotada</span>' : r.nivel === "ultimas" ? '<span class="chip ambar">¡Últimas piezas!</span>' : '<span class="chip verde">Disponible</span>'}
+              ${r.stock != null ? `<span class="chip gris">${r.stock} pz</span>` : ""}
             </div>
           </a>
           <a class="btn-icono" href="#/rebanadas/${esc(r.id)}" aria-label="Editar ${esc(r.nombre)}"><i class="fa fa-chevron-right"></i></a>
@@ -73,6 +74,9 @@ export async function formulario(ctx) {
         <label class="campo"><span class="etiqueta">Etiqueta</span>
           <input class="entrada" name="etiqueta" maxlength="24" placeholder="Del día" value="${esc(r.etiqueta || "")}"></label>
       </div>
+      <label class="campo"><span class="etiqueta">Piezas de hoy (opcional)</span>
+        <input class="entrada" name="stock" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="Sin contar" value="${esc(r.stock ?? "")}">
+        <span class="ayuda">Si las cuentas, los pedidos de la web las descuentan y el sitio avisa “¡Últimas piezas!” (2 o menos) y “Agotado”. Vacío = no se cuentan.</span></label>
       <div class="tarjeta" style="margin-bottom:16px">
         <div class="opcion"><span class="texto-opcion">Mostrar en el sitio<small>Si la apagas, la rebanada no aparece.</small></span>${interruptor({ nombre: "publicada", marcado: r.publicada, etiqueta: "Mostrar en el sitio" })}</div>
         <div class="opcion"><span class="texto-opcion">Disponible hoy<small>Apagado = “Agotado por hoy”.</small></span>${interruptor({ nombre: "disponible", marcado: r.disponible, etiqueta: "Disponible hoy" })}</div>
@@ -95,6 +99,8 @@ export async function formulario(ctx) {
     const errores = {};
     if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
     if (d.precio === "" || Number(d.precio) < 0) errores.precio = "Escribe el precio.";
+    const stock = d.stock === "" ? null : Number(d.stock);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0 || stock > 999)) errores.stock = "Un número de 0 a 999, o vacío.";
     if (!d.foto) toast("Agrega una foto: en el sitio solo se muestran las rebanadas con foto.", { error: true });
     if (!marcarErrores(form, errores) || !d.foto) return;
     const fila = {
@@ -107,7 +113,11 @@ export async function formulario(ctx) {
         const ultimas = await q(() => sb.from("rebanadas").select("orden").order("orden", { ascending: false }).limit(1));
         fila.orden = ((ultimas[0] && ultimas[0].orden) || 0) + 10;
       }
-      await ocupado(form.querySelector("[type=submit]"), () => q(() => (id ? sb.from("rebanadas").update(fila).eq("id", id) : sb.from("rebanadas").insert(fila))));
+      await ocupado(form.querySelector("[type=submit]"), async () => {
+        const [guardada] = await q(() => (id ? sb.from("rebanadas").update(fila).eq("id", id).select("id") : sb.from("rebanadas").insert(fila).select("id")));
+        // El inventario se cambia con su función (queda registrado en el historial de movimientos)
+        if (stock !== (r.stock ?? null)) await q(() => sb.rpc("fijar_stock", { p_rebanada: guardada.id, p_cantidad: stock }));
+      });
       borrador.limpiar();
       toast(fila.publicada ? "Guardado. Ya se ve en el sitio." : "Guardado (oculta en el sitio).");
       location.hash = "#/rebanadas";
