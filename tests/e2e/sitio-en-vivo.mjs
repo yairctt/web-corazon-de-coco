@@ -1,0 +1,104 @@
+// Pruebas del contenido en vivo (intercepta las respuestas de Supabase para simular cambios). Uso: node en-vivo.mjs <dist> [capturas]
+import fs from "node:fs";
+import { chromium } from "playwright-core";
+import { startServer, CHROME } from "./_comun.mjs";
+import { esperar } from "./_esperar.mjs";
+const [root, out] = process.argv.slice(2);
+if (out) fs.mkdirSync(out, { recursive: true });
+const srv = await startServer(root, 5250);
+const B = "http://127.0.0.1:5250";
+const br = await chromium.launch({ executablePath: CHROME });
+let fallos = 0;
+const ok = (c, m) => { console.log(`${c ? "  OK  " : "  FALLA"} ${m}`); if (!c) fallos++; };
+
+async function pagina(ruta, modificar = {}) {
+  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.route(/google-analytics|googletagmanager|_vercel/, (r) => r.abort());
+  for (const [tabla, fn] of Object.entries(modificar)) {
+    await ctx.route(new RegExp(`/rest/v1/${tabla}\\?`), async (route) => {
+      if (fn === "caido") return route.abort();
+      const res = await route.fetch();
+      const datos = await res.json();
+      await route.fulfill({ response: res, json: fn(datos) });
+    });
+  }
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(e.message));
+  await p.goto(B + ruta, { waitUntil: "domcontentloaded" });
+  await esperar(p, () => document.documentElement.dataset.cdcEnVivo);
+  return { p, ctx, errores };
+}
+
+// 1. Datos iguales a los publicados: no se vuelve a dibujar
+{
+  const ctx = await br.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(/google-analytics|googletagmanager|_vercel/, (r) => r.abort());
+  const p = await ctx.newPage();
+  await p.goto(B + "/", { waitUntil: "domcontentloaded" });
+  await p.evaluate(() => { window.__primera = document.querySelector("#gridAntojos .rebanada-card"); });
+  await esperar(p, () => document.documentElement.dataset.cdcEnVivo);
+  ok(await p.evaluate(() => window.__primera === document.querySelector("#gridAntojos .rebanada-card")), "sin cambios en Supabase: las tarjetas no se vuelven a dibujar");
+  ok(await p.evaluate(() => !!window.cdcAjustes), "los ajustes se leyeron de Supabase");
+  await ctx.close();
+}
+
+// 2. Una rebanada agotada y otra con precio nuevo
+{
+  const { p, ctx, errores } = await pagina("/", { rebanadas: (d) => d.map((r) => r.clave === "red-velvet" ? { ...r, disponible: false } : r.clave === "brownie-chispas" ? { ...r, precio: 42 } : r) });
+  ok(await p.evaluate(() => document.querySelector('[data-antojo-id="red-velvet"]').classList.contains("rebanada-agotada")), "rebanada marcada como agotada en vivo");
+  ok((await p.textContent('[data-antojo-id="brownie-chispas"] .rebanada-price')).includes("$42"), "precio actualizado en vivo");
+  ok(await p.evaluate(() => document.querySelectorAll("#gridAntojos picture").length === 10), "se reutilizan las fotos optimizadas (<picture>)");
+  ok(!(await p.evaluate(() => document.querySelector('[data-cdc="sin-rebanadas"]').innerHTML.trim())), "no aparece la invitación (todavía hay rebanadas)");
+  // la bandeja usa los datos nuevos
+  await p.click('[data-antojo-id="brownie-chispas"] [data-accion="agregar-tarjeta"]');
+  ok((await p.evaluate(() => JSON.parse(localStorage.getItem("corazon_bandeja_antojos"))["brownie-chispas"].precio)) === 42, "la bandeja toma el precio nuevo");
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  if (out) await p.screenshot({ path: `${out}/una-agotada.png`, fullPage: false, clip: { x: 0, y: 300, width: 390, height: 700 } });
+  await ctx.close();
+}
+
+// 3. Ninguna disponible: subtítulo + invitación
+{
+  const { p, ctx } = await pagina("/", { rebanadas: (d) => d.map((r) => ({ ...r, disponible: false })) });
+  ok((await p.textContent('[data-cdc="subtitulo-rebanadas"]')).includes("se terminaron"), "subtítulo de 'sin rebanadas'");
+  ok(await p.isVisible(".sin-rebanadas"), "aparece la invitación a pedir por encargo");
+  ok((await p.getAttribute('.sin-rebanadas a[data-wa-origen="sin-rebanadas"]', "href")).includes("wa.me"), "botón de WhatsApp con origen 'sin-rebanadas'");
+  if (out) { await p.locator(".sin-rebanadas").scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/sin-rebanadas.png`, fullPage: true }); }
+  await ctx.close();
+}
+
+// 4. Promos: una vigente aparece; una vencida no
+{
+  const ahora = Date.now();
+  const promos = [
+    { id: "p1", titulo: "2x1 en rebanadas los martes", texto: "Solo en tienda, hasta agotar existencias.", foto: null, boton_texto: "Ver rebanadas", boton_url: "/#antojos", inicio: new Date(ahora - 864e5).toISOString(), fin: new Date(ahora + 864e5).toISOString(), orden: 0 },
+    { id: "p2", titulo: "Vencida", texto: "", foto: null, boton_texto: null, boton_url: null, inicio: new Date(ahora - 3 * 864e5).toISOString(), fin: new Date(ahora - 864e5).toISOString(), orden: 1 },
+  ];
+  const { p, ctx } = await pagina("/", { promociones: () => promos });
+  ok(await p.isVisible("#promociones"), "la sección de promociones aparece con una promo vigente");
+  const titulos = await p.$$eval(".promo-card:not([hidden]) .promo-titulo", (h) => h.map((x) => x.textContent));
+  ok(titulos.length === 1 && titulos[0].includes("2x1"), `solo la vigente: ${titulos.join(", ")}`);
+  if (out) { await p.locator("#promociones").scrollIntoViewIfNeeded(); await p.screenshot({ path: `${out}/promo.png` }); }
+  await ctx.close();
+}
+
+// 5. Cerrado temporalmente + horario nuevo
+{
+  const { p, ctx } = await pagina("/contacto", { ajustes: (d) => d.map((a) => ({ ...a, cerrado: true, cerrado_mensaje: "Estamos de vacaciones", cerrado_hasta: "2027-01-05", horario: { ...a.horario, sabado: { abre: "09:00", cierra: "14:00" } } })) });
+  ok((await p.textContent('[data-cdc="aviso-topbar"]')) === "Estamos de vacaciones · Regresamos el 5 de enero", "la barra superior muestra el aviso de cerrado");
+  ok((await p.innerHTML('[data-cdc="horario"]')).includes("Sáb: 9:00 AM - 2:00 PM"), "el horario de contacto se actualiza");
+  await ctx.close();
+}
+
+// 6. Supabase caído: queda lo publicado, sin errores
+{
+  const { p, ctx, errores } = await pagina("/", { rebanadas: "caido", ajustes: "caido", promociones: "caido" });
+  ok((await p.$$("#gridAntojos .rebanada-card")).length === 10, "sin conexión: siguen las 10 rebanadas publicadas");
+  ok((await p.textContent('[data-cdc="aviso-topbar"]')).trim().length > 0, "sin conexión: sigue el aviso publicado");
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  await ctx.close();
+}
+
+console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
+await br.close(); srv.close();

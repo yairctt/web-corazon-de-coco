@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs && node scripts/check-links.mjs",
     "preview": "node scripts/serve.mjs dist 4173",
     "check:links": "node scripts/check-links.mjs",
-    "test:db": "node --test --test-concurrency=1 tests/rls.test.mjs tests/storage.test.mjs tests/api.test.mjs"
+    "test:db": "node --test --test-concurrency=1 tests/rls.test.mjs tests/storage.test.mjs tests/api.test.mjs",
+    "test:e2e": "node tests/e2e/correr.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -21,6 +22,7 @@
     "esbuild": "0.28.2",
     "html-minifier-terser": "7.2.0",
     "opentype.js": "2.0.0",
+    "playwright-core": "1.52.0",
     "purgecss": "9.1.0",
     "sharp": "0.35.5",
     "sortablejs": "1.15.6",
