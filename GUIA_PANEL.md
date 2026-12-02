@@ -5,8 +5,8 @@ horarios. No necesitas saber nada técnico.
 
 **Dirección:** www.corazondcoco.com/admin
 
-> **Consejo:** en el iPhone, abre la dirección en Safari, toca **Compartir** y luego **Agregar a inicio**.
-> Así el panel queda como una app más en tu pantalla.
+> **Consejo:** en el iPhone, abre la dirección en Safari, toca **Compartir** y luego **Agregar a pantalla de inicio**.
+> Así el panel queda como una app más (“Mi panel”) y puedes recibir avisos de pedidos nuevos (ver la sección 9).
 
 ---
 
@@ -30,9 +30,32 @@ tenías. Lo que escribes se va guardando en el teléfono, así que tampoco se pi
 
 Es lo primero que ves al entrar.
 
-- **Rebanadas de hoy:** cada rebanada tiene un interruptor.
-  - Verde = **Disponible**. Apagado = **Agotado por hoy**.
-  - El sitio cambia al instante. Si te equivocaste, toca **Deshacer** en el aviso.
+### Pedidos nuevos (desde la web)
+
+<img src="docs/guia/18-pedidos-nuevos.jpg" width="260" alt="Pedidos nuevos"> <img src="docs/guia/19-aceptar-pedido.jpg" width="260" alt="Aceptar un pedido">
+
+Cuando alguien hace un pedido en el sitio, aparece arriba en **Pedidos nuevos** (y un número rojo en el menú de abajo).
+
+- **Rebanadas:** toca **Aceptar**. Aparece el mensaje para el cliente con su folio; toca **Aceptar** y luego
+  **Enviar por WhatsApp**. Las piezas ya se descontaron del inventario.
+- **Pastel:** toca **Aceptar** y escribe el **total**. El panel calcula el **anticipo** (el porcentaje que elegiste en
+  Ajustes) y arma el mensaje con tus datos de pago. El día queda apartado 24 horas; si no lo aceptas, se libera solo.
+- **No aceptar:** escribe el motivo si quieres (va en el mensaje). Las rebanadas regresan al inventario.
+- El mensaje siempre se puede cambiar antes de enviarlo.
+
+Después, desde el pedido (toca el nombre del cliente) avanzas con un toque: **Anticipo recibido**, **En preparación**,
+**Listo** y **Entregado**. Cada paso te ofrece el mensaje para avisarle al cliente. El cliente ve los mismos pasos en
+su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
+
+### Rebanadas e inventario
+
+<img src="docs/guia/20-inventario.jpg" width="390" alt="Inventario de una rebanada">
+
+- **Interruptor:** verde = **Disponible**; apagado = **Agotado por hoy**. Si te equivocaste, toca **Deshacer**.
+- **Piezas (opcional):** toca **Contar** o el número para escribir cuántas hay. Con **−** descuentas cada venta en
+  tienda y con **+** sumas. Los pedidos de la web se descuentan solos.
+- En el sitio nunca se ve el número: solo **Disponible**, **¡Últimas piezas!** (2 o menos) o **Agotado**.
+- Para dejar de contar una rebanada, toca el número y luego **Dejar de contar**.
 - **Entregas de hoy y mañana:** toca **Entregado** cuando el cliente se lleve su pedido. El botón **WhatsApp** abre
   la conversación con el cliente.
 - **Accesos rápidos:** nuevo pedido, bloquear una fecha, cerrar temporalmente, nueva rebanada, promociones y ajustes.
@@ -44,9 +67,10 @@ Es lo primero que ves al entrar.
 <img src="docs/guia/05-pedidos.jpg" width="260" alt="Lista de pedidos"> <img src="docs/guia/04-pedido-nuevo.jpg" width="260" alt="Nuevo pedido">
 
 - Arriba ves el **total del mes** (sin contar cancelados). Solo lo ves tú.
-- Filtros: **Próximos**, **Hoy**, **Pasados** y **Todos**.
+- Filtros: **Nuevos** (pedidos de la web por revisar), **Próximos**, **Hoy**, **Pasados** y **Todos**.
 - **Nuevo pedido:** toca el botón rosa *Nuevo pedido*.
-  1. Escribe el nombre del cliente (obligatorio) y su WhatsApp (10 dígitos).
+  1. Elige **Pastel u otro** o **Rebanadas** (con − y + eliges las piezas; se descuentan del inventario).
+     Escribe el nombre del cliente (obligatorio) y su WhatsApp (10 dígitos).
   2. Elige la fecha (obligatoria) y, si quieres, la hora.
   3. Elige **Recoge en tienda** o **A domicilio** (te pide la dirección).
   4. Escribe el total y el anticipo: el panel te dice cuánto falta por cobrar.
@@ -62,7 +86,9 @@ Es lo primero que ves al entrar.
 - Toca un día para ver sus pedidos.
 - **Bloquear día:** ese día ya no se puede elegir en el cotizador del sitio (por ejemplo, vacaciones). Los pedidos que
   ya tienes no cambian. Para quitarlo, toca **Desbloquear**.
-- Los días en azul ya llegaron a tu límite de pedidos por día (lo eliges en Ajustes).
+- **Sin domicilio:** ese día el sitio solo ofrece “Paso a recogerlo” (por ejemplo, si no hay quien reparta).
+  Para quitarlo, toca **Volver a entregar a domicilio**.
+- Los días en azul ya llegaron a tu límite de pasteles por día (lo eliges en Ajustes).
 
 ---
 
@@ -159,10 +185,29 @@ En **Más → Respaldos y fotos**:
 
 ---
 
+## 9. Pedidos web: entrega, mensajes y avisos
+
+<img src="docs/guia/21-zonas.jpg" width="260" alt="Zonas de entrega"> <img src="docs/guia/22-mensajes.jpg" width="260" alt="Mensajes y pagos"> <img src="docs/guia/23-avisos-iphone.jpg" width="260" alt="Avisos en el iPhone">
+
+- **Ajustes → Pedidos desde la web:** entrega a domicilio (encendida o apagada), hasta qué hora se aceptan rebanadas
+  para hoy y el porcentaje de anticipo de los pasteles.
+- **Más → Zonas de entrega:** las colonias a las que llevas pedidos y su costo de envío. Apaga una para que no
+  aparezca en el sitio. Si el cliente elige “Mi colonia no está”, el envío queda por confirmar.
+- **Más → Mensajes y pagos:** tus datos para el anticipo (solo se mandan por WhatsApp, nunca aparecen en el sitio) y
+  los mensajes de cada paso. Las palabras entre llaves, como {nombre} o {folio}, se llenan solas.
+- **Más → Avisos en este teléfono:** recibe una notificación cuando llega un pedido y un recordatorio si pasan
+  2 horas sin revisarlo. En el iPhone primero agrega el panel a la pantalla de inicio (Safari → **Compartir** →
+  **Agregar a pantalla de inicio**), ábrelo desde el ícono **Mi panel** y toca **Activar avisos**. Con **Probar aviso**
+  compruebas que llegan. Además, cada pedido nuevo te llega por correo.
+
+---
+
 ## Si algo no funciona
 
 - **“Sin conexión”:** revisa tu internet y vuelve a intentar. Lo que escribiste sigue ahí.
 - **“No se pudo publicar”:** tus cambios están guardados. Toca **Intentar de nuevo** en unos minutos.
 - **Recuperamos lo que estabas escribiendo:** el panel guardó un borrador. Revísalo y toca **Guardar**, o
   **Descartar** si ya no lo quieres.
+- **No me llegan los avisos en el iPhone:** abre el panel desde el ícono **Mi panel** (no desde Safari) y revisa en
+  Ajustes del iPhone → Notificaciones → Mi panel que estén permitidas. Luego toca **Probar aviso**.
 - Para salir del panel: **Más → Cerrar sesión**.

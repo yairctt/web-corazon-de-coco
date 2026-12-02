@@ -24,6 +24,8 @@ const B = `http://127.0.0.1:${srv.puerto}`;
 const br = await chromium.launch({ executablePath: CHROME });
 const ctx = await br.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 await ctx.route(/\/api\/publicar/, (r) => r.fulfill({ status: 202, body: "{}" }));
+// En las capturas generales no aparece la invitación a activar avisos (tiene su propia captura)
+await ctx.addInitScript(() => { try { localStorage.setItem("cdc-panel-sin-aviso-push", "1"); } catch (e) {} });
 const p = await ctx.newPage();
 const creados = [];
 
@@ -42,6 +44,26 @@ try {
     { cliente: "Luis Gómez", telefono: "2881000002", descripcion: "Mesa de postres", fecha: manana, hora: "12:00", entrega: "domicilio", direccion: "Calle Ejemplo 10", total: 1800, anticipo: 1800, estado: "en_preparacion", notas: EJEMPLO },
   ]).select("id");
   creados.push(...peds.map((x) => x.id));
+  // Dos pedidos "desde la web" para la bandeja de pedidos nuevos
+  const primerDia = async (tipo, desde) => {
+    for (let i = 0; i < 14; i++) {
+      const fecha = new Date(Date.parse(desde) + i * 864e5).toISOString().slice(0, 10);
+      const ev = (await servicio.rpc("evaluar_fecha", { p_tipo: tipo, p_fecha: fecha })).data;
+      if (ev && ev.permitido) return { fecha, franja: ev.franjas[0] };
+    }
+    throw new Error("no hay días disponibles para el ejemplo");
+  };
+  const { data: rebs } = await servicio.from("rebanadas").select("clave").eq("publicada", true).neq("nivel", "agotado").order("orden").limit(2);
+  const web = [
+    { tipo: "rebanadas", nombre: "Sofía Martínez", ...(await primerDia("rebanadas", hoy)), items: rebs.map((r) => ({ clave: r.clave, cantidad: 1 })) },
+    { tipo: "pastel", nombre: "Diego Ramírez", ...(await primerDia("pastel", hoy)), cotizacion: { resumen: "Pastel Grande (20 personas) · Pan: Vainilla · Relleno: Fresas con crema · Ocasión: Cumpleaños", tamano: "Grande" }, precio_referencia: 750 },
+  ];
+  for (const w of web) {
+    const r = await servicio.rpc("crear_pedido_web", { p: { ...w, telefono: "2881000004", entrega: "recoger", aviso_privacidad: true, notas: EJEMPLO }, p_ip_hash: `guia-${Date.now()}-${w.tipo}`, p_telefono_hash: `guia-${w.tipo}` });
+    if (r.error) throw new Error(`pedido de ejemplo: ${r.error.message}`);
+    creados.push(r.data.id);
+  }
+  const { data: zona } = await servicio.from("zonas_entrega").insert({ nombre: "Centro (ejemplo)", costo: 30, activa: true, orden: -1 }).select("id").single();
 
   // Entrar
   await p.goto(`${B}/admin/`);
@@ -52,6 +74,12 @@ try {
   await p.click('#form-entrar button[type="submit"]');
   await p.locator("#rebanadas-hoy .lista").waitFor({ timeout: 20000 });
   await capturar("02-hoy");
+  await capturar("18-pedidos-nuevos", { selector: "#nuevos" });
+  await p.locator('#lista-nuevos [data-flujo="confirmado"]').first().click();
+  await p.locator(".hoja textarea[name=mensaje]").waitFor();
+  await capturar("19-aceptar-pedido");
+  await p.click('.hoja [data-r="no"]');
+  await capturar("20-inventario", { selector: "#rebanadas-hoy .lista li:first-child" });
   await p.locator("#t-entregas").scrollIntoViewIfNeeded();
   await p.evaluate(() => window.scrollBy(0, -70));
   await capturar("03-entregas");
@@ -129,12 +157,37 @@ try {
   await p.goto(`${B}/admin/#/respaldos`);
   await p.locator("#semanales .lista, #semanales .vacio").first().waitFor();
   await capturar("16-respaldos");
+  await p.goto(`${B}/admin/#/zonas`);
+  await p.locator("#lista-zonas .lista").waitFor();
+  await capturar("21-zonas");
+  await p.goto(`${B}/admin/#/mensajes`);
+  await p.locator("#form-mensajes").waitFor();
+  await capturar("22-mensajes");
   await p.goto(`${B}/admin/#/mas`);
   await p.locator('[data-accion="salir"]').waitFor();
   // En la guía no aparece ningún correo real
   await p.evaluate(() => { const s = document.querySelector(".seccion .nota strong"); if (s) s.textContent = "tucorreo@ejemplo.com"; });
   await capturar("17-mas");
+  // Avisos en iPhone (Safari, sin instalar): pasos para agregar el panel a inicio
+  const ctxI = await br.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" });
+  const pi = await ctxI.newPage();
+  await pi.goto(`${B}/admin/`);
+  await pi.fill('input[name="correo"]', dev.env.TEST_ADMIN_EMAIL);
+  await pi.fill('input[name="contrasena"]', dev.env.TEST_ADMIN_PASSWORD);
+  await pi.click('#form-entrar button[type="submit"]');
+  await pi.locator("#rebanadas-hoy").waitFor({ timeout: 20000 });
+  await pi.goto(`${B}/admin/#/avisos`);
+  await pi.locator(".pasos-instalar").waitFor();
+  await pi.waitForTimeout(400);
+  const bufI = await pi.screenshot();
+  await sharp(bufI).resize({ width: 390 * 2 }).jpeg({ quality: 78, mozjpeg: true }).toFile(path.join(SALIDA, "23-avisos-iphone.jpg"));
+  console.log("  23-avisos-iphone.jpg");
+  await ctxI.close();
+  await servicio.from("zonas_entrega").delete().eq("id", zona.id);
 } finally {
+  await servicio.from("zonas_entrega").delete().eq("nombre", "Centro (ejemplo)");
+  await servicio.from("intentos_pedido").delete().like("ip_hash", "guia-%");
   if (creados.length) await servicio.from("pedidos").delete().in("id", creados);
   await servicio.from("pedidos").delete().eq("notas", EJEMPLO);
   await br.close();
