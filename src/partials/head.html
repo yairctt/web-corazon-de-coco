@@ -1,5 +1,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+  <!-- Política de seguridad de contenido (la genera el build con el dominio de Supabase de cada entorno) -->
+  <meta http-equiv="Content-Security-Policy" content="{{csp}}" />
 
   <!-- Supabase (clave pública de solo lectura; RLS decide qué se puede ver) para el contenido en vivo -->
   <meta name="cdc-supabase-url" content="{{supabaseUrl}}" />

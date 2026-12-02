@@ -102,7 +102,25 @@ const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nom
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
 
 // Valores de ajustes que se pre-renderizan en todas las páginas (el sitio los actualiza en vivo)
+// Política de seguridad de contenido (CSP). Va en <meta> porque el dominio de Supabase depende del entorno;
+// frame-ancestors y el resto de cabeceras de seguridad están en vercel.json.
+const hostSupabase = new URL(fuente.url).origin;
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://www.googletagmanager.com",
+  "style-src 'self' 'unsafe-inline'", // el HTML usa atributos style="" (quitarlos cambiaría el diseño)
+  `img-src 'self' data: blob: ${hostSupabase} https://www.googletagmanager.com https://*.google-analytics.com https://www.google.com`,
+  "font-src 'self' data:",
+  `connect-src 'self' ${hostSupabase} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com`,
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
 const varsGlobales = {
+  csp: CSP,
   avisoTopbar: textoTopbar(ajustes),
   horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
   supabaseUrl: fuente.url,
