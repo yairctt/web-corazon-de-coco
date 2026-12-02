@@ -1,7 +1,17 @@
 // Utilidades compartidas por las funciones de /api (los archivos que empiezan con "_" no son rutas en Vercel).
 // Hablan con Supabase por HTTP (sin librerías) y nunca devuelven ni registran claves.
 
-const URL_SB = () => String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+// Proyecto de producción (no es secreto; mismo valor que SUPABASE_REF en scripts/site.config.mjs).
+// En Production, si SUPABASE_URL apunta a otro proyecto, las funciones no se conectan (responden "configuración incompleta").
+const REF_PRODUCCION = "ftfzhrvmawzohysfmocb";
+const URL_SB = () => {
+  const url = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  if (process.env.VERCEL_ENV === "production" && !url.startsWith(`https://${REF_PRODUCCION}.`)) {
+    console.error("supabase: en Production, SUPABASE_URL no es el proyecto de producción; no se conecta");
+    return "";
+  }
+  return url;
+};
 const PUBLICA = () => process.env.SUPABASE_PUBLISHABLE_KEY || "";
 const SECRETA = () => process.env.SUPABASE_SECRET_KEY || "";
 
