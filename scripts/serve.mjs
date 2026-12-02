@@ -5,7 +5,45 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { configVercel } from "./lib/vercel-config.mjs";
+import { leerEnv } from "./lib/entorno.mjs";
+
+const requerir = createRequire(import.meta.url);
+
+/** Variables para correr las funciones /api en local: SIEMPRE el proyecto dev de Supabase. */
+export function entornoApiDev() {
+  const e = leerEnv();
+  return {
+    SUPABASE_URL: e.SUPABASE_DEV_URL, SUPABASE_PUBLISHABLE_KEY: e.SUPABASE_DEV_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY: e.SUPABASE_DEV_SECRET_KEY,
+    TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY, HASH_SALT: e.HASH_SALT,
+  };
+}
+
+/** Ejecuta api/<nombre>.js como lo haría Vercel (req.body ya convertido de JSON; res.status().json()). */
+function ejecutarApi(nombre, req, res) {
+  const archivo = path.resolve("api", `${nombre}.js`);
+  if (!/^[a-z-]+$/.test(nombre) || !fs.existsSync(archivo)) { res.writeHead(404); return res.end(); }
+  let datos = "";
+  req.on("data", (d) => { datos += d; if (datos.length > 64 * 1024) req.destroy(); });
+  req.on("end", async () => {
+    let body = datos;
+    if (/application\/json/.test(req.headers["content-type"] || "")) { try { body = JSON.parse(datos); } catch { body = undefined; } }
+    const cabeceras = {};
+    const r = {
+      setHeader: (k, v) => { cabeceras[k] = v; },
+      status(c) { res.statusCode = c; return r; },
+      json(c) { res.writeHead(res.statusCode || 200, { ...cabeceras, "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(c)); return r; },
+      end(c) { res.writeHead(res.statusCode || 200, cabeceras); res.end(c); return r; },
+    };
+    try {
+      await requerir(archivo)({ method: req.method, headers: req.headers, body, socket: req.socket, query: {} }, r);
+    } catch (e) {
+      console.error(`api/${nombre}:`, e.message);
+      if (!res.headersSent) { res.writeHead(500); res.end(); }
+    }
+  });
+}
 
 const TIPOS = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -21,11 +59,13 @@ async function cargarRedirecciones() {
   } catch { return new Map(); }
 }
 
-export async function servir(raiz, puerto) {
+/** opciones.api = true: ejecuta las funciones de /api (con process.env; ver entornoApiDev). */
+export async function servir(raiz, puerto, opciones = {}) {
   raiz = path.resolve(raiz);
   const redirecciones = await cargarRedirecciones();
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split("?")[0]);
+    if (p.startsWith("/api/") && opciones.api) return ejecutarApi(p.slice(5), req, res);
     if (p.startsWith("/_vercel/") || p.startsWith("/api/")) { res.writeHead(204); return res.end(); } // sin funciones en local
     const r = redirecciones.get(p);
     if (r) { res.writeHead(r.permanent === false ? 307 : 308, { Location: r.destination }); return res.end(); }
