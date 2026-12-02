@@ -39,6 +39,7 @@ src/
   partials/     bloques compartidos: head, topbar, header, footer, whatsapp-float, dock, drawer…
   css/          hojas de estilo (se concatenan, se purgan y se minifican en un solo archivo)
   js/           scripts del sitio
+  admin/        panel de administración (/admin): app.js, pantallas/, lib/, panel.css y panel.html
   fonts/        fuentes
 public/         se copia tal cual a dist/ (robots.txt, favicon, imagen para redes sociales)
 images/fuentes/ fotos originales de productos (PNG/JPG); el build genera AVIF y WebP en varios tamaños
@@ -127,6 +128,26 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 Las direcciones antiguas (`/product`, `/about`, `/contact` y sus versiones `.html`) redirigen con 308 a las nuevas
 (`vercel.json` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
 final: `npm run build` lo comprueba con `scripts/check-links.mjs`.
+
+## Panel de administración (`/admin`)
+
+App de una sola página para la dueña (pensada para iPhone). Se genera en el mismo build
+(`scripts/lib/panel.mjs`) como `dist/admin/index.html` y `dist/admin/nueva-contrasena.html`, con su propio JS
+(supabase-js y SortableJS), su propio CSS y su propia CSP. El sitio público no carga nada del panel y el panel no carga
+Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-Robots-Tag: noindex` en `vercel.json`.
+
+- **Probar en local**: `npm run dev` y abre `http://localhost:3000/admin`. En local usa el proyecto **dev** de Supabase;
+  entra con la cuenta de prueba (`TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD` de `.env`).
+- **Pantallas** (rutas después del `#`): `hoy`, `pedidos` (lista, `calendario`, `nuevo`), `rebanadas`, `catalogo`
+  (productos y `categorias`), `mas`, `promos`, `ajustes`.
+- **Qué se ve al instante y qué se publica**: rebanadas, promociones y ajustes se leen en vivo en el sitio. Los cambios de
+  productos y categorías necesitan volver a generar el sitio: el panel espera 60 s sin más cambios (o “Publicar ahora”)
+  y llama a `/api/publicar`.
+- **Fotos**: se recortan en cuadrado y se comprimen en el teléfono (WebP de máximo 1600 px; en Safari, que no sabe
+  generar WebP, JPEG). Se suben al bucket `fotos` en `rebanadas/`, `productos/` o `promos/`. Las fotos reemplazadas no se
+  borran del bucket.
+- **Sesión**: queda guardada en el teléfono y se renueva sola. Lo que se escribe en un formulario se guarda como
+  borrador mientras se escribe; si la sesión vence, el panel pide la contraseña en una capa encima y guarda sin perder nada.
 
 ## Base de datos (Supabase)
 

@@ -16,6 +16,7 @@ import {
 import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
 import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
+import { construirPanel } from "./lib/panel.mjs";
 import { lineasHorario } from "../src/js/comun/horario.mjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
@@ -372,9 +373,16 @@ for (const s of salidas) {
   escribir(path.join(DIST, s.archivo), html);
 }
 
+// ---------------------------------------------------------------- 7. Panel de administración (/admin)
+const panel = await construirPanel({
+  SRC, DIST, leer, escribir, emitirAsset, cargarCss, assetsCss, iconos, render, fuente,
+  minificar: RAPIDO ? null : (html) => minificarHtml(html, { collapseWhitespace: true, conservativeCollapse: true, removeComments: true, decodeEntities: false }),
+});
+
 borrarSobrantes();
 
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 console.log(`Build listo en ${Date.now() - t0} ms -> dist/`);
 console.log(`  CSS: ${kb(Buffer.byteLength(cssCrudo))} -> purgado+minificado ${kb(Buffer.byteLength(cssMin))}`);
 console.log(`  Páginas: ${salidas.length}`);
+console.log(`  Panel /admin: JS ${kb(panel.jsBytes)}, CSS ${kb(panel.cssBytes)}`);

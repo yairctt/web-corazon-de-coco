@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="{{csp}}" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="same-origin" />
+  <meta name="theme-color" content="#fcf9f5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Mi panel" />
+  <meta name="cdc-supabase-url" content="{{supabaseUrl}}" />
+  <meta name="cdc-supabase-clave" content="{{supabaseClave}}" />
+  <title>Panel · Corazón de Coco</title>
+  <link rel="icon" href="/images/favicon.png" />
+  <link rel="apple-touch-icon" href="/images/favicon.png" />
+{{{fontsHead}}}
+  <link rel="stylesheet" href="{{cssUrl}}" />
+  <script defer src="{{jsUrl}}"></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <div class="pantalla-carga" role="status">
+      <span class="marca">Corazón de Coco</span>
+      <span class="sr-only">Cargando el panel…</span>
+    </div>
+  </div>
+  <noscript><p class="sin-js">El panel necesita JavaScript activado.</p></noscript>
+</body>
+</html>

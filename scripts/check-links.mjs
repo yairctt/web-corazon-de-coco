@@ -70,8 +70,9 @@ for (const f of archivos.filter((x) => x.endsWith(".html"))) {
   }
 }
 for (const m of fs.readFileSync(path.join(DIST, "sitemap.xml"), "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)) agregar("/sitemap.xml", m[1]);
-// Rutas escritas en los JS (p. ej. "/#antojos"); se ignoran prefijos terminados en "/" (reemplazos de texto)
-for (const f of archivos.filter((x) => /\/assets\/js\/.*\.js$/.test(x.split(path.sep).join("/")))) {
+// Rutas escritas en los JS del sitio (p. ej. "/#antojos"); se ignoran prefijos terminados en "/" (reemplazos de texto).
+// El JS del panel (/admin) no se revisa: incluye librerías con rutas de API que no son páginas del sitio.
+for (const f of archivos.filter((x) => /\/assets\/js\/(?!panel\.).*\.js$/.test(x.split(path.sep).join("/")))) {
   for (const m of fs.readFileSync(f, "utf8").matchAll(/["'`](\/(?:[a-z0-9_-]+\/?)*(?:#[a-z0-9_-]+)?)["'`]/gi)) {
     if (m[1] === "/" || !m[1].endsWith("/")) agregar(rel(f), m[1]);
   }
