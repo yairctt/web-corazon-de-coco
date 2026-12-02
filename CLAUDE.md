@@ -43,6 +43,8 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
 ## Reglas fijas
 
 - **No cambiar el diseño del sitio público sin aprobación.** Antes de terminar, comparar capturas con las de antes.
+- **Production nunca usa dev:** en Vercel el build lee solo `SUPABASE_URL`/`SUPABASE_PUBLISHABLE_KEY` del entorno del
+  despliegue (nunca `*_DEV_*`) y se detiene si Production no apunta al proyecto de producción (`SUPABASE_REF`).
 - **Pruebas y datos de prueba solo en dev.** Producción solo se toca con `--confirmar-produccion` y nunca para probar.
   Migraciones: primero dev (con pruebas), luego producción.
 - **Secretos:** el repo es público. Nunca imprimir, registrar ni commitear claves, tokens ni correos reales

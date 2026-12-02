@@ -1,4 +1,8 @@
 // Configuración del sitio: datos del negocio y páginas que genera el build.
+// Referencias de los proyectos de Supabase (no son secretas: aparecen en el HTML publicado).
+// El build de Production en Vercel se detiene si no usa la de producción.
+export const SUPABASE_REF = { produccion: "ftfzhrvmawzohysfmocb", dev: "jphqquazgszfofqcenjx" };
+
 export const SITE = {
   url: "https://www.corazondcoco.com",
   nombre: "Corazón de Coco",

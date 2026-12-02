@@ -1,23 +1,43 @@
 // Contenido del sitio desde Supabase (solo lectura, clave publishable: RLS deja ver solo lo publicado).
 //
 // ¿Qué proyecto se usa?
-//   - En Vercel: SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY del entorno del proyecto (producción).
+//   - En Vercel: SOLO SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY del entorno del despliegue (Production o Preview).
+//     Las variables *_DEV_* se ignoran siempre en Vercel. En Production, si la URL no es la del proyecto de
+//     producción (SUPABASE_REF en site.config.mjs), el build se detiene: nunca se publica el sitio con dev.
 //   - En local: .env. Por defecto el proyecto dev (SUPABASE_DEV_*); con CDC_DATOS=prod se usa producción.
 // Si Supabase no responde, el build falla: nunca se publica un catálogo vacío (Vercel mantiene la versión anterior).
 import { leerEnv } from "./entorno.mjs";
 import { COLUMNAS_REBANADA_PUBLICA } from "../../src/js/comun/sitio.mjs";
+import { SUPABASE_REF } from "../site.config.mjs";
 
-export function fuenteDatos() {
-  const env = leerEnv();
-  const quiere = process.env.CDC_DATOS || (env.SUPABASE_DEV_URL ? "dev" : "prod");
-  const f = quiere === "dev"
-    ? { nombre: "dev", url: env.SUPABASE_DEV_URL, clave: env.SUPABASE_DEV_PUBLISHABLE_KEY }
-    : { nombre: "producción", url: env.SUPABASE_URL, clave: env.SUPABASE_PUBLISHABLE_KEY };
-  if (!f.url || !f.clave) {
-    throw new Error(`Faltan las variables de Supabase (${quiere === "dev" ? "SUPABASE_DEV_URL / SUPABASE_DEV_PUBLISHABLE_KEY" : "SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY"}).`);
+/** Referencia del proyecto a partir de su URL (https://<ref>.supabase.co). */
+export const refDe = (url) => { try { return new URL(url).hostname.split(".")[0]; } catch { return ""; } };
+const nombreDe = (ref) => (ref === SUPABASE_REF.produccion ? "producción" : ref === SUPABASE_REF.dev ? "dev" : `desconocido (${ref || "sin URL"})`);
+
+export function fuenteDatos(entorno = process.env) {
+  let url, clave, turnstile;
+  if (entorno.VERCEL) {
+    url = entorno.SUPABASE_URL;
+    clave = entorno.SUPABASE_PUBLISHABLE_KEY;
+    turnstile = entorno.TURNSTILE_SITE_KEY;
+    if (!url || !clave) throw new Error("Faltan SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY en las variables de este entorno de Vercel.");
+    if (entorno.VERCEL_ENV === "production" && refDe(url) !== SUPABASE_REF.produccion) {
+      throw new Error(`ALTO: el despliegue de Production usaría el proyecto de Supabase ${nombreDe(refDe(url))}, no el de producción. ` +
+        "Revisa SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY en Vercel → Settings → Environment Variables (Production).");
+    }
+    if (entorno.SUPABASE_DEV_URL) console.warn("  Aviso: SUPABASE_DEV_URL está definida en Vercel; se ignora (bórrala: en Vercel no se usa).");
+  } else {
+    const env = leerEnv();
+    const quiere = entorno.CDC_DATOS || (env.SUPABASE_DEV_URL ? "dev" : "prod");
+    url = quiere === "dev" ? env.SUPABASE_DEV_URL : env.SUPABASE_URL;
+    clave = quiere === "dev" ? env.SUPABASE_DEV_PUBLISHABLE_KEY : env.SUPABASE_PUBLISHABLE_KEY;
+    turnstile = env.TURNSTILE_SITE_KEY;
+    if (!url || !clave) {
+      throw new Error(`Faltan las variables de Supabase (${quiere === "dev" ? "SUPABASE_DEV_URL / SUPABASE_DEV_PUBLISHABLE_KEY" : "SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY"}).`);
+    }
   }
-  // Clave pública de Cloudflare Turnstile para el formulario de pedidos (en local, la de prueba de .env)
-  return { ...f, url: f.url.replace(/\/+$/, ""), turnstile: env.TURNSTILE_SITE_KEY || "" };
+  // turnstile: clave pública de Cloudflare Turnstile para el formulario de pedidos (en local, la de prueba de .env)
+  return { nombre: nombreDe(refDe(url)), url: url.replace(/\/+$/, ""), clave, turnstile: turnstile || "" };
 }
 
 async function consultar(fuente, tabla, query) {
