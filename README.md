@@ -179,3 +179,11 @@ Reglas de la base de datos:
 - **Slugs**: se generan solos al crear una categoría, producto o rebanada y no cambian al editar el nombre. Si se cambia
   un slug a mano, se borra o se oculta un producto, la base de datos registra la redirección en `redirecciones`
   (308 si es permanente, 307 si el producto solo está oculto).
+
+### Migración inicial del contenido
+
+`node scripts/migrar-a-supabase.mjs <dev|prod> [--simular] [--confirmar-produccion]` copia a Supabase el contenido
+que antes vivía en el repo: `productos.json` (categorías y productos, con los mismos slugs que las URLs publicadas),
+los textos SEO de `CATEGORIAS`, `data/antojos.json` (rebanadas) y las fotos de `images/fuentes/` (al bucket `fotos`,
+en WebP). Se puede ejecutar varias veces sin duplicar nada. Ya se ejecutó en dev y en producción; `productos.json`
+queda como respaldo y ya no lo usa el build.
