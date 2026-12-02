@@ -80,8 +80,11 @@ describe("Bucket fotos", () => {
     assert.equal(foto.metadata.size, webp.length, "la foto fue reemplazada");
   });
 
-  test("solo acepta WebP", async () => {
+  test("acepta WebP y JPEG (respaldo de iPhone), rechaza otros formatos", async () => {
     assert.notEqual((await subir(admin, "foto.png", png, "image/png")).error, null);
+    const jpg = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#e8c4b0" } }).jpeg().toBuffer();
+    assert.equal((await subir(admin, "foto.jpg", jpg, "image/jpeg")).error, null);
+    assert.equal((await admin.storage.from(BUCKET).remove([`${carpeta}/foto.jpg`])).error, null);
   });
 
   test("rechaza archivos de más de 3 MB", async () => {
