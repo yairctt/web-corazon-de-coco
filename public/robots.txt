@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /admin
+Disallow: /pedido
 Disallow: /images/_sin_usar/
 Disallow: /images/_originales/
 

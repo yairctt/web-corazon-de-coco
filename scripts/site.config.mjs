@@ -66,6 +66,17 @@ export const PAGINAS = [
     dock: "menu",
   },
   {
+    // Seguimiento de un pedido: /pedido/<token> (vercel.mjs la reescribe a esta página). Privada: noindex, sin
+    // Analytics, fuera del sitemap y sin referer hacia otros sitios.
+    archivo: "pedido",
+    ruta: "/pedido",
+    title: "Tu pedido | Corazón de Coco",
+    description: "Estado de tu pedido en Corazón de Coco.",
+    dock: "menu",
+    scripts: ["seguimiento.js"],
+    privada: true,
+  },
+  {
     archivo: "aviso-de-privacidad",
     ruta: "/aviso-de-privacidad",
     title: "Aviso de privacidad | Corazón de Coco Cosamaloapan",

@@ -251,7 +251,10 @@ function dockVars(activo) {
 
 async function renderPagina(p, contenido) {
   const scripts = [];
-  for (const s of [...JS_COMUNES, ...(p.scripts || [])]) scripts.push(`  <script defer src="${await emitirJs(s)}"></script>`);
+  // Página privada (p. ej. /pedido/<token>): sin Analytics ni Vercel Insights (el token de la URL no sale del sitio),
+  // noindex y sin enviar la URL como referer a otros sitios.
+  const comunes = p.privada ? JS_COMUNES.filter((s) => s !== "analitica.js") : JS_COMUNES;
+  for (const s of [...comunes, ...(p.scripts || [])]) scripts.push(`  <script defer src="${await emitirJs(s)}"></script>`);
   const vars = {
     title: p.title,
     description: p.description,
@@ -266,6 +269,8 @@ async function renderPagina(p, contenido) {
     fontsHead: FUENTES_PRECARGA.map((f) => `  <link rel="preload" href="${assetsCss[f]}" as="font" type="font/woff2" crossorigin />`).join("\n"),
     cssHead: `  <link rel="stylesheet" href="${CSS_PLACEHOLDER}" />`,
     scriptsHead: scripts.join("\n"),
+    robots: p.privada ? `  <meta name="robots" content="noindex, nofollow" />\n  <meta name="referrer" content="no-referrer" />` : "",
+    insights: p.privada ? "" : `  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio; la cola window.va está en analitica.js) -->\n  <script defer src="/_vercel/insights/script.js"></script>`,
     headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
     ...varsGlobales,
@@ -317,7 +322,7 @@ const contenidoGenerado = {
 const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
   const contenido = fotosEstaticas(leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim());
-  salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
+  salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, privada: !!p.privada, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
 }
 
 // Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
@@ -348,7 +353,7 @@ for (const r of datos.redirecciones) {
 const hoy = new Date().toISOString().slice(0, 10);
 escribir(path.join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${salidas.map((s) => `  <url><loc>${SITE.url}${s.ruta}</loc><lastmod>${hoy}</lastmod></url>`).join("\n")}
+${salidas.filter((s) => !s.privada).map((s) => `  <url><loc>${SITE.url}${s.ruta}</loc><lastmod>${hoy}</lastmod></url>`).join("\n")}
 </urlset>
 `);
 

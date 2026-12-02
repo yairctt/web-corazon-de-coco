@@ -52,6 +52,15 @@ const TIPOS = {
 };
 
 // Redirecciones simples de vercel.mjs (sin parámetros ni condiciones de host), para probar en local
+// Reescrituras de vercel.mjs con un parámetro al final (p. ej. /pedido/:token -> /pedido), para probar en local
+async function cargarReescrituras() {
+  try {
+    const v = await configVercel();
+    return (v.rewrites || []).filter((r) => /^\/[a-z0-9/-]+\/:[a-z]+$/.test(r.source))
+      .map((r) => ({ prefijo: r.source.replace(/:[a-z]+$/, ""), destino: r.destination }));
+  } catch { return []; }
+}
+
 async function cargarRedirecciones() {
   try {
     const v = await configVercel();
@@ -63,12 +72,15 @@ async function cargarRedirecciones() {
 export async function servir(raiz, puerto, opciones = {}) {
   raiz = path.resolve(raiz);
   const redirecciones = await cargarRedirecciones();
+  const reescrituras = await cargarReescrituras();
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split("?")[0]);
     if (p.startsWith("/api/") && opciones.api) return ejecutarApi(p.slice(5), req, res);
     if (p.startsWith("/_vercel/") || p.startsWith("/api/")) { res.writeHead(204); return res.end(); } // sin funciones en local
     const r = redirecciones.get(p);
     if (r) { res.writeHead(r.permanent === false ? 307 : 308, { Location: r.destination }); return res.end(); }
+    const rw = reescrituras.find((x) => p.startsWith(x.prefijo) && /^[^/]+$/.test(p.slice(x.prefijo.length)));
+    if (rw) p = rw.destino;
     if (p.endsWith("/")) p += "index.html";
     let f = path.join(raiz, p);
     if (fs.existsSync(f) && fs.statSync(f).isDirectory() && fs.existsSync(path.join(f, "index.html"))) f = path.join(f, "index.html"); // /catalogo -> catalogo/index.html
