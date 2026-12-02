@@ -10,17 +10,18 @@ if (!url || !clave) {
 const RUTA = /^\/[a-z0-9]+(?:[/-][a-z0-9]+)*$/; // rutas limpias del sitio (sin comodines ni caracteres especiales)
 
 let filas;
-for (let intento = 1; intento <= 3; intento++) {
+// vercel.mjs le da 6 s (Vercel da 10 s a todo vercel.mjs): dos intentos cortos
+for (let intento = 1; intento <= 2; intento++) {
   try {
     const r = await fetch(`${url}/rest/v1/redirecciones?select=origen,destino,permanente&order=origen`, {
-      headers: { apikey: clave, Authorization: `Bearer ${clave}` }, signal: AbortSignal.timeout(10000),
+      headers: { apikey: clave, Authorization: `Bearer ${clave}` }, signal: AbortSignal.timeout(2500),
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     filas = await r.json();
     break;
   } catch (e) {
-    if (intento === 3) { console.error(`No se pudieron leer las redirecciones: ${e.message}`); process.exit(1); }
-    await new Promise((res) => setTimeout(res, intento * 1000));
+    if (intento === 2) { console.error(`No se pudieron leer las redirecciones: ${e.message}`); process.exit(1); }
+    await new Promise((res) => setTimeout(res, 300));
   }
 }
 const redirects = filas

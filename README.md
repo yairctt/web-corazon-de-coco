@@ -8,7 +8,7 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 
 ## Requisitos (Windows)
 
-1. Instala **Node.js 20 o superior** desde <https://nodejs.org> (versión LTS). Comprueba en PowerShell:
+1. Instala **Node.js 22** (LTS) desde <https://nodejs.org>: es la versión que usa Vercel (`engines` en `package.json` y `.nvmrc`). Comprueba en PowerShell:
    ```powershell
    node -v
    npm -v
@@ -26,6 +26,7 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 | `npm run dev` | Compila y abre un servidor local en <http://localhost:3000> (si el puerto está ocupado usa el siguiente: 3001, 3002…). Recompila solo al guardar cualquier archivo de `src/`, `data/`, `public/`, `images/` o `productos.json`. Recarga el navegador para ver el cambio. |
 | `npm run build` | Build de producción en `dist/` (HTML/CSS/JS minificados, CSS purgado, nombres con hash). Al final revisa los enlaces y **falla si alguno da 404 o pasa por una redirección**. |
 | `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
+| `npm run check:vercel` | Valida `vercel.mjs` igual que Vercel: lo empaqueta y ejecuta como Vercel (límite de 10 s) y revisa el resultado contra el esquema oficial de `vercel.json` (`scripts/vercel.schema.json`; `-- --actualizar-esquema` lo descarga de nuevo). También corre al inicio de `npm run build`. |
 | `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
 | `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. |
 | `node scripts/capturas-guia.mjs` | Vuelve a generar las capturas de `GUIA_PANEL.md` (`docs/guia/`) con datos de ejemplo en dev, que se borran al final. |
