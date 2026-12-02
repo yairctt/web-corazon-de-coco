@@ -1,0 +1,31 @@
+<!-- Datos estructurados del negocio (SEO local)
+       TODO(clienta): agregar "streetAddress" y "postalCode" exactos en "address" y, si hay local, "geo" (latitude/longitude).
+       TODO(clienta): confirmar horario del sábado y agregarlo a "openingHours" (p. ej. "Sa 08:00-20:00").
+       TODO(clienta): agregar la URL del perfil de Google Business Profile a "sameAs" cuando exista.
+       Nota: debe coincidir con el horario publicado en contact.html. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Bakery",
+    "name": "Corazón de Coco",
+    "description": "Repostería en Cosamaloapan, Veracruz: pasteles personalizados, rebanadas del día, cupcakes, fresas y mesas de postres.",
+    "url": "https://www.corazondcoco.com/",
+    "image": "https://www.corazondcoco.com/images/og-corazon-de-coco.jpg",
+    "telephone": "+52 288 140 9816",
+    "email": "aurachavezfri@gmail.com",
+    "priceRange": "$$",
+    "servesCuisine": "Repostería",
+    "areaServed": "Cosamaloapan, Veracruz",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Cosamaloapan",
+      "addressRegion": "Veracruz",
+      "addressCountry": "MX"
+    },
+    "openingHours": ["Mo-Fr 08:00-20:00", "Su 16:00-20:00"],
+    "sameAs": [
+      "https://www.instagram.com/corazon_de_cooco",
+      "https://www.facebook.com/profile.php?id=61573250580017"
+    ]
+  }
+  </script>

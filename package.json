@@ -1,12 +1,25 @@
 {
   "name": "web-corazon-de-coco",
   "version": "1.0.0",
+  "private": true,
   "description": "Corazón de Coco Website",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs && node scripts/check-links.mjs",
+    "preview": "node scripts/serve.mjs dist 4173",
+    "check:links": "node scripts/check-links.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "@google/generative-ai": "^0.11.5"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "html-minifier-terser": "7.2.0",
+    "opentype.js": "2.0.0",
+    "purgecss": "9.1.0",
+    "sharp": "0.35.5"
   }
 }

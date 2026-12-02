@@ -1,72 +1,157 @@
-# Corazón de Coco - Sitio Web Comercial
+# Corazón de Coco — sitio web
 
-Sitio web profesional, multi-página e interactivo desarrollado para **Corazón de Coco**, atelier de alta repostería internacional y pasteles personalizados profesionales. Este proyecto fue diseñado y desplegado para un cliente real, cumpliendo con los estándares de rendimiento, diseño responsivo y optimización de conversión (enlaces directos a ventas).
+Sitio de la repostería **Corazón de Coco** (Cosamaloapan, Veracruz), publicado en Vercel en
+<https://www.corazondcoco.com>.
 
-El objetivo principal fue digitalizar el catálogo del negocio, estructurar la información del menú y canalizar a los clientes potenciales hacia una vía rápida de cotización y contacto a través de WhatsApp.
+Es un sitio estático generado por un script de build en Node (`scripts/build.mjs`): las páginas se
+arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, que es lo que publica Vercel.
 
----
+## Requisitos (Windows)
 
-## Aspectos Destacados del Proyecto
+1. Instala **Node.js 20 o superior** desde <https://nodejs.org> (versión LTS). Comprueba en PowerShell:
+   ```powershell
+   node -v
+   npm -v
+   ```
+2. Instala las dependencias una sola vez (y cada vez que cambie `package.json`):
+   ```powershell
+   cd C:\ruta\a\WebCorazonDeCoco
+   npm install
+   ```
 
-| Característica | Detalle Técnico | Beneficio para el Cliente |
-| :--- | :--- | :--- |
-| **Diseño Responsivo** | Grid flexible de Bootstrap 4 y media queries de CSS personalizados | Visualización impecable en dispositivos móviles, tablets y escritorios. |
-| **Catálogo Interactivo** | DOM Scripting y modales dinámicos en JavaScript Vanilla | Navegación rápida por el menú de productos sin necesidad de recargar la página. |
-| **Optimización de Conversión** | Botón flotante e integraciones de enlace directo (Deep Linking) | Comunicación y generación de cotizaciones inmediatas vía WhatsApp. |
-| **Estructura y SEO** | Marcado HTML5 semántico, metaetiquetas y analíticas web integradas | Mejor posicionamiento inicial en buscadores y medición de tráfico. |
+## Comandos
 
----
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Compila y abre un servidor local en <http://localhost:3000> (si el puerto está ocupado usa el siguiente: 3001, 3002…). Recompila solo al guardar cualquier archivo de `src/`, `data/`, `public/`, `images/` o `productos.json`. Recarga el navegador para ver el cambio. |
+| `npm run build` | Build de producción en `dist/` (HTML/CSS/JS minificados, CSS purgado, nombres con hash). Al final revisa los enlaces y **falla si alguno da 404 o pasa por una redirección**. |
+| `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
+| `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
 
-## Arquitectura de la Información
+> No abras los `.html` de `src/` directamente en el navegador ni con Live Server: son plantillas.
+> Usa siempre `npm run dev`.
 
-El sitio web está organizado de manera estratégica para asegurar una navegación limpia y guiar al usuario hacia la acción:
-
-*   **Inicio (index.html):** Presentación de la marca, banners deslizantes promocionales, categorías principales de productos y el flujo de trabajo del negocio.
-*   **Acerca de nosotros (about.html):** Historia y filosofía de alta repostería internacional.
-*   **Productos (product.html):** Menú e información detallada de tamaños, sabores y rellenos disponibles con modales interactivos para consultas específicas.
-*   **Contacto (contact.html):** Formulario e integración de enlaces a redes sociales y mapa de ubicación física.
-
----
-
-## Tecnologías y Herramientas
-
-*   **Maquetación y Estructura:** HTML5 Semántico
-*   **Estilos y Diseño:** CSS3, Bootstrap 4 (Customizado) y Owl Carousel 2 (para Sliders táctiles)
-*   **Interactividad:** JavaScript (Vanilla JS)
-*   **Herramientas de Analítica:** Google Analytics y Vercel Web Analytics
-
----
-
-## Estructura de Directorios
+## Estructura
 
 ```text
-📦 WebCorazonDeCoco
- ┣ 📂 css
- ┃ ┣ 📜 style.css           # Estilos personalizados y diseño de marca
- ┃ ┣ 📜 responsive.css      # Ajustes específicos para dispositivos móviles
- ┃ ┗ 📜 bootstrap.css       # Framework de diseño
- ┣ 📂 js
- ┃ ┣ 📜 custom.js           # Lógica interactiva del sitio
- ┃ ┗ 📜 bootstrap.js        # Scripts del framework
- ┣ 📂 images                # Recursos visuales y catálogo de productos optimizado
- ┣ 📜 index.html            # Landing page del sitio
- ┣ 📜 about.html            # Sección de identidad de la marca
- ┣ 📜 product.html          # Sección de catálogo y especificaciones de menú
- ┗ 📜 contact.html          # Sección de contacto y conversión
+src/
+  pages/        contenido propio de cada página (index, product, disenar, about, contact)
+  partials/     bloques compartidos: head, topbar, header, footer, whatsapp-float, dock, drawer…
+  css/          hojas de estilo (se concatenan, se purgan y se minifican en un solo archivo)
+  js/           scripts del sitio
+  fonts/        fuentes
+public/         se copia tal cual a dist/ (robots.txt, favicon, imagen para redes sociales)
+images/fuentes/ fotos originales de productos (PNG/JPG); el build genera AVIF y WebP en varios tamaños
+images/_sin_usar/ archivo histórico de fotos (no se publica)
+productos.json  catálogo (también lo usa la función /api/chat)
+scripts/        build.mjs, dev.mjs, serve.mjs y site.config.mjs (títulos, descripciones y scripts por página)
+api/            funciones serverless de Vercel (/api/chat)
+dist/           salida del build (no se sube a git)
 ```
 
----
+- **Cambiar un texto de una página**: edita `src/pages/<página>.html`.
+- **Rebanadas del día y catálogo**: ver las dos secciones siguientes.
 
-## Ejecución en Entorno Local
+## Actualizar las "Rebanadas del Día" (`data/antojos.json`)
 
-Al tratarse de una aplicación web estática, no requiere procesos de compilación o instalación de servidores de backend complejos.
+Las rebanadas se generan en el HTML durante el build a partir de `data/antojos.json`
+(Google y las vistas previas de WhatsApp las ven aunque no haya JavaScript). Cada rebanada es un objeto:
 
-1. Clone el repositorio:
-   ```bash
-   git clone https://github.com/usuario/WebCorazonDeCoco.git
-   ```
-2. Acceda al directorio del proyecto:
-   ```bash
-   cd WebCorazonDeCoco
-   ```
-3. Abra el archivo `index.html` en su navegador preferido, o ejecútelo mediante extensiones de servidor local (ej. Live Server en VS Code) para un desarrollo interactivo continuo.
+```json
+{
+  "id": "red-velvet",
+  "nombre": "Rebanada Red Velvet",
+  "descripcion": "Bizcocho de terciopelo rojo con frosting tradicional de queso crema.",
+  "precio": 60,
+  "imagen": "images/clasico_red_velvet.webp",
+  "badge": "Clásico",
+  "esHot": true,
+  "disponible": true
+}
+```
+
+| Campo | Para qué sirve |
+|---|---|
+| `id` | Identificador único, sin espacios ni acentos (se usa en la bandeja del cliente). No lo cambies en una rebanada existente. |
+| `nombre`, `descripcion` | Textos de la tarjeta. |
+| `precio` | Precio en MXN, solo el número. |
+| `imagen` | `images/<nombre>.webp`, donde `<nombre>` es una foto de `images/fuentes/` (por ejemplo `images/fuentes/brownie.png`). |
+| `badge` | Etiqueta pequeña ("Más vendido", "Nuevo"…). |
+| `esHot` | `true` resalta la etiqueta. |
+| `disponible` | `false` muestra la tarjeta como "Agotado por hoy" y desactiva el botón. |
+
+Pasos para cambiar precios o disponibilidad:
+
+1. Abre `data/antojos.json` en VS Code y edita los valores (respeta comas y comillas: VS Code marca en rojo si el JSON queda mal).
+2. `npm run dev` y revisa <http://localhost:3000>.
+3. Publica con `git add -A`, `git commit -m "Rebanadas del día"` y `git push origin main`. Vercel publica en 1–2 minutos.
+
+## Catálogo y páginas de producto (`productos.json`)
+
+`productos.json` agrupa los productos por categoría (`nombre`, `imagen`, `descripcion`, `etiqueta` opcional).
+El build genera con él el catálogo completo (`/catalogo`), **una página por categoría**
+(`/catalogo/<categoria>`) y **una página por producto** (`/catalogo/<categoria>/<producto>`), cada una con su
+título, descripción, imagen para redes y datos estructurados, además de `sitemap.xml`.
+
+- Los textos SEO de cada categoría (H1, título, descripción e introducción) están en `CATEGORIAS`, en
+  `scripts/site.config.mjs`. **Si agregas una categoría nueva a `productos.json`, agrégala también ahí**
+  (el build se detiene con un aviso si falta).
+
+- La dirección de cada página sale del nombre (por ejemplo "Pastel Dragon Ball" → `/catalogo/pasteles/pastel-dragon-ball`).
+  Si dos productos de la misma categoría tienen el mismo nombre, al segundo se le añade `-2`.
+- **Cambiar el nombre de un producto cambia su URL.** Si la página ya estaba publicada, agrega una redirección
+  de la URL vieja a la nueva en `vercel.json` (sección `redirects`) para no perder visitas de Google.
+- La función `/api/chat` también lee `productos.json`.
+
+### Agregar una foto nueva
+
+1. Copia la foto original (PNG o JPG, idealmente de 800 px o más por lado, cuadrada) a `images/fuentes/`, con un nombre sin espacios: `pastel_unicornio.png`.
+2. En `productos.json` o `data/antojos.json` escribe `"imagen": "images/pastel_unicornio.webp"`.
+3. El build genera las versiones AVIF/WebP (400 y 800 px) y la de redes sociales. La primera vez tarda un poco más; después usa caché.
+- **Cambiar header, footer, menú o dock**: edita el parcial correspondiente en `src/partials/` (se aplica a todas las páginas).
+- **Cambiar título o descripción SEO**: `scripts/site.config.mjs`.
+
+## Publicar (deploy)
+
+Vercel ejecuta `npm run build` y publica `dist/` (configurado en `vercel.json`). La carpeta `api/`
+sigue funcionando como funciones serverless.
+
+```powershell
+npm run build                 # comprueba que el build pasa sin errores
+git add -A
+git commit -m "describe el cambio"
+git push origin main          # Vercel publica automáticamente al recibir el push
+```
+
+### Caché
+
+- Los archivos de `/assets/` llevan un hash en el nombre (por ejemplo `site.3f9a1c2b7e.css`) y se cachean
+  1 año: al cambiar el contenido cambia el nombre, así que no hay que invalidar nada a mano.
+- `/images/` tiene nombres estables y se cachea 1 semana.
+
+## Analítica
+
+- **Google Analytics 4** (`G-621TZX65NL`): la configuración está en `src/partials/head.html`. Para no
+  frenar la carga en teléfonos lentos, la librería se descarga en la primera interacción (scroll, toque,
+  tecla) o a los 4 segundos; los eventos ocurridos antes quedan en cola y se envían igual.
+- Cada clic a WhatsApp envía el evento `click_whatsapp` con el parámetro `origen`
+  (flotante, footer, menu, bandeja, cotizador, catalogo, producto, contacto). En GA4 hay que registrar
+  `origen` como dimensión personalizada de evento para verlo en los informes.
+- **Vercel Web Analytics** usa `/_vercel/insights/script.js`: debe estar activado en el proyecto de Vercel
+  (pestaña *Analytics*). En local esa ruta responde vacía.
+
+## URLs del sitio
+
+| Página | URL |
+|---|---|
+| Inicio | `/` |
+| Catálogo completo | `/catalogo` |
+| Categoría | `/catalogo/<categoria>` (pasteles, mesas-de-postres, cupcakes, postres-enteros, fresas) |
+| Producto | `/catalogo/<categoria>/<producto>` |
+| Cotizador | `/disenar` |
+| Nosotros | `/nosotros` |
+| Contacto | `/contacto` |
+
+Las direcciones antiguas (`/product`, `/about`, `/contact` y sus versiones `.html`) redirigen con 308 a las nuevas
+(`vercel.json` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
+final: `npm run build` lo comprueba con `scripts/check-links.mjs`.

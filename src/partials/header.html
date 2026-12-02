@@ -1,0 +1,28 @@
+<!-- Header SaaS / E-Commerce App (No estático - Scroll natural) -->
+  <header class="header_section premium-header">
+    <div class="container">
+      <nav class="navbar navbar-expand-lg custom_nav-container p-0">
+        <!-- Logo Oficial de la Marca -->
+        <a class="navbar-brand d-flex align-items-center" href="/">
+          <span class="fa-stack navbar-logo-stack mr-2">
+            <i class="fa fa-heart fa-stack-2x logo-heart"></i>
+          </span>
+          <span>Corazón de Coco</span>
+        </a>
+
+        <!-- Acciones Rápidas del Navbar (Bandeja y Menú) -->
+        <div class="header-actions-group">
+          <!-- Botón Bandeja de Compras -->
+          <button type="button" class="btn btn-sm btn-header-bandeja mr-2" onclick="abrirModalCajita()" title="Ver Bandeja Dulce">
+            <i class="fa fa-shopping-basket"></i> <span class="d-none d-sm-inline ml-1">Bandeja</span>
+            <span class="badge badge-pill badge-danger badge-header-cart header-cart-badge d-none">0</span>
+          </button>
+
+          <!-- Botón Menú Lateral (Drawer) -->
+          <button type="button" class="btn btn-sm btn-header-drawer" onclick="abrirAppDrawer()" aria-label="Abrir Menú">
+            <i class="fa fa-bars"></i>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </header>

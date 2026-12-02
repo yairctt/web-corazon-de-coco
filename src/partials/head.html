@@ -1,0 +1,55 @@
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+
+  <!-- Google tag (gtag.js): la configuración y los eventos se encolan de inmediato en dataLayer;
+       la librería se descarga en la primera interacción (scroll, toque, tecla, ratón) o a los 4 s de
+       cargar la página, lo que ocurra antes, para no competir con la carga en teléfonos lentos. -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-621TZX65NL');
+    (function () {
+      var hecho = false, eventos = ['scroll', 'pointerdown', 'keydown', 'touchstart', 'mousemove'];
+      function cargar() {
+        if (hecho) return;
+        hecho = true;
+        eventos.forEach(function (e) { window.removeEventListener(e, cargar); });
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-621TZX65NL';
+        document.head.appendChild(s);
+      }
+      eventos.forEach(function (e) { window.addEventListener(e, cargar, { once: true, passive: true }); });
+      window.addEventListener('load', function () { setTimeout(cargar, 4000); });
+    })();
+  </script>
+
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}" />
+  <link rel="canonical" href="{{canonical}}" />
+  <link rel="icon" href="/images/favicon.png" type="image/png" />
+
+  <!-- Open Graph / Twitter -->
+  <meta property="og:type" content="{{ogType}}" />
+  <meta property="og:site_name" content="Corazón de Coco" />
+  <meta property="og:locale" content="es_MX" />
+  <meta property="og:title" content="{{title}}" />
+  <meta property="og:description" content="{{description}}" />
+  <meta property="og:url" content="{{canonical}}" />
+  <meta property="og:image" content="{{ogImage}}" />
+  <meta property="og:image:width" content="{{ogImageWidth}}" />
+  <meta property="og:image:height" content="{{ogImageHeight}}" />
+  <meta property="og:image:alt" content="{{ogImageAlt}}" />
+  <meta name="twitter:card" content="{{twitterCard}}" />
+  <meta name="twitter:title" content="{{title}}" />
+  <meta name="twitter:description" content="{{description}}" />
+  <meta name="twitter:image" content="{{ogImage}}" />
+
+{{{fontsHead}}}
+{{{cssHead}}}
+{{{scriptsHead}}}
+  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio) -->
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+{{{headExtra}}}
