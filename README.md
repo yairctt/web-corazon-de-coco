@@ -155,3 +155,27 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 Las direcciones antiguas (`/product`, `/about`, `/contact` y sus versiones `.html`) redirigen con 308 a las nuevas
 (`vercel.json` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
 final: `npm run build` lo comprueba con `scripts/check-links.mjs`.
+
+## Base de datos (Supabase)
+
+Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción**. Las credenciales están en `.env`
+(nunca se suben a git). Los scripts las leen de ahí y no las muestran en pantalla.
+
+| Comando | Qué hace |
+|---|---|
+| `node scripts/supabase.mjs dev db push --yes` | Aplica las migraciones de `supabase/migrations/` al proyecto **dev**. |
+| `node scripts/supabase.mjs prod db push --yes --confirmar-produccion` | Las aplica a **producción** (hazlo solo después de probar en dev). |
+| `node scripts/supabase.mjs <dev\|prod> migration list` | Muestra qué migraciones tiene aplicadas cada proyecto. |
+| `npm run test:rls` | Pruebas de seguridad (RLS), slugs y redirecciones. **Siempre contra dev**; los datos de prueba llevan `[PRUEBA]` y se borran al terminar. |
+| `node scripts/crear-admin.mjs prod --confirmar-produccion` | Da de alta la cuenta de la dueña (`ADMIN_EMAIL`) como administradora. Si no existe, pide la contraseña (no se guarda). |
+| `node scripts/crear-admin.mjs dev --prueba` | Crea la cuenta de pruebas (`TEST_ADMIN_EMAIL`) en dev. |
+
+Reglas de la base de datos:
+
+- **Público** (clave publishable): solo lee categorías y productos visibles, rebanadas publicadas (también las agotadas),
+  ajustes, promociones vigentes y redirecciones; no puede escribir nada. Las fechas no disponibles se consultan con la
+  función `fechas_no_disponibles(desde, hasta)`, que devuelve solo fechas.
+- **Administradoras** (tabla `admins`): leen y escriben todo, incluidos pedidos y fechas bloqueadas.
+- **Slugs**: se generan solos al crear una categoría, producto o rebanada y no cambian al editar el nombre. Si se cambia
+  un slug a mano, se borra o se oculta un producto, la base de datos registra la redirección en `redirecciones`
+  (308 si es permanente, 307 si el producto solo está oculto).
