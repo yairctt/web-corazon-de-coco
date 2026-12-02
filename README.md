@@ -166,7 +166,7 @@ Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción
 | `node scripts/supabase.mjs dev db push --yes` | Aplica las migraciones de `supabase/migrations/` al proyecto **dev**. |
 | `node scripts/supabase.mjs prod db push --yes --confirmar-produccion` | Las aplica a **producción** (hazlo solo después de probar en dev). |
 | `node scripts/supabase.mjs <dev\|prod> migration list` | Muestra qué migraciones tiene aplicadas cada proyecto. |
-| `npm run test:rls` | Pruebas de seguridad (RLS), slugs y redirecciones. **Siempre contra dev**; los datos de prueba llevan `[PRUEBA]` y se borran al terminar. |
+| `npm run test:db` | Pruebas de seguridad (RLS), slugs y redirecciones. **Siempre contra dev**; los datos de prueba llevan `[PRUEBA]` y se borran al terminar. |
 | `node scripts/crear-admin.mjs prod --confirmar-produccion` | Da de alta la cuenta de la dueña (`ADMIN_EMAIL`) como administradora. Si no existe, pide la contraseña (no se guarda). |
 | `node scripts/crear-admin.mjs dev --prueba` | Crea la cuenta de pruebas (`TEST_ADMIN_EMAIL`) en dev. |
 

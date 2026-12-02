@@ -1,5 +1,5 @@
 // Pruebas de seguridad (RLS) y de slugs/redirecciones. SIEMPRE contra el proyecto dev.
-//   npm run test:rls
+//   npm run test:db
 //
 // - Público (clave publishable): lee solo lo publicado; no ve pedidos ni datos privados; no puede escribir.
 // - Usuario autenticado que NO es admin: mismo nivel que el público.
