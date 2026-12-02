@@ -16,13 +16,25 @@ const dinamicas = (await r.json()).map((f) => ({ source: f.origen, destination: 
 const fijas = (await configVercel()).redirects.filter((x) => !x.has && !x.source.includes(":"));
 
 let fallos = 0;
+/** Pide la URL sin seguir redirecciones y devuelve { status, destino } (ruta del Location). */
+async function salto(ruta) {
+  const res = await fetch(base + ruta, { redirect: "manual" });
+  return { status: res.status, destino: new URL(res.headers.get("location") || "", base).pathname };
+}
+
 for (const red of [...fijas, ...dinamicas]) {
-  const res = await fetch(base + red.source, { redirect: "manual" });
   const esperado = red.permanent === false ? 307 : 308;
-  const destino = new URL(res.headers.get("location") || "", base).pathname;
-  const ok = res.status === esperado && destino === red.destination;
+  const primero = await salto(red.source);
+  let ok = primero.status === esperado && primero.destino === red.destination;
+  let detalle = `${primero.status} ${primero.destino}`;
+  // Con cleanUrls, Vercel quita el .html (308) antes de aplicar los redirects: en dos saltos también es correcto
+  if (!ok && red.source.endsWith(".html") && primero.status === 308 && primero.destino === red.source.slice(0, -5)) {
+    const segundo = await salto(primero.destino);
+    ok = segundo.status === esperado && segundo.destino === red.destination;
+    detalle += ` -> ${segundo.status} ${segundo.destino} (2 saltos: cleanUrls)`;
+  }
   if (!ok) fallos++;
-  console.log(`${ok ? "OK   " : "FALLA"} ${red.source} -> ${res.status} ${destino}${ok ? "" : ` (esperado ${esperado} ${red.destination})`}`);
+  console.log(`${ok ? "OK   " : "FALLA"} ${red.source} -> ${detalle}${ok ? "" : ` (esperado ${esperado} ${red.destination})`}`);
 }
 console.log(`${fijas.length} fijas + ${dinamicas.length} de Supabase: ${fallos ? `${fallos} FALLAS` : "todo bien"}`);
 process.exit(fallos ? 1 : 0);
