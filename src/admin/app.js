@@ -12,6 +12,7 @@ import * as mas from "./pantallas/mas.js";
 import * as mantenimiento from "./pantallas/mantenimiento.js";
 import * as entrega from "./pantallas/entrega.js";
 import * as mensajes from "./pantallas/mensajes.js";
+import * as avisos from "./pantallas/avisos.js";
 
 const app = document.getElementById("app");
 
@@ -41,6 +42,7 @@ const RUTAS = [
   [/^\/respaldos$/, mantenimiento.pantalla, "mas"],
   [/^\/zonas$/, entrega.zonas, "mas"],
   [/^\/mensajes$/, mensajes.pantalla, "mas"],
+  [/^\/avisos$/, avisos.pantalla, "mas"],
 ];
 
 const NAV = [
@@ -261,6 +263,8 @@ async function arrancar() {
     setInterval(() => { if (document.visibilityState === "visible" && escuchandoRutas) contarNuevos(); }, 120000);
   }
   retomarPublicacion();
+  // Service worker del panel (avisos push y abrir el pedido al tocar la notificación)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
   await navegar();
   contarNuevos();
 }

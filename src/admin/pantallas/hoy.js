@@ -5,6 +5,7 @@ import { $, esc, dinero, toast, esqueletos, errorConReintento, interruptor, abri
 import { tarjetaPedido, activarEntregar, SELECT_PEDIDO } from "./pedidos.js";
 import { activarFlujo, marcarVistos } from "../lib/flujo.js";
 import { hojaCerrar } from "./ajustes.js";
+import { avisoHoy } from "./avisos.js";
 import { hoyMx, sumarDias, etiquetaLarga } from "../../js/comun/fechas.mjs";
 import { fechaCorta } from "../../js/comun/sitio.mjs";
 
@@ -18,6 +19,7 @@ export async function inicio(ctx) {
     <p class="saludo">${h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"}</p>
     <p class="subtitulo inicial">${esc(etiquetaLarga(hoy))}</p>
     <div id="aviso-cerrado"></div>
+    <div id="aviso-push-caja"></div>
     <section class="seccion bandeja-nuevos" id="nuevos" aria-labelledby="t-nuevos" hidden>
       <h2 class="titulo-seccion" id="t-nuevos"><i class="fa fa-bell"></i> Pedidos nuevos <span class="contador" id="cuenta-nuevos"></span> <a class="extra" href="#/pedidos?filtro=nuevos">Ver todos</a></h2>
       <div id="lista-nuevos"></div>
@@ -179,6 +181,14 @@ export async function inicio(ctx) {
   };
   activarEntregar(cajaEntregas, cargarEntregas);
   activarFlujo(cajaEntregas, (id) => entregas.find((p) => p.id === id), () => { cargarNuevos(); cargarEntregas(); });
+
+  // --- Invitación a activar los avisos del teléfono ("Ahora no" la oculta en este teléfono)
+  avisoHoy().then((html) => { if (ctx.vigente()) $("#aviso-push-caja", ctx.main).innerHTML = html; });
+  ctx.main.addEventListener("click", (e) => {
+    if (!e.target.closest('[data-accion="ocultar-aviso-push"]')) return;
+    try { localStorage.setItem("cdc-panel-sin-aviso-push", "1"); } catch { /* nada */ }
+    $("#aviso-push-caja", ctx.main).innerHTML = "";
+  });
 
   // --- Cerrar temporalmente / volver a abrir
   ctx.main.addEventListener("click", async (e) => {
