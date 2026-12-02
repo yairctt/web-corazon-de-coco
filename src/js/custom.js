@@ -186,5 +186,48 @@ document.addEventListener('click', function(e) {
         case 'cantidad-bandeja': llamar('modificarItemBandeja', d.id, Number(d.delta)); break;
         case 'quitar-bandeja': llamar('eliminarItemBandeja', d.id); break;
         case 'precargar-diseno': llamar('precargarDisenoEnBuilder', d.diseno); break;
+        case 'compartir': compartir(el); break;
     }
 });
+
+// ==========================================================================
+// 7. COMPARTIR (modal del catálogo y página de producto)
+// ==========================================================================
+// Hoja de compartir del teléfono (Web Share API) y, si no existe, copiar el enlace.
+// Siempre comparte la dirección pública del sitio (la de la etiqueta canonical), aunque se esté en una prueba.
+async function compartir(el) {
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const base = canonical ? new URL(canonical.href).origin : location.origin;
+    const url = new URL(el.dataset.url || location.pathname, base).href;
+    const titulo = el.dataset.titulo || document.title;
+    const texto = 'Mira este diseño de Corazón de Coco: ' + titulo;
+    const registrar = function(metodo) {
+        if (typeof window.gtag === 'function') window.gtag('event', 'compartir', { metodo: metodo, url: url });
+    };
+    if (navigator.share) {
+        try {
+            await navigator.share({ title: titulo, text: texto, url: url });
+            registrar('nativo');
+        } catch (e) { /* la persona canceló */ }
+        return;
+    }
+    let copiado = false;
+    try {
+        await navigator.clipboard.writeText(url);
+        copiado = true;
+    } catch (e) {
+        // Respaldo para navegadores sin portapapeles moderno
+        const campo = document.createElement('textarea');
+        campo.value = url;
+        campo.setAttribute('readonly', '');
+        campo.style.position = 'fixed';
+        campo.style.opacity = '0';
+        document.body.appendChild(campo);
+        campo.select();
+        try { copiado = document.execCommand('copy'); } catch (err) { copiado = false; }
+        campo.remove();
+    }
+    const aviso = copiado ? 'Enlace copiado. Pégalo donde quieras compartirlo.' : 'No se pudo copiar. Enlace: ' + url;
+    if (typeof window.mostrarToast === 'function') window.mostrarToast(aviso);
+    registrar(copiado ? 'copiar' : 'fallo');
+}

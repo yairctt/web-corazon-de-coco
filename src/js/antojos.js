@@ -300,3 +300,6 @@ function mostrarToastConfirmacion(mensaje) {
     toast.classList.remove("active");
   }, 2200);
 }
+
+// Aviso breve reutilizable desde otros scripts (p. ej. "Enlace copiado" al compartir)
+window.mostrarToast = mostrarToastConfirmacion;

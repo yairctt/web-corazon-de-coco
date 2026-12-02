@@ -145,10 +145,13 @@ export function paginaProducto(item, catalogo, img, SITE) {
         <div class="col-md-6 d-flex flex-column justify-content-center">
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
           <p class="producto-detalle-nota">Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. Pedidos con 3 días de anticipación.</p>
-          <div class="boutique-modal-actions mt-4">
+          <div class="boutique-modal-actions acciones-doble mt-4">
             <a href="${waUrl}" target="_blank" rel="noopener" data-wa-origen="producto" class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-whatsapp mr-2" style="font-size: 1.2rem;"></i> Pedir por WhatsApp
             </a>
+            <button type="button" data-accion="compartir" data-url="${esc(url)}" data-titulo="${esc(item.nombre)}" class="btn-outline-custom boutique-pill-btn btn-sobre-blanco d-inline-flex align-items-center">
+              <i class="fa fa-share-alt mr-2" style="font-size: 1.2rem;"></i> Compartir
+            </button>
           </div>
         </div>
       </div>
