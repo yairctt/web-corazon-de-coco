@@ -14,8 +14,9 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;"
 /**
  * @param urlRemota  función (ruta) -> URL pública en Supabase Storage, para rutas que no empiezan con "images/"
  */
-export function crearImagenes({ root, dist, emitirAsset, cacheDir, urlRemota }) {
+export function crearImagenes({ root, dist, emitirAsset, escribir, cacheDir, urlRemota }) {
   const info = new Map(); // ruta -> { ancho, alto, avif: [{w,url}], webp: [{w,url}], estable }
+  const establesEscritas = new Set();
   const basesUsadas = new Map(); // nombre estable -> ruta que lo usa (evita choques entre fotos distintas)
   fs.mkdirSync(path.join(cacheDir, "remotas"), { recursive: true });
 
@@ -87,9 +88,9 @@ export function crearImagenes({ root, dist, emitirAsset, cacheDir, urlRemota }) 
     // Ruta estable /images/<nombre>.webp (500 px) de las fotos del bucket: bandeja, modal e imagen para redes
     if (!local) {
       const estable = path.join(dist, "images", `${base}.webp`);
-      if (!fs.existsSync(estable)) {
-        fs.mkdirSync(path.dirname(estable), { recursive: true });
-        fs.writeFileSync(estable, await codificar(srcBuf, Math.min(500, meta.width), "webp"));
+      if (!establesEscritas.has(estable)) {
+        establesEscritas.add(estable);
+        escribir(estable, await codificar(srcBuf, Math.min(500, meta.width), "webp"));
       }
       datos.estable = `/images/${base}.webp`;
     }

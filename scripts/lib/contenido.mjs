@@ -1,5 +1,6 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
+import { htmlTarjetaRebanada } from "../../src/js/comun/sitio.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -29,51 +30,9 @@ export function prepararCatalogo(productos) {
 
 // ------------------------------------------------------------------ Rebanadas del día (index)
 export function renderAntojos(antojos, img) {
-  return antojos.map((item, idx) => {
-    const disponible = item.disponible !== false;
-    const badgeClass = item.esHot ? "rebanada-badge hot" : "rebanada-badge";
-    const overlay = disponible ? "" : `
-      <div style="position: absolute; inset: 0; background: rgba(255,255,255,0.88); border-radius: 20px; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
-        <span style="background: #2E4057; color: #FFF; font-weight: 700; font-size: 0.8rem; padding: 5px 14px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">Agotado por hoy</span>
-        <p style="color: #666; font-size: 0.78rem; margin-top: 5px; margin-bottom: 0;">Horneamos más pronto</p>
-      </div>`;
-    const id = esc(item.id);
-    return `
-      <div class="col-6 col-md-4 col-lg-3 mb-3 d-flex rebanada-col">
-        <div class="rebanada-card w-100 ${disponible ? "" : "rebanada-agotada"}" style="position: relative;" data-antojo-id="${id}" data-nombre="${esc(item.nombre)}" data-precio="${esc(item.precio)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}">
-          ${overlay}
-          <span class="${badgeClass}">${esc(item.badge || "Del día")}</span>
-
-          <div class="pastry-circle-frame compact">
-            ${img(item.imagen, { alt: item.nombre, lazy: idx !== 0, prioridad: idx === 0, sizes: "(max-width: 380px) 82px, (max-width: 767.98px) 96px, 180px" })}
-          </div>
-
-          <div class="rebanada-info">
-            <h3 class="rebanada-name">${esc(item.nombre)}</h3>
-            <p class="rebanada-desc">${esc(item.descripcion)}</p>
-          </div>
-
-          <div class="rebanada-footer">
-            <div class="rebanada-price-row">
-              <div class="rebanada-price">$${esc(item.precio)} <span>MXN</span></div>
-              ${disponible ? `
-                <div class="qty-control" id="qty-wrapper-${id}">
-                  <button type="button" class="qty-btn" data-accion="cantidad-tarjeta" data-id="${id}" data-delta="-1" aria-label="Disminuir">-</button>
-                  <span class="qty-val" id="qty-val-${id}">1</span>
-                  <button type="button" class="qty-btn" data-accion="cantidad-tarjeta" data-id="${id}" data-delta="1" aria-label="Aumentar">+</button>
-                </div>` : `<span style="font-size: 0.85rem; color: #888; font-weight: 600;">Agotado</span>`}
-            </div>
-            ${disponible ? `
-              <button type="button" class="btn-add-antojo" data-accion="agregar-tarjeta" data-id="${id}">
-                <i class="fa fa-shopping-basket"></i> Agregar a mi pedido
-              </button>` : `
-              <button type="button" class="btn-add-antojo" disabled style="opacity: 0.5; cursor: not-allowed; background: #999;">
-                No disponible hoy
-              </button>`}
-          </div>
-        </div>
-      </div>`;
-  }).join("");
+  // La plantilla vive en src/js/comun/sitio.mjs y la comparte el sitio en vivo
+  return antojos.map((item, idx) => htmlTarjetaRebanada(item,
+    img(item.imagen, { alt: item.nombre, lazy: idx !== 0, prioridad: idx === 0, sizes: "(max-width: 380px) 82px, (max-width: 767.98px) 96px, 180px" }))).join("");
 }
 
 // ------------------------------------------------------------------ Tarjeta y catálogo

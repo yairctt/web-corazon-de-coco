@@ -17,6 +17,10 @@ import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
 import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
 import { lineasHorario } from "../src/js/comun/horario.mjs";
+import {
+  textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+} from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
@@ -26,7 +30,17 @@ const t0 = Date.now();
 
 // ---------------------------------------------------------------- utilidades
 const leer = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-const escribir = (p, data) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); };
+// dist/ no se borra al empezar (en Windows/OneDrive los archivos recién escritos quedan bloqueados un rato):
+// cada archivo se escribe solo si su contenido cambió y al final se eliminan los que sobran de builds anteriores.
+const generados = new Set();
+function escribir(p, data) {
+  const destino = path.resolve(p);
+  generados.add(destino);
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  if (fs.existsSync(destino) && fs.statSync(destino).size === buf.length && fs.readFileSync(destino).equals(buf)) return;
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  fs.writeFileSync(destino, buf);
+}
 const hash = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10);
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -42,7 +56,7 @@ function copiarDir(origen, destino, filtro = () => true) {
   for (const e of fs.readdirSync(origen, { withFileTypes: true })) {
     const o = path.join(origen, e.name), d = path.join(destino, e.name);
     if (e.isDirectory()) copiarDir(o, d, filtro);
-    else if (filtro(e.name, o)) { fs.mkdirSync(destino, { recursive: true }); fs.copyFileSync(o, d); }
+    else if (filtro(e.name, o)) escribir(d, fs.readFileSync(o));
   }
 }
 
@@ -57,30 +71,24 @@ function render(tpl, vars = {}) {
 }
 
 // ---------------------------------------------------------------- 1. limpiar y copiar estáticos
-// En Windows con OneDrive las carpetas de dist/ pueden quedar bloqueadas mientras se sincronizan: se borran
-// los archivos uno por uno (con reintentos) y, si una carpeta sigue bloqueada, se deja vacía (no afecta al sitio).
-function limpiarDist() {
-  const bloqueado = (e) => ["EPERM", "EBUSY", "ENOTEMPTY"].includes(e.code);
-  try {
-    fs.rmSync(DIST, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
-  } catch (e) {
-    if (!bloqueado(e)) throw e;
-    const vaciar = (dir) => {
-      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, ent.name);
-        if (ent.isDirectory()) {
-          vaciar(p);
-          try { fs.rmdirSync(p); } catch (err) { if (!bloqueado(err)) throw err; }
-        } else {
-          fs.rmSync(p, { force: true, maxRetries: 10, retryDelay: 200 });
-        }
+/** Borra de dist/ lo que no generó este build. Si OneDrive tiene algo bloqueado, avisa y sigue. */
+function borrarSobrantes() {
+  const bloqueados = [];
+  const recorrer = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        recorrer(p);
+        if (!fs.readdirSync(p).length) { try { fs.rmdirSync(p); } catch { /* bloqueada: queda vacía */ } }
+      } else if (!generados.has(path.resolve(p))) {
+        try { fs.rmSync(p, { force: true, maxRetries: 5, retryDelay: 200 }); } catch { bloqueados.push(path.relative(DIST, p)); }
       }
-    };
-    vaciar(DIST);
-  }
-  fs.mkdirSync(DIST, { recursive: true });
+    }
+  };
+  recorrer(DIST);
+  if (bloqueados.length) console.warn(`  Aviso: ${bloqueados.length} archivo(s) viejo(s) de dist/ siguen bloqueados por Windows/OneDrive y no se borraron (en Vercel no pasa).`);
 }
-limpiarDist();
+fs.mkdirSync(DIST, { recursive: true });
 copiarDir(path.join(ROOT, "public"), DIST);
 
 // ---------------------------------------------------------------- Datos (Supabase)
@@ -95,19 +103,25 @@ console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} pro
 
 // Valores de ajustes que se pre-renderizan en todas las páginas (el sitio los actualiza en vivo)
 const varsGlobales = {
-  avisoTopbar: ajustes.aviso_topbar,
+  avisoTopbar: textoTopbar(ajustes),
   horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
+  supabaseUrl: fuente.url,
+  supabaseClave: fuente.clave,
 };
+const promosVigentes = datos.promociones.filter((p) => promoVigente(p));
 
 // ---------------------------------------------------------------- Fotos: AVIF + WebP 400w/800w con hash
 const imagenes = crearImagenes({
-  root: ROOT, dist: DIST, emitirAsset,
+  root: ROOT, dist: DIST, emitirAsset, escribir,
   cacheDir: path.join(ROOT, "node_modules", ".cache", "cdc-imagenes"),
   urlRemota: (ruta) => urlFoto(fuente, ruta),
 });
 const fotosEnPaginas = fs.readdirSync(path.join(SRC, "pages"))
   .flatMap((f) => [...leer(path.join(SRC, "pages", f)).matchAll(/<img src="\/?(images\/[^"]+\.webp)"/g)].map((m) => m[1]));
-await imagenes.procesarTodas([...antojos.map((a) => a.imagen), ...catalogo.map((p) => p.imagen), ...fotosEnPaginas]);
+await imagenes.procesarTodas([
+  ...antojos.map((a) => a.imagen), ...catalogo.map((p) => p.imagen), ...fotosEnPaginas,
+  ...promosVigentes.filter((p) => p.foto).map((p) => p.foto),
+]);
 // Ruta estable /images/<nombre>.webp de cada foto (la usan la bandeja, el modal y las imágenes para redes)
 for (const x of [...catalogo, ...antojos]) x.imagenEstable = imagenes.info.get(x.imagen).estable;
 
@@ -123,13 +137,14 @@ function fotosEstaticas(html) {
 }
 
 // Imagen para redes sociales de cada producto (JPEG 500x500, ruta estable /images/og/<nombre>.jpg)
+const ogHechas = new Set();
 for (const p of catalogo) {
   const base = path.basename(p.imagenEstable, ".webp");
   p.ogImagen = `/images/og/${base}.jpg`;
-  const destino = path.join(DIST, p.ogImagen);
-  if (fs.existsSync(destino)) continue; // dos productos pueden compartir foto
-  fs.mkdirSync(path.dirname(destino), { recursive: true });
-  await sharp(path.join(DIST, p.imagenEstable)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
+  if (ogHechas.has(p.ogImagen)) continue; // dos productos pueden compartir foto
+  ogHechas.add(p.ogImagen);
+  const jpg = await sharp(path.join(DIST, p.imagenEstable)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+  escribir(path.join(DIST, p.ogImagen), jpg);
 }
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
@@ -139,6 +154,7 @@ const textosConIconos = [
   ...fs.readdirSync(path.join(SRC, "pages")).map((f) => leer(path.join(SRC, "pages", f))),
   ...fs.readdirSync(path.join(SRC, "partials")).map((f) => leer(path.join(SRC, "partials", f))),
   ...archivosJs.map((f) => leer(path.join(SRC, "js", f))),
+  ...fs.readdirSync(path.join(SRC, "js", "comun")).map((f) => leer(path.join(SRC, "js", "comun", f))),
   leer(path.join(ROOT, "scripts", "lib", "contenido.mjs")),
 ];
 const iconosUsados = iconos.usados(textosConIconos);
@@ -147,11 +163,31 @@ const spriteUrl = emitirAsset("img", "iconos", "svg", Buffer.from(iconos.sprite(
 // ---------------------------------------------------------------- 2. JavaScript (minificado + hash)
 const jsUrls = {};
 const jsFuentes = {};
+// Los íconos <i class="fa …"></i> de cualquier JS (también de los módulos importados) se convierten al sprite
+const pluginIconos = {
+  name: "iconos",
+  setup(b) {
+    b.onLoad({ filter: /\.m?js$/ }, (args) => ({ contents: iconos.transformar(leer(args.path), spriteUrl), loader: "js" }));
+  },
+};
+
 async function emitirJs(nombre) {
   if (jsUrls[nombre]) return jsUrls[nombre];
-  const src = iconos.transformar(leer(path.join(SRC, "js", nombre)), spriteUrl);
-  jsFuentes[nombre] = src;
-  const code = nombre.endsWith(".min.js") ? src : (await esbuild.transform(src, { minify: true, target: "es2018", charset: "utf8" })).code;
+  const archivo = path.join(SRC, "js", nombre);
+  const src = iconos.transformar(leer(archivo), spriteUrl);
+  let code;
+  if (/^\s*import\s/m.test(src)) {
+    // Script con módulos (p. ej. en-vivo.js): se empaqueta en un solo archivo
+    const r = await esbuild.build({
+      entryPoints: [archivo], bundle: true, write: false, format: "iife", minify: true,
+      target: "es2018", charset: "utf8", plugins: [pluginIconos], logLevel: "silent",
+    });
+    code = r.outputFiles[0].text;
+    jsFuentes[nombre] = code; // PurgeCSS revisa también las clases que usan los módulos
+  } else {
+    jsFuentes[nombre] = src;
+    code = nombre.endsWith(".min.js") ? src : (await esbuild.transform(src, { minify: true, target: "es2018", charset: "utf8" })).code;
+  }
   return (jsUrls[nombre] = emitirAsset("js", nombre.replace(/(\.min)?\.js$/, ""), "js", Buffer.from(code)));
 }
 
@@ -231,7 +267,17 @@ async function renderPagina(p, contenido) {
 }
 
 // Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{catalogo}}})
-const contenidoGenerado = { antojos: renderAntojos(antojos, img), catalogo: renderCatalogo(catalogo, img) };
+const hayRebanadas = hayRebanadasDisponibles(antojos);
+const contenidoGenerado = {
+  antojos: renderAntojos(antojos, img),
+  firmaRebanadas: firmaRebanadas(antojos),
+  subtituloRebanadas: hayRebanadas ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS,
+  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(ajustes.whatsapp),
+  promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
+  firmaPromos: firmaPromos(promosVigentes),
+  promosOculto: promosVigentes.length ? "" : " hidden",
+  catalogo: renderCatalogo(catalogo, img),
+};
 
 const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
@@ -307,6 +353,8 @@ for (const s of salidas) {
   }
   escribir(path.join(DIST, s.archivo), html);
 }
+
+borrarSobrantes();
 
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 console.log(`Build listo en ${Date.now() - t0} ms -> dist/`);

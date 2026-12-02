@@ -28,6 +28,8 @@ function cargarCatalogoAntojos() {
   }));
   try { localStorage.removeItem("corazon_catalogo_antojos_v2"); } catch (e) {}
 }
+// en-vivo.js la llama cuando vuelve a dibujar las tarjetas con datos frescos
+window.recargarCatalogoAntojos = cargarCatalogoAntojos;
 
 function cargarBandejaStorage() {
   try {
