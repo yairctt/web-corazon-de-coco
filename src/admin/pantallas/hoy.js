@@ -99,7 +99,7 @@ export async function inicio(ctx) {
     try {
       const filas = await q(() => sb.from("pedidos")
         .select("id, cliente, telefono, descripcion, fecha, hora, entrega, direccion, total, anticipo, estado, producto:productos(nombre)")
-        .gte("fecha", hoy).lte("fecha", sumarDias(hoy, 1)).neq("estado", "cancelado")
+        .gte("fecha", hoy).lte("fecha", sumarDias(hoy, 1)).not("estado", "in", "(cancelado,rechazado)")
         .order("fecha").order("hora", { nullsFirst: false }));
       if (!ctx.vigente()) return;
       const bloque = (dia, titulo) => {

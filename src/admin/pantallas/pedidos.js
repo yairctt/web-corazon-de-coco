@@ -8,12 +8,17 @@ import { vincularBorrador } from "../lib/borradores.js";
 import { hoyMx, sumarDias, sumarMeses, semanasDelMes, partes, MESES, etiquetaLarga } from "../../js/comun/fechas.mjs";
 
 export const ESTADOS = {
-  pendiente: { texto: "Pendiente", chip: "ambar" },
+  nuevo: { texto: "Nuevo", chip: "ambar" },
+  esperando_anticipo: { texto: "Esperando anticipo", chip: "ambar" },
   confirmado: { texto: "Confirmado", chip: "" },
   en_preparacion: { texto: "En preparación", chip: "" },
+  listo: { texto: "Listo", chip: "verde" },
   entregado: { texto: "Entregado", chip: "verde" },
   cancelado: { texto: "Cancelado", chip: "gris" },
+  rechazado: { texto: "Rechazado", chip: "gris" },
 };
+// Cancelados y rechazados no cuentan en totales ni en el calendario
+const INACTIVOS = ["cancelado", "rechazado"];
 const SELECT_PEDIDO = "id, cliente, telefono, descripcion, fecha, hora, entrega, direccion, total, anticipo, estado, notas, producto_id, producto:productos(nombre)";
 const primerDiaMes = (iso) => iso.slice(0, 8) + "01";
 const ultimoDiaMes = (iso) => { const { anio, mes } = partes(iso); const [a, m] = sumarMeses(anio, mes, 1); return sumarDias(`${a}-${String(m + 1).padStart(2, "0")}-01`, -1); };
@@ -28,11 +33,11 @@ export function enlaceWhatsApp(p) {
 
 /** Tarjeta de un pedido. conEntregar: muestra el botón "Entregado" de un toque. */
 export function tarjetaPedido(p, { conEntregar = false } = {}) {
-  const e = ESTADOS[p.estado] || ESTADOS.pendiente;
+  const e = ESTADOS[p.estado] || ESTADOS.nuevo;
   const que = [p.producto && p.producto.nombre, p.descripcion].filter(Boolean).join(" · ") || "Sin descripción";
   const resta = p.total != null ? Number(p.total) - Number(p.anticipo || 0) : null;
   const wa = enlaceWhatsApp(p);
-  const terminado = p.estado === "entregado" || p.estado === "cancelado";
+  const terminado = ["entregado", "cancelado", "rechazado"].includes(p.estado);
   return `
     <div class="tarjeta pedido ${esc(p.estado)}" data-id="${esc(p.id)}">
       <div class="hora">${p.hora ? esc(hora(p.hora)).replace(" ", "<small>") + "</small>" : '<small>Sin hora</small>'}</div>
@@ -104,13 +109,13 @@ export async function lista(ctx) {
     const hoy = hoyMx();
     try {
       // Total del mes en curso (sin cancelados): solo se ve en el panel
-      const delMes = await q(() => sb.from("pedidos").select("total, estado").gte("fecha", primerDiaMes(hoy)).lte("fecha", ultimoDiaMes(hoy)).neq("estado", "cancelado"));
+      const delMes = await q(() => sb.from("pedidos").select("total, estado").gte("fecha", primerDiaMes(hoy)).lte("fecha", ultimoDiaMes(hoy)).not("estado", "in", "(cancelado,rechazado)"));
       if (!ctx.vigente()) return;
       const total = delMes.reduce((s, p) => s + Number(p.total || 0), 0);
       $("#total-mes", ctx.main).innerHTML = `<div class="total-mes"><div><small>Total de ${MESES[partes(hoy).mes]}</small><strong>${dinero(total)}</strong></div><div style="text-align:right"><small>Pedidos</small><strong>${delMes.length}</strong></div></div>`;
 
       let consulta = sb.from("pedidos").select(SELECT_PEDIDO);
-      if (filtro === "proximos") consulta = consulta.gte("fecha", hoy).not("estado", "in", "(entregado,cancelado)").order("fecha").order("hora", { nullsFirst: false });
+      if (filtro === "proximos") consulta = consulta.gte("fecha", hoy).not("estado", "in", "(entregado,cancelado,rechazado)").order("fecha").order("hora", { nullsFirst: false });
       if (filtro === "hoy") consulta = consulta.eq("fecha", hoy).order("hora", { nullsFirst: false });
       if (filtro === "pasados") consulta = consulta.lt("fecha", hoy).order("fecha", { ascending: false }).limit(100);
       if (filtro === "todos") consulta = consulta.order("fecha", { ascending: false }).limit(200);
@@ -162,7 +167,7 @@ export async function calendario(ctx) {
   const pintarMes = () => {
     $("#titulo-mes", ctx.main).textContent = `${MESES[mes]} ${anio}`;
     const porDia = new Map();
-    for (const p of datos.pedidos) if (p.estado !== "cancelado") porDia.set(p.fecha, (porDia.get(p.fecha) || 0) + 1);
+    for (const p of datos.pedidos) if (!INACTIVOS.includes(p.estado)) porDia.set(p.fecha, (porDia.get(p.fecha) || 0) + 1);
     const semanas = semanasDelMes(anio, mes);
     $("#rejilla", ctx.main).innerHTML = `
       <table class="mes" role="grid" aria-labelledby="titulo-mes">
@@ -293,7 +298,7 @@ export async function formulario(ctx) {
   }
   if (!ctx.vigente()) return;
   if (id && !pedido) { ctx.main.innerHTML = '<div class="vacio"><p>Este pedido ya no existe.</p></div>'; return; }
-  const p = pedido || { fecha: ctx.query.fecha || "", entrega: "recoger", estado: "pendiente" };
+  const p = pedido || { fecha: ctx.query.fecha || "", entrega: "recoger", estado: "nuevo" };
 
   // Productos agrupados por categoría para el selector
   const grupos = new Map();
@@ -369,7 +374,7 @@ export async function formulario(ctx) {
     try {
       const [bloq, delDia] = await Promise.all([
         q(() => sb.from("fechas_bloqueadas").select("fecha, motivo").eq("fecha", f)),
-        q(() => sb.from("pedidos").select("id").eq("fecha", f).neq("estado", "cancelado")),
+        q(() => sb.from("pedidos").select("id").eq("fecha", f).not("estado", "in", "(cancelado,rechazado)")),
       ]);
       const otros = delDia.filter((x) => x.id !== id).length;
       const avisos = [];
