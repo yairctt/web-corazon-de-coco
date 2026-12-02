@@ -44,6 +44,7 @@ function iniciarBuilder() {
 // ---------------------------------------------------------------------------
 const RANGO_DIAS = 180;
 let calendario = null;
+let preciosDesde = {}; // Ajustes del panel: { "Chico (10 personas)": 450, … }
 
 function reglasBase(ajustes, noDisponibles) {
   const hoy = hoyMx();
@@ -88,10 +89,11 @@ function iniciarCalendario() {
 
   // Datos reales: ajustes + fechas no disponibles (si Supabase no responde, queda la regla de 3 días)
   Promise.all([
-    rest("ajustes?select=dias_anticipacion,cerrado,cerrado_hasta,cerrado_mensaje&id=eq.1"),
+    rest("ajustes?select=dias_anticipacion,cerrado,cerrado_hasta,cerrado_mensaje,precios_desde&id=eq.1"),
     rest("rpc/fechas_no_disponibles", { metodo: "POST", cuerpo: { desde: reglas.hoy, hasta: sumarDias(reglas.hoy, RANGO_DIAS) } }),
   ]).then(([ajustes, fechas]) => {
     const aj = Array.isArray(ajustes) ? ajustes[0] : null;
+    preciosDesde = (aj && aj.precios_desde) || {};
     if (!aj && !Array.isArray(fechas)) return;
     reglas = reglasBase(aj, Array.isArray(fechas) ? fechas : []);
     calendario.actualizar(reglas);
@@ -123,18 +125,51 @@ function ocultarErrorFecha() {
   if (p) { p.hidden = true; p.textContent = ""; }
 }
 
-/** Antes de abrir WhatsApp: la fecha debe estar elegida y disponible. */
+/** Antes de abrir WhatsApp o el formulario: la fecha debe estar elegida y disponible. Devuelve true si está bien. */
 function validarFechaAntesDeEnviar(e) {
-  if (!calendario) return;
+  if (!calendario) return true;
   const iso = calendario.valor();
   const motivo = iso ? motivoNoDisponible(iso, calendario.reglas()) : "elige la fecha de tu evento";
-  if (!motivo) return;
+  if (!motivo) return true;
   e.preventDefault();
   e.stopPropagation(); // tampoco se cuenta como clic a WhatsApp
   mostrarErrorFecha(iso ? `El ${etiquetaLarga(iso)} no está disponible (${motivo}). Elige otra fecha.` : "Elige en el calendario la fecha de tu evento.");
   const paso = document.getElementById("pasoFecha");
   if (paso) paso.scrollIntoView({ behavior: "smooth", block: "center" });
   setTimeout(() => calendario.enfocar(), 350);
+  return false;
+}
+
+/** Precio "desde" del tamaño elegido según Ajustes (busca la clave o el nombre del tamaño). */
+function precioReferencia(tamanoKey) {
+  const t = BUILDER_TAMANOS[tamanoKey];
+  const normal = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const entrada = Object.entries(preciosDesde).find(([k]) => normal(k) === tamanoKey || (t && normal(k).startsWith(normal(t.nombre))));
+  return entrada && Number(entrada[1]) > 0 ? Number(entrada[1]) : null;
+}
+
+/** "Enviar pedido": abre el formulario de pedido con la configuración del pastel. */
+function enviarPedidoPastel(e) {
+  if (!validarFechaAntesDeEnviar(e)) return;
+  const tam = BUILDER_TAMANOS[configPastel.tamanoKey] || BUILDER_TAMANOS.mediano;
+  const partes = [`Pastel ${tam.nombre} (${tam.porciones})`, `Pan: ${configPastel.saborPan}`, `Relleno: ${configPastel.relleno}`, `Ocasión: ${configPastel.tematica}`];
+  if (configPastel.dedicatoria) partes.push(`Dedicatoria: "${configPastel.dedicatoria}"`);
+  if (configPastel.fotoReferenciaNombre) partes.push(`Estilo: ${configPastel.fotoReferenciaNombre}`);
+  const cotizacion = {
+    resumen: partes.join(" · ").slice(0, 500), tamano: tam.nombre, porciones: tam.porciones, pan: configPastel.saborPan,
+    relleno: configPastel.relleno, ocasion: configPastel.tematica, dedicatoria: configPastel.dedicatoria || null,
+    referencia: configPastel.fotoReferenciaNombre || null,
+  };
+  const wa = document.getElementById("btnCotizarPastelWa");
+  window.cdcCargarPedido().then((p) => p.abrir({
+    tipo: "pastel", fecha: configPastel.fechaEntrega, cotizacion, precioReferencia: precioReferencia(configPastel.tamanoKey),
+    whatsappHref: wa ? wa.href : "",
+    alCambiarFecha: () => {
+      const paso = document.getElementById("pasoFecha");
+      if (paso) paso.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => calendario && calendario.enfocar(), 350);
+    },
+  })).catch(() => { if (wa) window.open(wa.href, "_blank", "noopener"); });
 }
 
 // Vincular listeners a los selectores interactivos
@@ -202,6 +237,8 @@ function vincularEventosBuilder() {
   // 7. Antes de abrir WhatsApp se valida la fecha
   const btnEnviar = document.getElementById("btnCotizarPastelWa");
   if (btnEnviar) btnEnviar.addEventListener("click", validarFechaAntesDeEnviar);
+  const btnPedido = document.getElementById("btnEnviarPedidoPastel");
+  if (btnPedido) btnPedido.addEventListener("click", enviarPedidoPastel);
 }
 
 // Actualizar resumen en vivo sin precios

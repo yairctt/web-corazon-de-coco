@@ -1,6 +1,6 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
-import { htmlTarjetaRebanada } from "../../src/js/comun/sitio.mjs";
+import { htmlTarjetaRebanada, rebanadaPublica } from "../../src/js/comun/sitio.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -292,10 +292,7 @@ export function catalogoDesdeSupabase(categorias, productos) {
 export function rebanadasComoAntojos(rebanadas) {
   return rebanadas
     .filter((r) => { if (!r.foto) console.warn(`  Aviso: la rebanada "${r.nombre}" no tiene foto; no se muestra.`); return !!r.foto; })
-    .map((r) => ({
-      id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio),
-      imagen: r.foto, badge: r.etiqueta || null, esHot: !!r.resaltada, disponible: r.disponible !== false,
-    }));
+    .map(rebanadaPublica);
 }
 
 /** Textos SEO de cada categoría: los de Supabase y, si faltan, los de respaldo del sitio. */

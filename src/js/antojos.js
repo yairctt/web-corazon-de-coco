@@ -130,8 +130,11 @@ function crearElementosBandejaEnDOM() {
             <span class="cajita-total-label">Total a pagar:</span>
             <span id="cajitaModalTotal" class="cajita-total-val">$0 MXN</span>
           </div>
-          <a id="btnPedirWhatsappCajita" href="#" target="_blank" rel="noopener" class="btn-pedir-cajita-wa" data-wa-origen="bandeja">
-            <i class="fa fa-whatsapp" style="font-size: 1.25rem;"></i> Pedir por WhatsApp
+          <button type="button" id="btnHacerPedidoCajita" class="btn-pedir-cajita" data-accion="hacer-pedido-rebanadas">
+            <i class="fa fa-check"></i> Hacer pedido
+          </button>
+          <a id="btnPedirWhatsappCajita" href="#" target="_blank" rel="noopener" class="btn-pedir-cajita-wa secundario" data-wa-origen="bandeja">
+            <i class="fa fa-whatsapp" style="font-size: 1.15rem;"></i> Pedir por WhatsApp
           </a>
         </div>
       </div>
@@ -211,10 +214,14 @@ function renderizarCajitaModal(items, totalMonto) {
       </div>
     `;
     btnWa.style.display = "none";
+    const btnPedido = document.getElementById("btnHacerPedidoCajita");
+    if (btnPedido) btnPedido.style.display = "none";
     return;
   }
 
   btnWa.style.display = "flex";
+  const btnPedido = document.getElementById("btnHacerPedidoCajita");
+  if (btnPedido) btnPedido.style.display = "flex";
 
   body.innerHTML = items.map(item => `
     <div class="cajita-item-row">
@@ -303,3 +310,17 @@ function mostrarToastConfirmacion(mensaje) {
 
 // Aviso breve reutilizable desde otros scripts (p. ej. "Enlace copiado" al compartir)
 window.mostrarToast = mostrarToastConfirmacion;
+
+// Abre el formulario de pedido con lo que hay en la bandeja (si no carga, queda WhatsApp)
+window.cdcPedirRebanadas = function() {
+  const items = Object.values(bandejaAntojos).map(it => ({ clave: it.id, nombre: it.nombre, precio: it.precio, cantidad: it.qty }));
+  if (!items.length) return;
+  const wa = document.getElementById("btnPedirWhatsappCajita");
+  cerrarModalCajita();
+  window.cdcCargarPedido().then(p => p.abrir({
+    tipo: "rebanadas", items, whatsappHref: wa ? wa.href : "",
+    alTerminar: () => { bandejaAntojos = {}; guardarBandejaStorage(); actualizarUIBandeja(); },
+  })).catch(() => {
+    if (wa) window.open(wa.href, "_blank", "noopener");
+  });
+};

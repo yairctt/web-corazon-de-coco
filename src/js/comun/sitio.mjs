@@ -69,7 +69,21 @@ export function htmlTarjetaRebanada(item, fotoHtml) {
       </div>`;
 }
 
-export const SUBTITULO_CON_REBANADAS = "Elige tus favoritas y pide directo a WhatsApp.";
+/**
+ * Fila pública de Supabase -> datos de la tarjeta (la usan el build y el sitio en vivo).
+ * El inventario solo llega como `nivel`: disponible | ultimas (2 o menos) | agotado. Nunca el número de piezas.
+ */
+export function rebanadaPublica(r) {
+  const nivel = r.disponible === false ? "agotado" : r.nivel || "disponible";
+  const ultimas = nivel === "ultimas";
+  return {
+    id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio), imagen: r.foto,
+    badge: ultimas ? "¡Últimas piezas!" : r.etiqueta || null, esHot: ultimas || !!r.resaltada, disponible: nivel !== "agotado",
+  };
+}
+export const COLUMNAS_REBANADA_PUBLICA = "clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,nivel,orden";
+
+export const SUBTITULO_CON_REBANADAS ="Elige tus favoritas y pide directo a WhatsApp.";
 export const SUBTITULO_SIN_REBANADAS = "Por hoy se terminaron las rebanadas. ¡Pide tu pastel por encargo!";
 export const hayRebanadasDisponibles = (antojos) => antojos.some((a) => a.disponible !== false);
 

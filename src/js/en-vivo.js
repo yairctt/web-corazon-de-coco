@@ -12,6 +12,7 @@
 import {
   esc, textoTopbar, htmlTarjetaRebanada, htmlSinRebanadas, hayRebanadasDisponibles,
   SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+  rebanadaPublica, COLUMNAS_REBANADA_PUBLICA,
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
 import { rest, urlFoto, supabaseDisponible } from "./comun/supabase.mjs";
@@ -37,10 +38,7 @@ function aplicarAjustes(ajustes) {
 function aplicarRebanadas(filas, whatsapp, dias) {
   const grid = document.getElementById("gridAntojos");
   if (!grid) return;
-  const items = filas.filter((r) => r.foto).map((r) => ({
-    id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio),
-    badge: r.etiqueta || null, esHot: !!r.resaltada, disponible: r.disponible !== false, imagen: r.foto,
-  }));
+  const items = filas.filter((r) => r.foto).map(rebanadaPublica);
 
   if (firmaRebanadas(items) !== grid.dataset.firma) {
     // Se reutilizan las fotos ya cargadas (mismo archivo) para no volver a descargarlas ni parpadear
@@ -112,7 +110,7 @@ async function iniciar() {
   const esInicio = !!document.getElementById("gridAntojos");
   const [ajustes, rebanadas, promos] = await Promise.all([
     rest("ajustes?select=*&id=eq.1"),
-    esInicio ? rest("rebanadas?select=clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,orden&order=orden.asc,nombre.asc") : null,
+    esInicio ? rest(`rebanadas?select=${COLUMNAS_REBANADA_PUBLICA}&order=orden.asc,nombre.asc`) : null,
     seccionPromos ? rest("promociones?select=id,titulo,texto,foto,boton_texto,boton_url,inicio,fin,orden&order=orden.asc,inicio.asc") : null,
   ]);
   const aj = Array.isArray(ajustes) && ajustes[0];

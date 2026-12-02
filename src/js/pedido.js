@@ -1,0 +1,364 @@
+/**
+ * pedido.js - Formulario de pedido del sitio (rebanadas desde la bandeja y pastel desde el cotizador).
+ * Se carga solo cuando el cliente toca "Hacer pedido" (window.cdcCargarPedido en custom.js),
+ * así la portada no carga este código ni Cloudflare Turnstile.
+ *
+ * Flujo: día y horario (reglas de Supabase: evaluar_fecha) → recoger o domicilio → datos → aviso de privacidad →
+ * Turnstile → POST /api/pedido → confirmación con folio, enlace de seguimiento y "Confirmar ahora por WhatsApp".
+ */
+import { esc } from "./comun/sitio.mjs";
+import { rest } from "./comun/supabase.mjs";
+import { hoyMx, sumarDias, etiquetaLarga } from "./comun/fechas.mjs";
+
+const meta = (n) => (document.querySelector(`meta[name="${n}"]`) || {}).content || "";
+const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const dinero = (n) => `$${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 })}`;
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const MOTIVOS = {
+  cerrado: "Por ahora no estamos tomando pedidos",
+  fecha_pasada: "Ya pasó",
+  fecha_bloqueada: "Sin disponibilidad",
+  dia_lleno: "Agenda llena",
+  dia_cerrado: "No abrimos",
+  hora_limite_pasada: "Ya no alcanzamos hoy",
+  falta_anticipacion: "Se necesita más anticipación",
+  rebanadas_solo_hoy_o_manana: "Solo hoy o mañana",
+  fecha_muy_lejana: "Todavía no abrimos esa fecha",
+};
+
+// ---------------------------------------------------------------------------- Turnstile
+let turnstileListo = null;
+function cargarTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (!turnstileListo) {
+    turnstileListo = new Promise((ok, mal) => {
+      const s = document.createElement("script");
+      s.src = TURNSTILE_SRC;
+      s.async = true;
+      s.addEventListener("load", () => (window.turnstile ? ok(window.turnstile) : mal(new Error("turnstile"))));
+      s.addEventListener("error", () => { turnstileListo = null; mal(new Error("turnstile")); });
+      document.head.appendChild(s);
+    });
+  }
+  return turnstileListo;
+}
+
+// ---------------------------------------------------------------------------- Estilos del formulario
+// Van en su propio archivo (no bloquean la carga de las páginas) y se piden antes de mostrar el formulario.
+let estilosListos = null;
+function cargarEstilos() {
+  const href = meta("cdc-css-pedido");
+  if (!href || document.querySelector(`link[href="${href}"]`)) return estilosListos || Promise.resolve();
+  estilosListos = new Promise((ok) => {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = href;
+    l.addEventListener("load", ok);
+    l.addEventListener("error", ok); // sin estilos, el formulario igual funciona
+    document.head.appendChild(l);
+  });
+  return estilosListos;
+}
+
+// ---------------------------------------------------------------------------- Formulario
+let abierto = null;
+
+function cerrar() {
+  if (!abierto) return;
+  const { capa, previo, widget } = abierto;
+  if (widget !== null && window.turnstile) { try { window.turnstile.remove(widget); } catch (e) { /* nada */ } }
+  capa.remove();
+  document.removeEventListener("keydown", abierto.tecla, true);
+  if (typeof window.unlockBodyScroll === "function") window.unlockBodyScroll();
+  abierto = null;
+  if (previo && previo.focus) previo.focus({ preventScroll: true });
+}
+
+function resumenHtml(o) {
+  if (o.tipo === "rebanadas") {
+    const total = o.items.reduce((s, i) => s + i.precio * i.cantidad, 0);
+    return `<ul class="pedido-lista">${o.items.map((i) => `<li><span>${i.cantidad}× ${esc(i.nombre)}</span><strong>${dinero(i.precio * i.cantidad)}</strong></li>`).join("")}</ul>
+      <p class="pedido-total"><span>Total</span><strong data-total-base="${total}">${dinero(total)}</strong></p>`;
+  }
+  return `<p class="pedido-resumen-pastel">${esc(o.cotizacion.resumen)}</p>
+    ${o.precioReferencia ? `<p class="pedido-nota">Precio desde <strong>${dinero(o.precioReferencia)}</strong> como referencia. El total se confirma por WhatsApp según la decoración.</p>` : `<p class="pedido-nota">El precio se confirma por WhatsApp según el tamaño y la decoración.</p>`}`;
+}
+
+function html(o) {
+  const fechaPastel = o.tipo === "pastel"
+    ? `<div class="pedido-campo"><span class="pedido-etiqueta">Fecha</span>
+        <p class="pedido-fecha-fija"><strong>${esc(capital(etiquetaLarga(o.fecha)))}</strong>
+        <button type="button" class="pedido-enlace" data-accion-pedido="cambiar-fecha">Cambiar</button></p></div>`
+    : `<fieldset class="pedido-campo"><legend class="pedido-etiqueta">¿Para cuándo?</legend><div class="pedido-opciones" id="pedidoDias" role="radiogroup"><p class="pedido-nota">Cargando días…</p></div></fieldset>`;
+  return `
+    <div class="pedido-panel" role="dialog" aria-modal="true" aria-labelledby="pedidoTitulo" tabindex="-1">
+      <div class="pedido-cabecera">
+        <h2 id="pedidoTitulo">${o.tipo === "pastel" ? "Pedir mi pastel" : "Tu pedido"}</h2>
+        <button type="button" class="pedido-cerrar" data-accion-pedido="cerrar" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="pedido-cuerpo" id="pedidoCuerpo">
+        <section class="pedido-resumen">${resumenHtml(o)}</section>
+        <form id="pedidoForm" novalidate>
+          ${fechaPastel}
+          <fieldset class="pedido-campo" id="pedidoCampoFranja"><legend class="pedido-etiqueta">Horario</legend><div class="pedido-opciones" id="pedidoFranjas" role="radiogroup"><p class="pedido-nota">Elige primero el día.</p></div></fieldset>
+          <fieldset class="pedido-campo"><legend class="pedido-etiqueta">Entrega</legend>
+            <div class="pedido-opciones" role="radiogroup">
+              <label class="pedido-opcion"><input type="radio" name="entrega" value="recoger" checked><span>Paso a recogerlo</span></label>
+              <label class="pedido-opcion" id="pedidoOpcionDomicilio"><input type="radio" name="entrega" value="domicilio"><span>A domicilio</span></label>
+            </div>
+            <p class="pedido-nota" id="pedidoNotaEntrega">Te compartimos la ubicación por WhatsApp al confirmar tu pedido.</p>
+          </fieldset>
+          <div id="pedidoDomicilio" hidden>
+            <label class="pedido-campo"><span class="pedido-etiqueta">Colonia</span>
+              <select name="zona_id" class="pedido-entrada" id="pedidoZona"><option value="">Elige tu colonia…</option></select></label>
+            <label class="pedido-campo" id="pedidoCampoColonia" hidden><span class="pedido-etiqueta">¿Cuál es tu colonia?</span>
+              <input name="colonia" class="pedido-entrada" maxlength="80" autocomplete="address-level3"></label>
+            <label class="pedido-campo"><span class="pedido-etiqueta">Dirección</span>
+              <textarea name="direccion" class="pedido-entrada" rows="2" maxlength="300" autocomplete="street-address" placeholder="Calle, número y referencias"></textarea></label>
+          </div>
+          <label class="pedido-campo"><span class="pedido-etiqueta">Tu nombre</span>
+            <input name="nombre" class="pedido-entrada" maxlength="80" autocomplete="name" required></label>
+          <label class="pedido-campo"><span class="pedido-etiqueta">Tu WhatsApp</span>
+            <input name="telefono" class="pedido-entrada" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national" placeholder="10 dígitos" required></label>
+          <label class="pedido-campo"><span class="pedido-etiqueta">Notas <small>(opcional)</small></span>
+            <textarea name="notas" class="pedido-entrada" rows="2" maxlength="500" placeholder="Dedicatoria, indicaciones de entrega…"></textarea></label>
+          <label class="pedido-aviso"><input type="checkbox" name="aviso_privacidad" required>
+            <span>Leí y acepto el <a href="/aviso-de-privacidad" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label>
+          <div class="pedido-turnstile" id="pedidoTurnstile"></div>
+          <p class="pedido-error" id="pedidoError" role="alert" hidden></p>
+          <button type="submit" class="pedido-enviar" id="pedidoEnviar">Enviar pedido</button>
+          ${o.whatsappHref ? `<a class="pedido-alterno" href="${esc(o.whatsappHref)}" target="_blank" rel="noopener" data-wa-origen="${o.tipo === "pastel" ? "cotizador" : "bandeja"}"><i class="fa fa-whatsapp"></i> Prefiero pedir por WhatsApp</a>` : ""}
+        </form>
+      </div>
+    </div>`;
+}
+
+/** Abre el formulario. o: { tipo: "rebanadas", items:[{clave,nombre,precio,cantidad}], whatsappHref, alTerminar }
+ *  o { tipo: "pastel", fecha, cotizacion:{resumen,…}, precioReferencia, whatsappHref, alCambiarFecha } */
+async function abrir(o) {
+  cerrar();
+  await cargarEstilos();
+  const capa = document.createElement("div");
+  capa.className = "pedido-overlay";
+  capa.innerHTML = html(o);
+  document.body.appendChild(capa);
+  if (typeof window.lockBodyScroll === "function") window.lockBodyScroll();
+  const panel = capa.querySelector(".pedido-panel");
+  const form = capa.querySelector("#pedidoForm");
+  const estado = { o, ev: {}, fecha: o.tipo === "pastel" ? o.fecha : null, token: null, zonas: [], whatsapp: window.WHATSAPP_NUMERO || "5212881409816" };
+  const tecla = (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); cerrar(); }
+    if (e.key === "Tab") { // el foco no sale del formulario
+      const f = [...panel.querySelectorAll("button, a[href], input, select, textarea, iframe")].filter((x) => !x.disabled && x.offsetParent !== null);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  };
+  abierto = { capa, previo: document.activeElement, widget: null, tecla };
+  document.addEventListener("keydown", tecla, true);
+  panel.focus({ preventScroll: true });
+
+  capa.addEventListener("click", (e) => {
+    if (e.target === capa) return cerrar();
+    const b = e.target.closest("[data-accion-pedido]");
+    if (!b) return;
+    if (b.dataset.accionPedido === "cerrar") cerrar();
+    if (b.dataset.accionPedido === "cambiar-fecha") { cerrar(); if (o.alCambiarFecha) o.alCambiarFecha(); }
+  });
+
+  // Datos: ajustes (WhatsApp), zonas de entrega y reglas de los días
+  const dias = o.tipo === "pastel" ? [o.fecha] : [hoyMx(), sumarDias(hoyMx(), 1)];
+  const [ajustes, zonas, ...evaluaciones] = await Promise.all([
+    rest("ajustes?select=whatsapp&id=eq.1"),
+    rest("zonas_entrega?select=id,nombre,costo&order=orden.asc,nombre.asc"),
+    ...dias.map((d) => rest("rpc/evaluar_fecha", { metodo: "POST", cuerpo: { p_tipo: o.tipo, p_fecha: d } })),
+  ]);
+  if (!abierto || abierto.capa !== capa) return; // se cerró mientras cargaba
+  if (Array.isArray(ajustes) && ajustes[0]) estado.whatsapp = ajustes[0].whatsapp;
+  estado.zonas = Array.isArray(zonas) ? zonas : [];
+  dias.forEach((d, i) => { estado.ev[d] = evaluaciones[i] || null; });
+  if (evaluaciones.some((x) => !x)) return mostrarError(form, "No pudimos cargar los horarios. Revisa tu conexión o pide por WhatsApp.");
+
+  const zonaSel = form.querySelector("#pedidoZona");
+  zonaSel.insertAdjacentHTML("beforeend", estado.zonas.map((z) => `<option value="${esc(z.id)}">${esc(z.nombre)} — ${Number(z.costo) ? `envío ${dinero(z.costo)}` : "envío sin costo"}</option>`).join("") +
+    `<option value="otra">Mi colonia no está</option>`);
+
+  if (o.tipo === "rebanadas") {
+    const caja = form.querySelector("#pedidoDias");
+    caja.innerHTML = dias.map((d, i) => {
+      const ev = estado.ev[d];
+      const etiqueta = `${i === 0 ? "Hoy" : "Mañana"}, ${etiquetaLarga(d).replace(/ de \d{4}$/, "")}`;
+      return `<label class="pedido-opcion${ev.permitido ? "" : " no-disponible"}"><input type="radio" name="fecha" value="${d}" ${ev.permitido ? "" : "disabled"}>
+        <span>${esc(etiqueta)}${ev.permitido ? "" : `<small>${esc(MOTIVOS[ev.motivo] || "No disponible")}</small>`}</span></label>`;
+    }).join("");
+    const primero = caja.querySelector("input:not([disabled])");
+    if (primero) { primero.checked = true; elegirDia(form, estado, primero.value); }
+    else mostrarError(form, "Por hoy y mañana ya no podemos tomar pedidos de rebanadas. Escríbenos por WhatsApp.");
+  } else if (!estado.ev[o.fecha].permitido) {
+    mostrarError(form, `Ese día ya no está disponible (${(MOTIVOS[estado.ev[o.fecha].motivo] || "sin disponibilidad").toLowerCase()}). Toca “Cambiar” para elegir otra fecha.`);
+  } else {
+    elegirDia(form, estado, o.fecha);
+  }
+
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "fecha") elegirDia(form, estado, e.target.value);
+    if (e.target.name === "entrega" || e.target.name === "zona_id") actualizarEntrega(form, estado);
+    if (e.target.getAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); mostrarError(form, ""); }
+  });
+  form.addEventListener("input", (e) => {
+    if (e.target.getAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); mostrarError(form, ""); }
+  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); enviar(form, estado); });
+
+  // Turnstile (anti-robots). Sin clave, no se puede enviar desde la web: queda WhatsApp.
+  const clave = meta("cdc-turnstile");
+  if (!clave) return mostrarError(form, "Por ahora envía tu pedido por WhatsApp.");
+  try {
+    const ts = await cargarTurnstile();
+    if (!abierto || abierto.capa !== capa) return;
+    abierto.widget = ts.render(form.querySelector("#pedidoTurnstile"), {
+      sitekey: clave, language: "es", theme: "light",
+      callback: (t) => { estado.token = t; },
+      "expired-callback": () => { estado.token = null; },
+      "error-callback": () => { estado.token = null; },
+    });
+  } catch (err) {
+    mostrarError(form, "No se pudo cargar la verificación. Revisa tu conexión o pide por WhatsApp.");
+  }
+}
+
+function elegirDia(form, estado, fecha) {
+  estado.fecha = fecha;
+  const ev = estado.ev[fecha];
+  const caja = form.querySelector("#pedidoFranjas");
+  caja.innerHTML = ev && ev.permitido ? ev.franjas.map((f, i) => `<label class="pedido-opcion corta"><input type="radio" name="franja" value="${esc(f)}" ${i === 0 ? "checked" : ""}><span>${esc(f.replace("-", " a "))}</span></label>`).join("") : "";
+  const dom = form.querySelector("#pedidoOpcionDomicilio");
+  const permitido = !!(ev && ev.domicilio);
+  dom.querySelector("input").disabled = !permitido;
+  dom.classList.toggle("no-disponible", !permitido);
+  if (!permitido) form.querySelector('input[name="entrega"][value="recoger"]').checked = true;
+  actualizarEntrega(form, estado);
+}
+
+function actualizarEntrega(form, estado) {
+  const ev = estado.ev[estado.fecha] || {};
+  const domicilio = form.entrega.value === "domicilio";
+  form.querySelector("#pedidoDomicilio").hidden = !domicilio;
+  const otra = form.zona_id.value === "otra";
+  form.querySelector("#pedidoCampoColonia").hidden = !(domicilio && otra);
+  const zona = estado.zonas.find((z) => z.id === form.zona_id.value);
+  const nota = form.querySelector("#pedidoNotaEntrega");
+  if (!domicilio) nota.textContent = ev.domicilio === false ? "Ese día no hay entrega a domicilio. Te compartimos la ubicación por WhatsApp al confirmar." : "Te compartimos la ubicación por WhatsApp al confirmar tu pedido.";
+  else nota.textContent = otra ? "Te diremos el costo del envío por WhatsApp." : zona ? (Number(zona.costo) ? `Envío: ${dinero(zona.costo)}` : "Envío sin costo.") : "Elige tu colonia para ver el costo del envío.";
+  // Total con envío (rebanadas)
+  const total = form.closest(".pedido-panel").querySelector("[data-total-base]");
+  if (total) {
+    const base = Number(total.dataset.totalBase);
+    const envio = domicilio && zona ? Number(zona.costo) : 0;
+    total.textContent = `${dinero(base + envio)}${domicilio && otra ? " + envío" : ""}`;
+  }
+}
+
+function mostrarError(form, texto, campo) {
+  const p = form.querySelector("#pedidoError");
+  p.textContent = texto;
+  p.hidden = !texto;
+  if (campo && form.elements[campo]) {
+    const el = form.elements[campo].length && !form.elements[campo].tagName ? form.elements[campo][0] : form.elements[campo];
+    el.setAttribute("aria-invalid", "true");
+    el.focus();
+  } else if (texto) {
+    p.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+function validar(form) {
+  const v = (n) => (form.elements[n] && form.elements[n].value || "").trim();
+  if (!form.querySelector('input[name="franja"]:checked')) return ["Elige un horario.", null];
+  if (v("entrega") === "domicilio") {
+    if (!v("zona_id")) return ["Elige tu colonia.", "zona_id"];
+    if (v("zona_id") === "otra" && !v("colonia")) return ["Escribe el nombre de tu colonia.", "colonia"];
+    if (!v("direccion")) return ["Escribe la dirección de entrega.", "direccion"];
+  }
+  if (v("nombre").length < 2) return ["Escribe tu nombre.", "nombre"];
+  if (v("telefono").replace(/\D/g, "").length < 10) return ["Revisa tu número de WhatsApp: deben ser 10 dígitos.", "telefono"];
+  if (!form.aviso_privacidad.checked) return ["Para enviar tu pedido, acepta el aviso de privacidad.", "aviso_privacidad"];
+  return null;
+}
+
+async function enviar(form, estado) {
+  const { o } = estado;
+  const error = validar(form);
+  if (error) return mostrarError(form, error[0], error[1]);
+  if (!estado.token) return mostrarError(form, "Espera un momento a que termine la verificación de seguridad (abajo) y vuelve a tocar “Enviar pedido”.");
+  mostrarError(form, "");
+  const boton = form.querySelector("#pedidoEnviar");
+  boton.disabled = true;
+  boton.textContent = "Enviando…";
+  const zona = form.zona_id.value;
+  const cuerpo = {
+    tipo: o.tipo, fecha: estado.fecha, franja: form.querySelector('input[name="franja"]:checked').value,
+    entrega: form.entrega.value, zona_id: form.entrega.value === "domicilio" && zona && zona !== "otra" ? zona : undefined,
+    colonia: form.entrega.value === "domicilio" && zona === "otra" ? form.colonia.value.trim() : undefined,
+    direccion: form.entrega.value === "domicilio" ? form.direccion.value.trim() : undefined,
+    nombre: form.nombre.value.trim(), telefono: form.telefono.value.trim(), notas: form.notas.value.trim() || undefined,
+    aviso_privacidad: form.aviso_privacidad.checked, turnstile: estado.token,
+    items: o.tipo === "rebanadas" ? o.items.map((i) => ({ clave: i.clave, cantidad: i.cantidad })) : undefined,
+    cotizacion: o.tipo === "pastel" ? o.cotizacion : undefined,
+    precio_referencia: o.tipo === "pastel" ? o.precioReferencia || undefined : undefined,
+  };
+  let r, d;
+  try {
+    r = await fetch("/api/pedido", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+    d = await r.json();
+  } catch (e) {
+    d = { ok: false, mensaje: "No pudimos enviar tu pedido. Revisa tu conexión e intenta de nuevo." };
+  }
+  if (!d || !d.ok) {
+    boton.disabled = false;
+    boton.textContent = "Enviar pedido";
+    // El token de Turnstile solo sirve una vez
+    estado.token = null;
+    if (window.turnstile && abierto && abierto.widget !== null) window.turnstile.reset(abierto.widget);
+    let texto = (d && d.mensaje) || "No pudimos enviar tu pedido. Intenta de nuevo.";
+    if (d && d.clave && o.items) {
+      const it = o.items.find((i) => i.clave === d.clave);
+      if (it) texto = `Ya no nos alcanzan las piezas de ${it.nombre}. Quita algunas de tu bandeja e intenta de nuevo.`;
+    }
+    return mostrarError(form, texto, d && d.campo);
+  }
+  if (typeof window.gtag === "function") window.gtag("event", "pedido_web", { tipo: o.tipo });
+  if (o.alTerminar) o.alTerminar(d);
+  confirmar(estado, cuerpo, d);
+}
+
+function confirmar(estado, cuerpo, d) {
+  const { o } = estado;
+  const dia = etiquetaLarga(cuerpo.fecha).replace(/ de \d{4}$/, "");
+  const horario = cuerpo.franja.replace("-", " a ");
+  const que = o.tipo === "rebanadas" ? o.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(", ") : o.cotizacion.resumen;
+  const mensaje = `Hola Corazón de Coco, acabo de hacer el pedido ${d.folio} en la web: ${que}. ` +
+    `Para el ${dia}, de ${horario}, ${cuerpo.entrega === "domicilio" ? "a domicilio" : "paso a recogerlo"}. ¿Me lo confirman? (folio ${d.folio})`;
+  const wa = `https://wa.me/${estado.whatsapp}?text=${encodeURIComponent(mensaje)}`;
+  const cuerpoHtml = abierto && abierto.capa.querySelector("#pedidoCuerpo");
+  if (!cuerpoHtml) return;
+  abierto.capa.querySelector("#pedidoTitulo").textContent = "¡Recibimos tu pedido!";
+  cuerpoHtml.innerHTML = `
+    <div class="pedido-confirmacion">
+      <div class="pedido-confirmacion-icono" aria-hidden="true"><i class="fa fa-check-circle"></i></div>
+      <p class="pedido-folio-etiqueta">Tu folio</p>
+      <p class="pedido-folio">${esc(d.folio)}</p>
+      <p>${o.tipo === "rebanadas"
+        ? `Revisamos que tengamos todo y <strong>te confirmamos por WhatsApp</strong>. Pedido para el ${esc(dia)}, de ${esc(horario)}.`
+        : `Te apartamos el <strong>${esc(dia)}</strong> por 24 horas. Confírmalo por WhatsApp para enviarte el precio final y los datos del anticipo.`}</p>
+      ${d.envio_por_cotizar ? "<p class=\"pedido-nota\">El costo del envío te lo decimos por WhatsApp.</p>" : ""}
+      <a class="pedido-enviar pedido-wa" href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="pedido-web"><i class="fa fa-whatsapp"></i> Confirmar ahora por WhatsApp</a>
+      <a class="pedido-alterno" href="${esc(d.seguimiento)}">Ver el estado de mi pedido</a>
+      <p class="pedido-nota">Guarda este enlace para consultar tu pedido cuando quieras.</p>
+      <button type="button" class="pedido-enlace" data-accion-pedido="cerrar">Cerrar</button>
+    </div>`;
+  abierto.capa.querySelector(".pedido-panel").focus({ preventScroll: true });
+}
+
+window.cdcPedido = { abrir, cerrar };

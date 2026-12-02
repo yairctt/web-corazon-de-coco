@@ -75,7 +75,8 @@ for (const m of fs.readFileSync(path.join(DIST, "sitemap.xml"), "utf8").matchAll
 // El JS del panel (/admin) no se revisa: incluye librerías con rutas de API que no son páginas del sitio.
 for (const f of archivos.filter((x) => /\/assets\/js\/(?!panel\.).*\.js$/.test(x.split(path.sep).join("/")))) {
   for (const m of fs.readFileSync(f, "utf8").matchAll(/["'`](\/(?:[a-z0-9_-]+\/?)*(?:#[a-z0-9_-]+)?)["'`]/gi)) {
-    if (m[1] === "/" || !m[1].endsWith("/")) agregar(rel(f), m[1]);
+    // /api/… son funciones de Vercel, no páginas
+    if ((m[1] === "/" || !m[1].endsWith("/")) && !m[1].startsWith("/api/")) agregar(rel(f), m[1]);
   }
 }
 

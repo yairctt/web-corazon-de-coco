@@ -1,0 +1,20 @@
+<!-- Seguimiento de un pedido (/pedido/<token>): la información la carga src/js/seguimiento.js con el token de la URL -->
+  <section class="app-store-hero">
+    <div class="container">
+      <div class="d-flex flex-column align-items-start">
+        <span class="store-greeting-kicker">Seguimiento</span>
+        <h1 class="store-greeting-title">Tu pedido</h1>
+        <p class="store-greeting-subtitle" id="seguimientoSaludo">Aquí ves en qué va tu pedido. Esta página se actualiza sola.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="seguimiento">
+    <div class="container">
+      <h2 class="sr-only">Estado de tu pedido</h2>
+      <div id="seguimiento" class="seguimiento-caja" aria-live="polite">
+        <p class="seguimiento-cargando">Buscando tu pedido…</p>
+      </div>
+      <noscript><p class="seguimiento-cargando">Para ver tu pedido, activa JavaScript o escríbenos por WhatsApp.</p></noscript>
+    </div>
+  </section>

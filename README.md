@@ -147,8 +147,12 @@ Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-
 
 - **Probar en local**: `npm run dev` y abre `http://localhost:3000/admin`. En local usa el proyecto **dev** de Supabase;
   entra con la cuenta de prueba (`TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD` de `.env`).
-- **Pantallas** (rutas después del `#`): `hoy`, `pedidos` (lista, `calendario`, `nuevo`), `rebanadas`, `catalogo`
-  (productos y `categorias`), `mas`, `promos`, `ajustes`.
+- **Pantallas** (rutas después del `#`): `hoy` (pedidos nuevos e inventario), `pedidos` (lista, `calendario`, `nuevo`),
+  `rebanadas`, `catalogo` (productos y `categorias`), `mas`, `promos`, `ajustes`, `zonas`, `mensajes`, `avisos`.
+- **App instalable (PWA):** el build genera `manifest.webmanifest`, los íconos (`icono-180/192/512/maskable-512.png`)
+  y `sw.js` (de `src/admin/sw.js`, alcance `/admin/`; solo recibe notificaciones, no guarda caché). En iPhone, las
+  notificaciones requieren el panel agregado a la pantalla de inicio (iOS 16.4+). La clave pública VAPID va en
+  `<meta name="cdc-vapid">`.
 - **Qué se ve al instante y qué se publica**: rebanadas, promociones y ajustes se leen en vivo en el sitio. Los cambios de
   productos y categorías necesitan volver a generar el sitio: el panel espera 60 s sin más cambios (o “Publicar ahora”)
   y llama a `/api/publicar`.
@@ -190,9 +194,37 @@ Reglas de la base de datos:
 | `GET /api/keepalive` | Cron diario: una consulta mínima para que el proyecto gratuito de Supabase no se pause. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
 | `GET /api/respaldo` | Cron semanal (lunes): JSON con todas las tablas (sin cuentas) en el bucket privado `respaldos/semanal/`; conserva los últimos 8. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (solo Production) |
 
+| `POST /api/avisos-prueba` | Botón “Probar aviso” del panel: verifica que sea administradora y manda una notificación solo a sus teléfonos. | `SUPABASE_*`, `VAPID_*` |
+| `POST /api/recordatorios` | Lo llama **pg_cron** cada 15 min (`llamar_recordatorios()` con `pg_net`): recuerda una sola vez los pedidos “Nuevo” sin abrir de hace más de 2 h. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VAPID_*`, `RESEND_API_KEY`, `AVISOS_EMAIL` |
+
 Los crons están en `vercel.mjs` y Vercel los ejecuta solo en producción, con `Authorization: Bearer <CRON_SECRET>`.
 Las administradoras pueden listar y descargar los respaldos desde el panel (Más → Respaldos y fotos), pero no
 subirlos ni borrarlos.
+
+### Pedidos desde la web
+
+- **Cliente:** “Hacer pedido” (bandeja) y “Enviar pedido” (cotizador) abren el formulario (`src/js/pedido.js` y
+  `src/css/pedido.css`, que se descargan solo al usarse). Envía a `POST /api/pedido`, que valida el origen, Cloudflare
+  Turnstile y los límites, y llama a `crear_pedido_web()` con la clave secreta.
+- **Reglas** (en la base de datos, `evaluar_fecha`): franjas de 2 h del horario; rebanadas para hoy (hasta
+  `rebanadas_limite_minutos` antes del cierre) o mañana; pasteles con anticipación y capacidad por día (solo pasteles);
+  días bloqueados o sin domicilio; zonas de entrega con costo.
+- **Variables:** `TURNSTILE_SITE_KEY` (pública, va en el HTML), `TURNSTILE_SECRET_KEY` y `HASH_SALT` (solo servidor).
+  En local y en Preview se usan las claves de prueba de Turnstile.
+- **Seguimiento:** `/pedido/<token>` (reescritura en `vercel.mjs` a la página `/pedido`; `src/js/seguimiento.js`). Usa
+  `seguimiento_pedido()`, que no devuelve teléfono, dirección ni notas. Es una página privada (`privada: true` en
+  `site.config.mjs`): sin Analytics ni Vercel Insights, `noindex`, `Referrer-Policy: no-referrer`, sin caché y
+  fuera del sitemap.
+- **Avisos a la dueña** (`api/_lib/avisos.js`): cada pedido nuevo manda una notificación push (Web Push con VAPID, a
+  las suscripciones de `suscripciones_push`; sin nombre ni teléfono del cliente) y un correo por Resend
+  (`no-reply@corazondcoco.com` → `AVISOS_EMAIL`). Si un aviso falla, el pedido igual se guarda.
+  Variables: `VAPID_PUBLIC_KEY` (también en Preview: va en el HTML del panel), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
+  `RESEND_API_KEY`, `AVISOS_EMAIL`, `RECORDATORIOS_SECRET`.
+- **Recordatorios:** el cron `recordatorios-pedidos` de pg_cron lee de Vault `cdc_recordatorios_url` y
+  `cdc_recordatorios_secret` (si faltan, no hace nada) y llama a `/api/recordatorios`. En dev no se configuran.
+- **En local:** `npm run dev` ejecuta `/api/*` contra Supabase **dev** (nunca producción).
+- **Aviso de privacidad:** `src/pages/aviso-de-privacidad.html`. Mientras tenga la marca `TODO-CONTADOR`, el build
+  recuerda revisarlo con el contador.
 
 ### Migración inicial del contenido
 

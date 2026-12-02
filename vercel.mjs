@@ -43,6 +43,8 @@ const configuracion = {
     { source: "/contact", destination: "/contacto", permanent: true },
     { source: "/contact.html", destination: "/contacto", permanent: true },
   ].concat(dinamicas.map((r) => ({ source: r.source, destination: r.destination, permanent: r.permanent !== false }))),
+  // /pedido/<token> muestra la página de seguimiento (el token lo lee el navegador)
+  rewrites: [{ source: "/pedido/:token", destination: "/pedido" }],
   headers: [
     {
       source: "/(.*)",
@@ -61,6 +63,15 @@ const configuracion = {
     {
       source: "/images/(.*)",
       headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+    },
+    {
+      // Seguimiento de pedidos: el token de la URL no se indexa, no se guarda en caché ni sale como referer
+      source: "/pedido(.*)",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "no-store" },
+      ],
     },
     {
       source: "/admin(.*)",

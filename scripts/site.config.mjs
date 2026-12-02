@@ -7,6 +7,8 @@ export const SITE = {
   url: "https://www.corazondcoco.com",
   nombre: "Corazón de Coco",
   whatsapp: "5212881409816",
+  // Correo de contacto público (el mismo del pie de página); se usa en el aviso de privacidad
+  correoContacto: "aurachavezfri@gmail.com",
   ogImage: { path: "/images/og-corazon-de-coco.jpg", width: 1200, height: 630, alt: "Pastel con frutos frescos de Corazón de Coco, Cosamaloapan" },
 };
 
@@ -17,6 +19,10 @@ export const CSS_FILES = ["fuentes.css", "bootstrap.css", "@iconos", "style.css"
 // Scripts comunes a todas las páginas (en orden) + los propios de cada página.
 // Se cargan con defer en el <head>. No se usa jQuery ni el JS de Bootstrap (no hay componentes que lo necesiten).
 export const JS_COMUNES = ["analitica.js", "custom.js", "antojos.js", "en-vivo.js"];
+
+// Scripts que NO se cargan al abrir la página: se descargan al usarse (su URL va en un <meta>).
+//   pedido.js -> formulario de pedido (bandeja y cotizador), meta "cdc-js-pedido"
+export const JS_BAJO_DEMANDA = ["pedido.js"];
 
 // Cada página se genera en dist/<salida> (por defecto <archivo>.html; con cleanUrls se sirve sin .html)
 export const PAGINAS = [
@@ -57,6 +63,24 @@ export const PAGINAS = [
     ruta: "/contacto",
     title: "Contacto y Pedidos | Corazón de Coco Cosamaloapan, Veracruz",
     description: "Pide tus pasteles y postres en Cosamaloapan, Veracruz. Escríbenos por WhatsApp al 288 140 9816 o síguenos en Instagram y Facebook.",
+    dock: "menu",
+  },
+  {
+    // Seguimiento de un pedido: /pedido/<token> (vercel.mjs la reescribe a esta página). Privada: noindex, sin
+    // Analytics, fuera del sitemap y sin referer hacia otros sitios.
+    archivo: "pedido",
+    ruta: "/pedido",
+    title: "Tu pedido | Corazón de Coco",
+    description: "Estado de tu pedido en Corazón de Coco.",
+    dock: "menu",
+    scripts: ["seguimiento.js"],
+    privada: true,
+  },
+  {
+    archivo: "aviso-de-privacidad",
+    ruta: "/aviso-de-privacidad",
+    title: "Aviso de privacidad | Corazón de Coco Cosamaloapan",
+    description: "Qué datos personales pide Corazón de Coco al recibir un pedido, para qué los usa, cuánto tiempo los guarda y cómo ejercer tus derechos ARCO.",
     dock: "menu",
   },
 ];
