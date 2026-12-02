@@ -74,12 +74,20 @@ export function htmlTarjetaRebanada(item, fotoHtml) {
  * El inventario solo llega como `nivel`: disponible | ultimas (2 o menos) | agotado. Nunca el número de piezas.
  */
 export function rebanadaPublica(r) {
-  const nivel = r.disponible === false ? "agotado" : r.nivel || "disponible";
+  const nivel = r.nivel || "disponible";
   const ultimas = nivel === "ultimas";
   return {
     id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio), imagen: r.foto,
     badge: ultimas ? "¡Últimas piezas!" : r.etiqueta || null, esHot: ultimas || !!r.resaltada, disponible: nivel !== "agotado",
   };
+}
+/**
+ * Rebanadas que se muestran en el sitio: solo las que están "En el menú hoy" (disponible) y, si la dueña lo eligió
+ * en Ajustes, no las agotadas. La base de datos ya filtra igual (RLS); esto es la misma regla en el navegador.
+ */
+export function rebanadasVisibles(filas, ajustes) {
+  const ocultarAgotadas = !!(ajustes && ajustes.ocultar_rebanadas_agotadas);
+  return (filas || []).filter((r) => r.disponible !== false && !(ocultarAgotadas && r.nivel === "agotado"));
 }
 export const COLUMNAS_REBANADA_PUBLICA = "clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,nivel,orden";
 
