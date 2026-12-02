@@ -21,6 +21,9 @@ process.env.HASH_SALT = crypto.randomBytes(32).toString("base64url");
 delete process.env.VERCEL_ENV;
 delete process.env.VERCEL;
 const pedido = require("../api/pedido.js");
+// Sin avisos reales: se registran para revisarlos
+const avisosEnviados = [];
+pedido.avisar = async (x) => { avisosEnviados.push(x); };
 
 const MARCA = `[PRUEBA] api ${crypto.randomUUID().slice(0, 6)}`;
 const ORIGEN = "https://www.corazondcoco.com";
@@ -79,6 +82,10 @@ describe("/api/pedido", () => {
     assert.equal(Number(r.cuerpo.total), 110);
     const { data } = await servicio.from("pedidos").select("origen, estado, telefono").eq("folio", r.cuerpo.folio).single();
     assert.deepEqual([data.origen, data.estado], ["web", "nuevo"]);
+    const aviso = avisosEnviados.find((a) => a.folio === r.cuerpo.folio);
+    assert.ok(aviso, "avisa a la dueña");
+    assert.equal(aviso.tipo, "rebanadas");
+    assert.ok(!JSON.stringify(aviso).includes(data.telefono), "el aviso no lleva el teléfono del cliente");
   });
   test("errores en español con el campo a revisar", async () => {
     let r = await llamar(base({ telefono: "123" }));
