@@ -14,33 +14,9 @@ import {
   SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
+import { rest, urlFoto, supabaseDisponible } from "./comun/supabase.mjs";
 
-const meta = (n) => (document.querySelector(`meta[name="${n}"]`) || {}).content || "";
-const URL_SB = meta("cdc-supabase-url").replace(/\/+$/, "");
-const CLAVE = meta("cdc-supabase-clave");
-
-/** GET a la API REST de Supabase con límite de tiempo. Devuelve null si falla. */
-async function rest(ruta, { timeout = 5000, metodo = "GET", cuerpo } = {}) {
-  if (!URL_SB || !CLAVE) return null;
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeout);
-  try {
-    const res = await fetch(`${URL_SB}/rest/v1/${ruta}`, {
-      method: metodo,
-      headers: { apikey: CLAVE, Accept: "application/json", ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-      signal: ctrl.signal,
-    });
-    return res.ok ? await res.json() : null;
-  } catch (e) {
-    return null;
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-const urlFoto = (ruta) => `${URL_SB}/storage/v1/object/public/fotos/${String(ruta).split("/").map(encodeURIComponent).join("/")}`;
-window.cdcSupabase = { rest, urlFoto, disponible: !!(URL_SB && CLAVE) };
+window.cdcSupabase = { rest, urlFoto, disponible: supabaseDisponible };
 
 // ----------------------------------------------------------------------------- Ajustes
 function aplicarAjustes(ajustes) {
@@ -58,7 +34,7 @@ function aplicarAjustes(ajustes) {
 }
 
 // ----------------------------------------------------------------------------- Rebanadas
-function aplicarRebanadas(filas, whatsapp) {
+function aplicarRebanadas(filas, whatsapp, dias) {
   const grid = document.getElementById("gridAntojos");
   if (!grid) return;
   const items = filas.filter((r) => r.foto).map((r) => ({
@@ -99,7 +75,7 @@ function aplicarRebanadas(filas, whatsapp) {
   const caja = document.querySelector('[data-cdc="sin-rebanadas"]');
   if (caja) {
     if (hay && caja.innerHTML.trim()) caja.innerHTML = "";
-    if (!hay && !caja.innerHTML.trim()) caja.innerHTML = htmlSinRebanadas(whatsapp);
+    if (!hay && !caja.innerHTML.trim()) caja.innerHTML = htmlSinRebanadas(whatsapp, dias);
   }
 }
 
@@ -141,7 +117,7 @@ async function iniciar() {
   ]);
   const aj = Array.isArray(ajustes) && ajustes[0];
   if (aj) aplicarAjustes(aj);
-  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadas, (aj && aj.whatsapp) || "5212881409816");
+  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadas, (aj && aj.whatsapp) || "5212881409816", aj && Number.isInteger(aj.dias_anticipacion) ? aj.dias_anticipacion : 3);
   if (Array.isArray(promos)) aplicarPromos(promos);
   // Señal de que terminó (útil para pruebas y para revisar en el navegador): "ok" o "sin-datos"
   document.documentElement.dataset.cdcEnVivo = aj ? "ok" : "sin-datos";

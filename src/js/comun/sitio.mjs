@@ -74,13 +74,13 @@ export const SUBTITULO_SIN_REBANADAS = "Por hoy se terminaron las rebanadas. ¡P
 export const hayRebanadasDisponibles = (antojos) => antojos.some((a) => a.disponible !== false);
 
 /** Invitación a pedir por encargo cuando ninguna rebanada está disponible (va debajo de la grilla). */
-export function htmlSinRebanadas(whatsapp) {
+export function htmlSinRebanadas(whatsapp, dias = 3) {
   const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent("Hola! Me gustaría pedir un pastel por encargo (vía web - sin rebanadas)")}`;
   return `
       <div class="sin-rebanadas">
         <div class="sin-rebanadas-icono"><i class="fa fa-birthday-cake"></i></div>
         <h3 class="sin-rebanadas-titulo">Tu pastel puede ser el siguiente</h3>
-        <p class="sin-rebanadas-texto">Las rebanadas de hoy ya volaron, pero horneamos pasteles por encargo con 3 días de anticipación: a tu gusto, para tu fecha.</p>
+        <p class="sin-rebanadas-texto">Las rebanadas de hoy ya volaron, pero horneamos pasteles por encargo con ${dias} ${dias === 1 ? "día" : "días"} de anticipación: a tu gusto, para tu fecha.</p>
         <div class="sin-rebanadas-acciones">
           <a href="/disenar" class="btn-primary-custom"><i class="fa fa-magic"></i> Diseñar mi pastel</a>
           <a href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="sin-rebanadas" class="btn-outline-custom btn-sobre-blanco"><i class="fa fa-whatsapp"></i> Pedir por WhatsApp</a>

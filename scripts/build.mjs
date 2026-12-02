@@ -272,7 +272,7 @@ const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
   firmaRebanadas: firmaRebanadas(antojos),
   subtituloRebanadas: hayRebanadas ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS,
-  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(ajustes.whatsapp),
+  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(ajustes.whatsapp, ajustes.dias_anticipacion),
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",

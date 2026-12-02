@@ -2779,3 +2779,190 @@ picture.foto > img {
     font-size: 2rem;
   }
 }
+
+/* ==========================================================================
+   CALENDARIO DEL COTIZADOR (fecha del evento)
+   Celdas de 44 px mínimo, foco visible y colores de la marca.
+   ========================================================================== */
+.cdc-calendario {
+  background: var(--c-brand-white);
+  border: 1.5px solid var(--c-brand-border);
+  border-radius: 16px;
+  padding: 12px 6px 8px 6px;
+  max-width: 420px;
+  box-shadow: var(--shadow-brand-sm);
+}
+
+.cdc-cal-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.cdc-cal-mes {
+  font-family: var(--font-base);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+  margin: 0;
+}
+
+.cdc-cal-nav {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--c-brand-border);
+  background: var(--c-brand-cream);
+  color: var(--c-brand-dark);
+  font-size: 1.5rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.cdc-cal-nav:hover:not(:disabled) {
+  background: var(--c-brand-secondary);
+}
+
+.cdc-cal-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cdc-cal-tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  table-layout: fixed;
+}
+
+.cdc-cal-tabla th {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+  padding: 4px 0;
+}
+
+.cdc-cal-tabla td {
+  padding: 0;
+  text-align: center;
+}
+
+.cdc-cal-dia {
+  width: 100%;
+  min-width: 40px;
+  height: 44px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--c-brand-cream);
+  color: var(--c-brand-dark);
+  font-family: var(--font-base);
+  font-size: 0.98rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cdc-cal-dia:hover:not([aria-disabled="true"]) {
+  background: var(--c-brand-secondary);
+  border-color: var(--c-brand-primary);
+}
+
+.cdc-cal-dia.hoy {
+  border-color: var(--c-brand-border);
+}
+
+.cdc-cal-dia.no-disponible {
+  background: transparent;
+  color: #9aa4b1;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.cdc-cal-dia.elegido {
+  background: var(--c-brand-dark);
+  border-color: var(--c-brand-dark);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.cdc-cal-dia:focus-visible,
+.cdc-cal-nav:focus-visible {
+  outline: 3px solid var(--c-brand-primary);
+  outline-offset: 2px;
+}
+
+.cdc-cal-ayuda {
+  min-height: 1.3em;
+  margin: 6px 4px 2px 4px;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.cdc-cal-ayuda.aviso {
+  color: #a33a2a;
+}
+
+.cdc-cal-error {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fde7eb;
+  border: 1px solid #f3b6c0;
+  color: #8a2433;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.cdc-aviso-cerrado {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #fde7eb;
+  border: 1px solid var(--c-brand-primary);
+  color: var(--c-brand-dark);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.cdc-cal-leyenda {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.cdc-cal-leyenda li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cdc-cal-leyenda .muestra {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  display: inline-block;
+  border: 1.5px solid var(--c-brand-border);
+}
+
+.cdc-cal-leyenda .muestra.disponible { background: var(--c-brand-cream); }
+.cdc-cal-leyenda .muestra.elegido { background: var(--c-brand-dark); border-color: var(--c-brand-dark); }
+.cdc-cal-leyenda .muestra.no-disponible {
+  background: repeating-linear-gradient(135deg, transparent, transparent 3px, #c9cfd6 3px, #c9cfd6 4px);
+}
+
+@media (max-width: 380px) {
+  .cdc-cal-dia {
+    min-width: 0;
+    font-size: 0.92rem;
+  }
+}

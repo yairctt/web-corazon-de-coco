@@ -5,6 +5,9 @@
  * Envío de solicitud directa a WhatsApp para presupuesto a la medida.
  * ==========================================================================
  */
+import { crearCalendario } from "./comun/calendario.mjs";
+import { hoyMx, sumarDias, etiquetaLarga, motivoNoDisponible } from "./comun/fechas.mjs";
+import { rest } from "./comun/supabase.mjs";
 
 const BUILDER_TAMANOS = {
   "mini": { nombre: "Mini / Pareja", porciones: "1 a 2 personas" },
@@ -26,29 +29,112 @@ let configPastel = {
   fotoReferenciaNombre: ""
 };
 
-document.addEventListener("DOMContentLoaded", () => {
-  inicializarFechaMinima();
+function iniciarBuilder() {
+  iniciarCalendario();
   vincularEventosBuilder();
   actualizarResumenBuilder();
-});
+}
+// (el arranque está al final del archivo: con defer el script corre de inmediato y antes debe declararse todo)
 
-// Establecer fecha mínima: Regla oficial de mínimo 3 días de anticipación
-function inicializarFechaMinima() {
-  const inputFecha = document.getElementById("builderFecha");
-  if (!inputFecha) return;
+// ---------------------------------------------------------------------------
+// Fecha del evento: calendario propio (reemplaza al <input type="date">, que queda solo si no hay JavaScript)
+// - Mínimo de días de anticipación (Ajustes del panel; 3 por defecto)
+// - Fechas bloqueadas y días con la capacidad cubierta (función pública fechas_no_disponibles)
+// - Modo "cerrado temporalmente" (no se puede elegir antes de la fecha de regreso)
+// ---------------------------------------------------------------------------
+const RANGO_DIAS = 180;
+let calendario = null;
 
-  const hoy = new Date();
-  // Sumar 3 días
-  hoy.setDate(hoy.getDate() + 3);
+function reglasBase(ajustes, noDisponibles) {
+  const hoy = hoyMx();
+  const anticipacion = ajustes && Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : 3;
+  return {
+    hoy,
+    anticipacion,
+    minima: sumarDias(hoy, anticipacion),
+    maxima: sumarDias(hoy, RANGO_DIAS),
+    noDisponibles: new Set(noDisponibles || []),
+    cerrado: !!(ajustes && ajustes.cerrado),
+    cerradoHasta: (ajustes && ajustes.cerrado_hasta) || null,
+  };
+}
 
-  const yyyy = hoy.getFullYear();
-  const mm = String(hoy.getMonth() + 1).padStart(2, '0');
-  const dd = String(hoy.getDate()).padStart(2, '0');
+/** Primer día disponible a partir de la fecha mínima. */
+function primeraDisponible(reglas) {
+  for (let d = reglas.minima; d <= reglas.maxima; d = sumarDias(d, 1)) if (!motivoNoDisponible(d, reglas)) return d;
+  return null;
+}
 
-  const minFechaStr = `${yyyy}-${mm}-${dd}`;
-  inputFecha.min = minFechaStr;
-  inputFecha.value = minFechaStr;
-  configPastel.fechaEntrega = minFechaStr;
+function elegirFecha(iso) {
+  configPastel.fechaEntrega = iso || "";
+  const input = document.getElementById("builderFecha");
+  if (input) input.value = iso || "";
+  ocultarErrorFecha();
+  actualizarResumenBuilder();
+}
+
+function iniciarCalendario() {
+  const contenedor = document.getElementById("calendarioPedido");
+  const input = document.getElementById("builderFecha");
+  if (!contenedor) return;
+
+  // Mientras llegan los datos: solo la regla de anticipación (3 días)
+  let reglas = reglasBase(null, []);
+  const inicial = primeraDisponible(reglas);
+  calendario = crearCalendario(contenedor, { reglas, seleccion: inicial, alElegir: elegirFecha });
+  contenedor.hidden = false;
+  if (input) { input.type = "hidden"; input.removeAttribute("aria-label"); }
+  elegirFecha(inicial);
+
+  // Datos reales: ajustes + fechas no disponibles (si Supabase no responde, queda la regla de 3 días)
+  Promise.all([
+    rest("ajustes?select=dias_anticipacion,cerrado,cerrado_hasta,cerrado_mensaje&id=eq.1"),
+    rest("rpc/fechas_no_disponibles", { metodo: "POST", cuerpo: { desde: reglas.hoy, hasta: sumarDias(reglas.hoy, RANGO_DIAS) } }),
+  ]).then(([ajustes, fechas]) => {
+    const aj = Array.isArray(ajustes) ? ajustes[0] : null;
+    if (!aj && !Array.isArray(fechas)) return;
+    reglas = reglasBase(aj, Array.isArray(fechas) ? fechas : []);
+    calendario.actualizar(reglas);
+    const titulo = document.querySelector('[data-cdc="titulo-fecha"]');
+    if (titulo) titulo.textContent = `Fecha de tu Evento (Mínimo ${reglas.anticipacion} ${reglas.anticipacion === 1 ? "día" : "días"} de anticipación)`;
+    // Si la fecha propuesta resultó no disponible, se propone la primera libre
+    if (!calendario.valor()) {
+      const primera = primeraDisponible(reglas);
+      if (primera) calendario.seleccionar(primera);
+    }
+    const aviso = document.getElementById("avisoCerrado");
+    if (aviso) {
+      aviso.hidden = !reglas.cerrado;
+      if (reglas.cerrado) {
+        aviso.textContent = (aj.cerrado_mensaje || "Por ahora no estamos tomando pedidos.") +
+          (reglas.cerradoHasta ? ` Puedes elegir una fecha a partir del ${etiquetaLarga(reglas.cerradoHasta)}.` : "");
+      }
+    }
+    document.documentElement.dataset.cdcCalendario = "ok";
+  });
+}
+
+function mostrarErrorFecha(texto) {
+  const p = document.getElementById("calendarioMensaje");
+  if (p) { p.textContent = texto; p.hidden = false; }
+}
+function ocultarErrorFecha() {
+  const p = document.getElementById("calendarioMensaje");
+  if (p) { p.hidden = true; p.textContent = ""; }
+}
+
+/** Antes de abrir WhatsApp: la fecha debe estar elegida y disponible. */
+function validarFechaAntesDeEnviar(e) {
+  if (!calendario) return;
+  const iso = calendario.valor();
+  const motivo = iso ? motivoNoDisponible(iso, calendario.reglas()) : "elige la fecha de tu evento";
+  if (!motivo) return;
+  e.preventDefault();
+  e.stopPropagation(); // tampoco se cuenta como clic a WhatsApp
+  mostrarErrorFecha(iso ? `El ${etiquetaLarga(iso)} no está disponible (${motivo}). Elige otra fecha.` : "Elige en el calendario la fecha de tu evento.");
+  const paso = document.getElementById("pasoFecha");
+  if (paso) paso.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => calendario.enfocar(), 350);
 }
 
 // Vincular listeners a los selectores interactivos
@@ -104,7 +190,7 @@ function vincularEventosBuilder() {
     });
   }
 
-  // 6. Input fecha
+  // 6. Input fecha (solo se usa si el calendario no pudo cargarse)
   const inputFecha = document.getElementById("builderFecha");
   if (inputFecha) {
     inputFecha.addEventListener("change", (e) => {
@@ -112,6 +198,10 @@ function vincularEventosBuilder() {
       actualizarResumenBuilder();
     });
   }
+
+  // 7. Antes de abrir WhatsApp se valida la fecha
+  const btnEnviar = document.getElementById("btnCotizarPastelWa");
+  if (btnEnviar) btnEnviar.addEventListener("click", validarFechaAntesDeEnviar);
 }
 
 // Actualizar resumen en vivo sin precios
@@ -185,3 +275,7 @@ function formatearFecha(fechaStr) {
     return fechaStr;
   }
 }
+
+// Arranque (al final, después de declarar todo lo que usa)
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciarBuilder);
+else iniciarBuilder();
