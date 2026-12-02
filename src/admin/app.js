@@ -9,6 +9,7 @@ import * as catalogo from "./pantallas/catalogo.js";
 import * as promos from "./pantallas/promos.js";
 import * as ajustes from "./pantallas/ajustes.js";
 import * as mas from "./pantallas/mas.js";
+import * as mantenimiento from "./pantallas/mantenimiento.js";
 
 const app = document.getElementById("app");
 
@@ -35,6 +36,7 @@ const RUTAS = [
   [/^\/promos\/nueva$/, promos.formulario, "mas"],
   [/^\/promos\/(?<id>[0-9a-f-]{36})$/, promos.formulario, "mas"],
   [/^\/ajustes$/, ajustes.formulario, "mas"],
+  [/^\/respaldos$/, mantenimiento.pantalla, "mas"],
 ];
 
 const NAV = [

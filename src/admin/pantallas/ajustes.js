@@ -148,6 +148,12 @@ export async function formulario(ctx) {
           <span class="ayuda">Con lada de país, sin espacios. Ej. 521 + 10 dígitos.</span></label>
       </section>
 
+      <section class="tarjeta seccion">
+        <h2 class="titulo-seccion"><i class="fa fa-download"></i> Respaldo</h2>
+        <p class="nota" style="margin-bottom:10px">Descarga una copia de todo o baja los respaldos automáticos de cada lunes.</p>
+        <a class="btn secundario chico" href="#/respaldos"><i class="fa fa-download"></i> Descargar respaldo</a>
+      </section>
+
       <div class="acciones-form">
         <button class="btn bloque" type="submit">Guardar ajustes</button>
       </div>
