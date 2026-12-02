@@ -40,7 +40,7 @@ export function renderAntojos(antojos, img) {
     const id = esc(item.id);
     return `
       <div class="col-6 col-md-4 col-lg-3 mb-3 d-flex rebanada-col">
-        <div class="rebanada-card w-100 ${disponible ? "" : "rebanada-agotada"}" style="position: relative;" data-antojo-id="${id}" data-nombre="${esc(item.nombre)}" data-precio="${esc(item.precio)}" data-imagen="${esc(rutaAbs(item.imagen))}">
+        <div class="rebanada-card w-100 ${disponible ? "" : "rebanada-agotada"}" style="position: relative;" data-antojo-id="${id}" data-nombre="${esc(item.nombre)}" data-precio="${esc(item.precio)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}">
           ${overlay}
           <span class="${badgeClass}">${esc(item.badge || "Del día")}</span>
 
@@ -81,7 +81,7 @@ export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = 
   const badge = item.etiqueta ? `<span class="boutique-badge">${esc(item.etiqueta)}</span>` : "";
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
-            <a class="boutique-product-card" href="${item.url}" data-nombre="${esc(item.nombre)}" data-imagen="${esc(rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}">
+            <a class="boutique-product-card" href="${item.url}" data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}">
               <div class="boutique-badge-container">
                 ${badge}
                 <div class="boutique-product-img-wrapper">
@@ -307,4 +307,61 @@ export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
       jsonld: `  <script type="application/ld+json">${JSON.stringify(jsonld)}</script>`,
     },
   };
+}
+
+// ------------------------------------------------------------------ Datos de Supabase -> formato de las plantillas
+/** Productos visibles agrupados en el orden de sus categorías (mismo formato que prepararCatalogo). */
+export function catalogoDesdeSupabase(categorias, productos) {
+  const lista = [];
+  for (const cat of categorias) {
+    for (const p of productos.filter((x) => x.categoria_id === cat.id)) {
+      if (!p.foto) { console.warn(`  Aviso: "${p.nombre}" no tiene foto; no se publica hasta que la tenga.`); continue; }
+      lista.push({
+        nombre: p.nombre, descripcion: p.descripcion || "", etiqueta: p.etiqueta || null, imagen: p.foto,
+        destacado: !!p.destacado, categoria: cat.nombre, catSlug: cat.slug, slug: p.slug,
+        url: `/catalogo/${cat.slug}/${p.slug}`,
+      });
+    }
+  }
+  return lista;
+}
+
+/** Rebanadas publicadas en el formato de las tarjetas (el id es la "clave" que usa la bandeja). */
+export function rebanadasComoAntojos(rebanadas) {
+  return rebanadas
+    .filter((r) => { if (!r.foto) console.warn(`  Aviso: la rebanada "${r.nombre}" no tiene foto; no se muestra.`); return !!r.foto; })
+    .map((r) => ({
+      id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio),
+      imagen: r.foto, badge: r.etiqueta || null, esHot: !!r.resaltada, disponible: r.disponible !== false,
+    }));
+}
+
+/** Textos SEO de cada categoría: los de Supabase y, si faltan, los de respaldo del sitio. */
+export function textosCategoria(cat, respaldo = {}) {
+  return {
+    h1: cat.h1 || respaldo.h1 || `${cat.nombre} en Cosamaloapan`,
+    title: cat.titulo_seo || respaldo.title || `${cat.nombre} en Cosamaloapan | Corazón de Coco`,
+    description: cat.descripcion_seo || respaldo.description || `{n} diseños de ${cat.nombre.toLowerCase()} hechos en Cosamaloapan, Veracruz. Cotiza por WhatsApp.`,
+    intro: cat.intro || respaldo.intro || "",
+  };
+}
+
+/** Página mínima que lleva a otra URL (redirección registrada en Supabase). */
+export function paginaRedireccion(destino, SITE) {
+  const url = esc(destino);
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Esta página cambió de dirección | Corazón de Coco</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${esc(SITE.url + destino)}">
+<meta http-equiv="refresh" content="0; url=${url}">
+</head>
+<body>
+<p>Esta página cambió de dirección: <a href="${url}">ir a la página nueva</a>.</p>
+</body>
+</html>
+`;
 }

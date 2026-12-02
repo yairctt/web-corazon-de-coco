@@ -52,64 +52,36 @@ dist/           salida del build (no se sube a git)
 - **Cambiar un texto de una página**: edita `src/pages/<página>.html`.
 - **Rebanadas del día y catálogo**: ver las dos secciones siguientes.
 
-## Actualizar las "Rebanadas del Día" (`data/antojos.json`)
+## De dónde sale el contenido
 
-Las rebanadas se generan en el HTML durante el build a partir de `data/antojos.json`
-(Google y las vistas previas de WhatsApp las ven aunque no haya JavaScript). Cada rebanada es un objeto:
+Todo el contenido que cambia (rebanadas, catálogo, ajustes, promociones) vive en **Supabase** y se edita desde
+el panel `/admin`. El build lo lee con la clave pública (solo ve lo publicado) y genera las páginas estáticas:
 
-```json
-{
-  "id": "red-velvet",
-  "nombre": "Rebanada Red Velvet",
-  "descripcion": "Bizcocho de terciopelo rojo con frosting tradicional de queso crema.",
-  "precio": 60,
-  "imagen": "images/clasico_red_velvet.webp",
-  "badge": "Clásico",
-  "esHot": true,
-  "disponible": true
-}
-```
+- **Catálogo** (`/catalogo`), **una página por categoría** (`/catalogo/<categoria>`) y **una por producto**
+  (`/catalogo/<categoria>/<producto>`), con su título, descripción, imagen para redes y datos estructurados, además
+  de `sitemap.xml`. Las fotos se descargan del bucket `fotos` y se convierten a AVIF/WebP (con caché).
+- **Rebanadas del día, aviso de la barra superior y horario**: se pre-renderizan en el build como respaldo y el
+  sitio los actualiza en vivo al cargar la página.
+- **Redirecciones** de la tabla `redirecciones` (slug cambiado, producto borrado u oculto): el build escribe en la
+  URL vieja una página mínima con `meta refresh` inmediato y `canonical` al destino (no aparece en el sitemap).
 
-| Campo | Para qué sirve |
+¿Qué proyecto de Supabase usa el build?
+
+| Dónde | Proyecto |
 |---|---|
-| `id` | Identificador único, sin espacios ni acentos (se usa en la bandeja del cliente). No lo cambies en una rebanada existente. |
-| `nombre`, `descripcion` | Textos de la tarjeta. |
-| `precio` | Precio en MXN, solo el número. |
-| `imagen` | `images/<nombre>.webp`, donde `<nombre>` es una foto de `images/fuentes/` (por ejemplo `images/fuentes/brownie.png`). |
-| `badge` | Etiqueta pequeña ("Más vendido", "Nuevo"…). |
-| `esHot` | `true` resalta la etiqueta. |
-| `disponible` | `false` muestra la tarjeta como "Agotado por hoy" y desactiva el botón. |
+| Vercel (producción y previews) | El de `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` del proyecto de Vercel. |
+| Tu computadora (`npm run dev`, `npm run build`) | **dev** por defecto (`SUPABASE_DEV_*` de `.env`). Para ver los datos de producción: `$env:CDC_DATOS="prod"; npm run build` en PowerShell. |
 
-Pasos para cambiar precios o disponibilidad:
+Si Supabase no responde, el build se detiene con un error: Vercel mantiene publicada la versión anterior y nunca
+se publica un catálogo vacío.
 
-1. Abre `data/antojos.json` en VS Code y edita los valores (respeta comas y comillas: VS Code marca en rojo si el JSON queda mal).
-2. `npm run dev` y revisa <http://localhost:3000>.
-3. Publica con `git add -A`, `git commit -m "Rebanadas del día"` y `git push origin main`. Vercel publica en 1–2 minutos.
-
-## Catálogo y páginas de producto (`productos.json`)
-
-`productos.json` agrupa los productos por categoría (`nombre`, `imagen`, `descripcion`, `etiqueta` opcional).
-El build genera con él el catálogo completo (`/catalogo`), **una página por categoría**
-(`/catalogo/<categoria>`) y **una página por producto** (`/catalogo/<categoria>/<producto>`), cada una con su
-título, descripción, imagen para redes y datos estructurados, además de `sitemap.xml`.
-
-- Los textos SEO de cada categoría (H1, título, descripción e introducción) están en `CATEGORIAS`, en
-  `scripts/site.config.mjs`. **Si agregas una categoría nueva a `productos.json`, agrégala también ahí**
-  (el build se detiene con un aviso si falta).
-
-- La dirección de cada página sale del nombre (por ejemplo "Pastel Dragon Ball" → `/catalogo/pasteles/pastel-dragon-ball`).
-  Si dos productos de la misma categoría tienen el mismo nombre, al segundo se le añade `-2`.
-- **Cambiar el nombre de un producto cambia su URL.** Si la página ya estaba publicada, agrega una redirección
-  de la URL vieja a la nueva en `vercel.json` (sección `redirects`) para no perder visitas de Google.
-- La función `/api/chat` también lee `productos.json`.
-
-### Agregar una foto nueva
-
-1. Copia la foto original (PNG o JPG, idealmente de 800 px o más por lado, cuadrada) a `images/fuentes/`, con un nombre sin espacios: `pastel_unicornio.png`.
-2. En `productos.json` o `data/antojos.json` escribe `"imagen": "images/pastel_unicornio.webp"`.
-3. El build genera las versiones AVIF/WebP (400 y 800 px) y la de redes sociales. La primera vez tarda un poco más; después usa caché.
+- `productos.json` y `data/antojos.json` quedan en el repo solo como **semilla de respaldo** (se usaron para la
+  migración inicial); el build ya no los lee. `/api/chat` leerá de Supabase cuando se reactive CocoBot.
+- Los textos SEO de cada categoría se editan en el panel. Si alguno está vacío se usa el de `CATEGORIAS`
+  (`scripts/site.config.mjs`) o uno genérico.
+- Las fotos de diseño de las páginas (las de inicio y del cotizador) siguen en `images/fuentes/`.
 - **Cambiar header, footer, menú o dock**: edita el parcial correspondiente en `src/partials/` (se aplica a todas las páginas).
-- **Cambiar título o descripción SEO**: `scripts/site.config.mjs`.
+- **Cambiar título o descripción SEO de una página fija**: `scripts/site.config.mjs`.
 
 ## Publicar (deploy)
 

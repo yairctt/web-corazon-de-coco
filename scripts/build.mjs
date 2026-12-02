@@ -9,9 +9,14 @@ import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
-import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, rutaAbs } from "./lib/contenido.mjs";
+import {
+  renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, paginaRedireccion,
+  catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml,
+} from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
+import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
+import { lineasHorario } from "../src/js/comun/horario.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
@@ -52,18 +57,46 @@ function render(tpl, vars = {}) {
 }
 
 // ---------------------------------------------------------------- 1. limpiar y copiar estáticos
-fs.rmSync(DIST, { recursive: true, force: true });
+// En Windows/OneDrive la carpeta puede estar bloqueada un momento: se reintenta y, si la raíz sigue
+// bloqueada, se vacía su contenido en lugar de borrarla.
+function limpiarDist() {
+  const opciones = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 };
+  try { fs.rmSync(DIST, opciones); } catch (e) {
+    if (!["EPERM", "EBUSY"].includes(e.code)) throw e;
+    for (const nombre of fs.readdirSync(DIST)) fs.rmSync(path.join(DIST, nombre), opciones);
+  }
+  fs.mkdirSync(DIST, { recursive: true });
+}
+limpiarDist();
 copiarDir(path.join(ROOT, "public"), DIST);
 
-// Datos
-const antojos = JSON.parse(leer(path.join(ROOT, "data", "antojos.json")));
-const catalogo = prepararCatalogo(JSON.parse(leer(path.join(ROOT, "productos.json"))));
+// ---------------------------------------------------------------- Datos (Supabase)
+// productos.json y data/antojos.json quedan en el repo solo como semilla de respaldo; el build ya no los lee.
+const fuente = fuenteDatos();
+const datos = await leerContenido(fuente);
+const catalogo = catalogoDesdeSupabase(datos.categorias, datos.productos);
+const antojos = rebanadasComoAntojos(datos.rebanadas);
+const ajustes = datos.ajustes;
+const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
+console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
+
+// Valores de ajustes que se pre-renderizan en todas las páginas (el sitio los actualiza en vivo)
+const varsGlobales = {
+  avisoTopbar: ajustes.aviso_topbar,
+  horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
+};
 
 // ---------------------------------------------------------------- Fotos: AVIF + WebP 400w/800w con hash
-const imagenes = crearImagenes({ root: ROOT, dist: DIST, emitirAsset, cacheDir: path.join(ROOT, "node_modules", ".cache", "cdc-imagenes") });
+const imagenes = crearImagenes({
+  root: ROOT, dist: DIST, emitirAsset,
+  cacheDir: path.join(ROOT, "node_modules", ".cache", "cdc-imagenes"),
+  urlRemota: (ruta) => urlFoto(fuente, ruta),
+});
 const fotosEnPaginas = fs.readdirSync(path.join(SRC, "pages"))
   .flatMap((f) => [...leer(path.join(SRC, "pages", f)).matchAll(/<img src="\/?(images\/[^"]+\.webp)"/g)].map((m) => m[1]));
 await imagenes.procesarTodas([...antojos.map((a) => a.imagen), ...catalogo.map((p) => p.imagen), ...fotosEnPaginas]);
+// Ruta estable /images/<nombre>.webp de cada foto (la usan la bandeja, el modal y las imágenes para redes)
+for (const x of [...catalogo, ...antojos]) x.imagenEstable = imagenes.info.get(x.imagen).estable;
 
 /** HTML de una foto de producto: <picture> con AVIF/WebP y srcset. */
 const img = (ruta, opciones) => imagenes.picture(ruta, opciones);
@@ -78,13 +111,12 @@ function fotosEstaticas(html) {
 
 // Imagen para redes sociales de cada producto (JPEG 500x500, ruta estable /images/og/<nombre>.jpg)
 for (const p of catalogo) {
-  const base = path.basename(p.imagen, path.extname(p.imagen));
+  const base = path.basename(p.imagenEstable, ".webp");
   p.ogImagen = `/images/og/${base}.jpg`;
   const destino = path.join(DIST, p.ogImagen);
   if (fs.existsSync(destino)) continue; // dos productos pueden compartir foto
   fs.mkdirSync(path.dirname(destino), { recursive: true });
-  const estable = path.join(DIST, imagenes.info.get(p.imagen.replace(/^\//, "")).estable);
-  await sharp(estable).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
+  await sharp(path.join(DIST, p.imagenEstable)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
 }
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
@@ -152,6 +184,7 @@ async function renderPagina(p, contenido) {
     scriptsHead: scripts.join("\n"),
     headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
+    ...varsGlobales,
     ...(p.vars || {}),
   };
   return iconos.transformar(render(
@@ -195,8 +228,7 @@ for (const p of PAGINAS) {
 
 // Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
 for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
-  const cfg = CATEGORIAS[categoria];
-  if (!cfg) throw new Error(`Falta la categoría "${categoria}" en CATEGORIAS (scripts/site.config.mjs)`);
+  const cfg = textosPorCategoria[categoria];
   const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
   salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
 }
@@ -205,6 +237,17 @@ for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
 for (const item of catalogo) {
   const { contenido, meta } = paginaProducto(item, catalogo, img, SITE);
   salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+}
+
+// Redirecciones registradas en Supabase (slug cambiado, producto borrado u oculto): página mínima con
+// meta refresh inmediato + canonical al destino (Google la trata como redirección permanente).
+// Las redirecciones fijas del sitio (/product, /about, /contact) siguen siendo 308 en vercel.json.
+const rutasPublicadas = new Set(salidas.map((s) => s.ruta));
+let redireccionesEscritas = 0;
+for (const r of datos.redirecciones) {
+  if (rutasPublicadas.has(r.origen) || !/^\/[a-z0-9/-]+$/.test(r.origen)) continue;
+  escribir(path.join(DIST, `${r.origen.slice(1)}.html`), paginaRedireccion(r.destino, SITE));
+  redireccionesEscritas++;
 }
 
 // sitemap.xml con todas las URLs
