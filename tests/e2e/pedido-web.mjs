@@ -98,7 +98,35 @@ try {
   const { data: items } = await servicio.from("pedido_items").select("cantidad").eq("pedido_id", pr.id);
   ok(items.length === 2, "con las 2 rebanadas de la bandeja");
   ok((await p.textContent("#bandejaNumBubble")).trim() === "0", "la bandeja queda vacía");
+  const enlace = await p.getAttribute(".pedido-confirmacion a.pedido-alterno", "href");
   await p.click('.pedido-confirmacion [data-accion-pedido="cerrar"]');
+
+  // ---------------------------------------------------------------- Seguimiento /pedido/<token>
+  const antesSeg = pedidas.length;
+  await p.goto(B + enlace, { waitUntil: "load" });
+  await p.locator(".seguimiento-folio").waitFor({ timeout: 15000 });
+  ok((await p.textContent(".seguimiento-folio")).trim() === folioR, "seguimiento: muestra el folio");
+  ok((await p.textContent(".seguimiento-chip")).trim() === "Recibido", "seguimiento: estado Recibido");
+  const texto = await p.locator("#seguimiento").innerText();
+  ok(!texto.includes("Calle de prueba") && !/288\d{7}/.test(texto), "seguimiento: no muestra dirección ni teléfono");
+  ok((await p.getAttribute('meta[name="robots"]', "content")) === "noindex, nofollow", "seguimiento: noindex");
+  ok((await p.getAttribute('meta[name="referrer"]', "content")) === "no-referrer", "seguimiento: sin referer hacia otros sitios");
+  await p.waitForTimeout(1500);
+  ok(!pedidas.slice(antesSeg).some((u) => /google|_vercel\/insights/.test(u)), "seguimiento: no carga Analytics ni Insights (el token no sale del sitio)");
+  ok(decodeURIComponent(await p.getAttribute(".seguimiento-wa", "href")).includes(folioR), "seguimiento: WhatsApp con el folio");
+  await shot("seguimiento-recibido");
+  await servicio.from("pedidos").update({ estado: "listo" }).eq("folio", folioR);
+  await p.reload({ waitUntil: "load" });
+  await p.locator('.seguimiento-chip:has-text("Listo")').waitFor({ timeout: 15000 });
+  ok((await p.locator(".seguimiento-pasos li.hecho").count()) === 3, "seguimiento: pasos anteriores marcados como hechos");
+  await shot("seguimiento-listo");
+  await servicio.from("pedidos").update({ estado: "cancelado" }).eq("folio", folioR);
+  await p.reload({ waitUntil: "load" });
+  await p.locator('.seguimiento-chip:has-text("Cancelado")').waitFor({ timeout: 15000 });
+  ok((await p.locator(".seguimiento-pasos").count()) === 0 && (await p.textContent(".seguimiento-descripcion")).includes("canceló"), "seguimiento: pedido cancelado se explica sin pasos");
+  await p.goto(B + "/pedido/token-que-no-existe-0000000", { waitUntil: "load" });
+  await p.locator('#seguimiento[data-estado="no-encontrado"]').waitFor({ timeout: 15000 });
+  ok(true, "seguimiento: enlace inválido muestra “No encontramos este pedido”");
 
   // ---------------------------------------------------------------- Pastel desde el cotizador
   await p.goto(B + "/disenar", { waitUntil: "load" });

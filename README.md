@@ -204,6 +204,10 @@ subirlos ni borrarlos.
   días bloqueados o sin domicilio; zonas de entrega con costo.
 - **Variables:** `TURNSTILE_SITE_KEY` (pública, va en el HTML), `TURNSTILE_SECRET_KEY` y `HASH_SALT` (solo servidor).
   En local y en Preview se usan las claves de prueba de Turnstile.
+- **Seguimiento:** `/pedido/<token>` (reescritura en `vercel.mjs` a la página `/pedido`; `src/js/seguimiento.js`). Usa
+  `seguimiento_pedido()`, que no devuelve teléfono, dirección ni notas. Es una página privada (`privada: true` en
+  `site.config.mjs`): sin Analytics ni Vercel Insights, `noindex`, `Referrer-Policy: no-referrer`, sin caché y
+  fuera del sitemap.
 - **En local:** `npm run dev` ejecuta `/api/*` contra Supabase **dev** (nunca producción).
 - **Aviso de privacidad:** `src/pages/aviso-de-privacidad.html`. Mientras tenga la marca `TODO-CONTADOR`, el build
   recuerda revisarlo con el contador.
