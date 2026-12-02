@@ -162,3 +162,29 @@ document.addEventListener('click', function(e) {
         window.trackWa(enlace.getAttribute('data-wa-origen'));
     }
 });
+// ==========================================================================
+// 6. ACCIONES DECLARATIVAS (data-accion)
+// ==========================================================================
+// Reemplazan los onclick="…" en línea (la política de seguridad CSP no permite JavaScript en atributos).
+// Un solo listener atiende también los botones que se crean después con JS (bandeja, tarjetas).
+document.addEventListener('click', function(e) {
+    const el = e.target.closest ? e.target.closest('[data-accion]') : null;
+    if (!el) return;
+    const d = el.dataset;
+    const llamar = function(nombre) {
+        const args = Array.prototype.slice.call(arguments, 1);
+        if (typeof window[nombre] === 'function') window[nombre].apply(null, args);
+    };
+    switch (d.accion) {
+        case 'abrir-drawer': llamar('abrirAppDrawer'); break;
+        case 'cerrar-drawer': llamar('cerrarAppDrawer'); break;
+        case 'cerrar-topbar': cerrarTopBar(); break;
+        case 'abrir-bandeja': llamar('abrirModalCajita'); break;
+        case 'cerrar-bandeja': llamar('cerrarModalCajita'); break;
+        case 'cantidad-tarjeta': llamar('cambiarQtyCard', d.id, Number(d.delta)); break;
+        case 'agregar-tarjeta': llamar('agregarAlCarritoCard', d.id); break;
+        case 'cantidad-bandeja': llamar('modificarItemBandeja', d.id, Number(d.delta)); break;
+        case 'quitar-bandeja': llamar('eliminarItemBandeja', d.id); break;
+        case 'precargar-diseno': llamar('precargarDisenoEnBuilder', d.diseno); break;
+    }
+});

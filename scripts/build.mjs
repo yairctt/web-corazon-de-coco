@@ -57,13 +57,26 @@ function render(tpl, vars = {}) {
 }
 
 // ---------------------------------------------------------------- 1. limpiar y copiar estáticos
-// En Windows/OneDrive la carpeta puede estar bloqueada un momento: se reintenta y, si la raíz sigue
-// bloqueada, se vacía su contenido en lugar de borrarla.
+// En Windows con OneDrive las carpetas de dist/ pueden quedar bloqueadas mientras se sincronizan: se borran
+// los archivos uno por uno (con reintentos) y, si una carpeta sigue bloqueada, se deja vacía (no afecta al sitio).
 function limpiarDist() {
-  const opciones = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 };
-  try { fs.rmSync(DIST, opciones); } catch (e) {
-    if (!["EPERM", "EBUSY"].includes(e.code)) throw e;
-    for (const nombre of fs.readdirSync(DIST)) fs.rmSync(path.join(DIST, nombre), opciones);
+  const bloqueado = (e) => ["EPERM", "EBUSY", "ENOTEMPTY"].includes(e.code);
+  try {
+    fs.rmSync(DIST, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+  } catch (e) {
+    if (!bloqueado(e)) throw e;
+    const vaciar = (dir) => {
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, ent.name);
+        if (ent.isDirectory()) {
+          vaciar(p);
+          try { fs.rmdirSync(p); } catch (err) { if (!bloqueado(err)) throw err; }
+        } else {
+          fs.rmSync(p, { force: true, maxRetries: 10, retryDelay: 200 });
+        }
+      }
+    };
+    vaciar(DIST);
   }
   fs.mkdirSync(DIST, { recursive: true });
 }

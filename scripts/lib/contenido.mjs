@@ -58,13 +58,13 @@ export function renderAntojos(antojos, img) {
               <div class="rebanada-price">$${esc(item.precio)} <span>MXN</span></div>
               ${disponible ? `
                 <div class="qty-control" id="qty-wrapper-${id}">
-                  <button type="button" class="qty-btn" onclick="cambiarQtyCard('${id}', -1)" aria-label="Disminuir">-</button>
+                  <button type="button" class="qty-btn" data-accion="cantidad-tarjeta" data-id="${id}" data-delta="-1" aria-label="Disminuir">-</button>
                   <span class="qty-val" id="qty-val-${id}">1</span>
-                  <button type="button" class="qty-btn" onclick="cambiarQtyCard('${id}', 1)" aria-label="Aumentar">+</button>
+                  <button type="button" class="qty-btn" data-accion="cantidad-tarjeta" data-id="${id}" data-delta="1" aria-label="Aumentar">+</button>
                 </div>` : `<span style="font-size: 0.85rem; color: #888; font-weight: 600;">Agotado</span>`}
             </div>
             ${disponible ? `
-              <button type="button" class="btn-add-antojo" onclick="agregarAlCarritoCard('${id}')">
+              <button type="button" class="btn-add-antojo" data-accion="agregar-tarjeta" data-id="${id}">
                 <i class="fa fa-shopping-basket"></i> Agregar a mi pedido
               </button>` : `
               <button type="button" class="btn-add-antojo" disabled style="opacity: 0.5; cursor: not-allowed; background: #999;">

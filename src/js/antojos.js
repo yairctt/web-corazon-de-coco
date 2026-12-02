@@ -105,7 +105,7 @@ function crearElementosBandejaEnDOM() {
         <span class="bandeja-titulo">Tu Bandeja</span>
         <span id="bandejaTotalPrecio" class="bandeja-total-precio">$0 MXN</span>
       </div>
-      <button type="button" class="bandeja-btn-abrir" onclick="abrirModalCajita()">
+      <button type="button" class="bandeja-btn-abrir" data-accion="abrir-bandeja">
         Ver Pedido <i class="fa fa-chevron-right"></i>
       </button>
     </div>
@@ -118,7 +118,7 @@ function crearElementosBandejaEnDOM() {
             <i class="fa fa-shopping-basket" style="color: var(--c-brand-dark); font-size: 1.3rem;"></i>
             <h4>Tu Selección de Postres</h4>
           </div>
-          <button type="button" class="cajita-close-btn" onclick="cerrarModalCajita()">&times;</button>
+          <button type="button" class="cajita-close-btn" data-accion="cerrar-bandeja">&times;</button>
         </div>
 
         <div id="cajitaBody" class="cajita-body"></div>
@@ -203,7 +203,7 @@ function renderizarCajitaModal(items, totalMonto) {
         <i class="fa fa-shopping-basket" style="font-size: 2.8rem; color: #D6C7BE; margin-bottom: 14px;"></i>
         <h5 style="color: var(--c-brand-dark, #2E4057); font-weight: 700; margin-bottom: 8px;">Tu bandeja está vacía</h5>
         <p style="color: #777; font-size: 0.92rem; margin-bottom: 18px;">Agrega una o más rebanadas frescas para continuar con tu pedido.</p>
-        <a href="/#antojos" onclick="cerrarModalCajita()" class="btn-primary-custom" style="font-size: 0.88rem; padding: 9px 22px; text-decoration: none;">
+        <a href="/#antojos" data-accion="cerrar-bandeja" class="btn-primary-custom" style="font-size: 0.88rem; padding: 9px 22px; text-decoration: none;">
           <i class="fa fa-cutlery mr-1"></i> Ver Rebanadas de Hoy
         </a>
       </div>
@@ -222,11 +222,11 @@ function renderizarCajitaModal(items, totalMonto) {
         <div class="cajita-item-precio">$${item.precio} c/u &bull; Subtotal: $${item.precio * item.qty}</div>
       </div>
       <div class="qty-control">
-        <button type="button" class="qty-btn" onclick="modificarItemBandeja('${item.id}', -1)">-</button>
+        <button type="button" class="qty-btn" data-accion="cantidad-bandeja" data-id="${item.id}" data-delta="-1">-</button>
         <span class="qty-val">${item.qty}</span>
-        <button type="button" class="qty-btn" onclick="modificarItemBandeja('${item.id}', 1)">+</button>
+        <button type="button" class="qty-btn" data-accion="cantidad-bandeja" data-id="${item.id}" data-delta="1">+</button>
       </div>
-      <button type="button" class="cajita-item-del" onclick="eliminarItemBandeja('${item.id}')" title="Quitar">
+      <button type="button" class="cajita-item-del" data-accion="quitar-bandeja" data-id="${item.id}" title="Quitar">
         <i class="fa fa-trash-o"></i>
       </button>
     </div>
