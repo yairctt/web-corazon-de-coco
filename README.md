@@ -8,7 +8,7 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 
 ## Requisitos (Windows)
 
-1. Instala **Node.js 20 o superior** desde <https://nodejs.org> (versión LTS). Comprueba en PowerShell:
+1. Instala **Node.js 22** (LTS) desde <https://nodejs.org>: es la versión que usa Vercel (`engines` en `package.json` y `.nvmrc`). Comprueba en PowerShell:
    ```powershell
    node -v
    npm -v
@@ -26,7 +26,10 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 | `npm run dev` | Compila y abre un servidor local en <http://localhost:3000> (si el puerto está ocupado usa el siguiente: 3001, 3002…). Recompila solo al guardar cualquier archivo de `src/`, `data/`, `public/`, `images/` o `productos.json`. Recarga el navegador para ver el cambio. |
 | `npm run build` | Build de producción en `dist/` (HTML/CSS/JS minificados, CSS purgado, nombres con hash). Al final revisa los enlaces y **falla si alguno da 404 o pasa por una redirección**. |
 | `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
+| `npm run check:vercel` | Valida `vercel.mjs` igual que Vercel: lo empaqueta y ejecuta como Vercel (límite de 10 s) y revisa el resultado contra el esquema oficial de `vercel.json` (`scripts/vercel.schema.json`; `-- --actualizar-esquema` lo descarga de nuevo). También corre al inicio de `npm run build`. |
 | `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
+| `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. |
+| `node scripts/capturas-guia.mjs` | Vuelve a generar las capturas de `GUIA_PANEL.md` (`docs/guia/`) con datos de ejemplo en dev, que se borran al final. |
 
 > No abras los `.html` de `src/` directamente en el navegador ni con Live Server: son plantillas.
 > Usa siempre `npm run dev`.
@@ -39,6 +42,7 @@ src/
   partials/     bloques compartidos: head, topbar, header, footer, whatsapp-float, dock, drawer…
   css/          hojas de estilo (se concatenan, se purgan y se minifican en un solo archivo)
   js/           scripts del sitio
+  admin/        panel de administración (/admin): app.js, pantallas/, lib/, panel.css y panel.html
   fonts/        fuentes
 public/         se copia tal cual a dist/ (robots.txt, favicon, imagen para redes sociales)
 images/fuentes/ fotos originales de productos (PNG/JPG); el build genera AVIF y WebP en varios tamaños
@@ -52,68 +56,40 @@ dist/           salida del build (no se sube a git)
 - **Cambiar un texto de una página**: edita `src/pages/<página>.html`.
 - **Rebanadas del día y catálogo**: ver las dos secciones siguientes.
 
-## Actualizar las "Rebanadas del Día" (`data/antojos.json`)
+## De dónde sale el contenido
 
-Las rebanadas se generan en el HTML durante el build a partir de `data/antojos.json`
-(Google y las vistas previas de WhatsApp las ven aunque no haya JavaScript). Cada rebanada es un objeto:
+Todo el contenido que cambia (rebanadas, catálogo, ajustes, promociones) vive en **Supabase** y se edita desde
+el panel `/admin`. El build lo lee con la clave pública (solo ve lo publicado) y genera las páginas estáticas:
 
-```json
-{
-  "id": "red-velvet",
-  "nombre": "Rebanada Red Velvet",
-  "descripcion": "Bizcocho de terciopelo rojo con frosting tradicional de queso crema.",
-  "precio": 60,
-  "imagen": "images/clasico_red_velvet.webp",
-  "badge": "Clásico",
-  "esHot": true,
-  "disponible": true
-}
-```
+- **Catálogo** (`/catalogo`), **una página por categoría** (`/catalogo/<categoria>`) y **una por producto**
+  (`/catalogo/<categoria>/<producto>`), con su título, descripción, imagen para redes y datos estructurados, además
+  de `sitemap.xml`. Las fotos se descargan del bucket `fotos` y se convierten a AVIF/WebP (con caché).
+- **Rebanadas del día, aviso de la barra superior y horario**: se pre-renderizan en el build como respaldo y el
+  sitio los actualiza en vivo al cargar la página.
+- **Redirecciones** de la tabla `redirecciones` (slug cambiado, producto borrado u oculto): el build escribe en la
+  URL vieja una página mínima con `meta refresh` inmediato y `canonical` al destino (no aparece en el sitemap).
 
-| Campo | Para qué sirve |
+¿Qué proyecto de Supabase usa el build?
+
+| Dónde | Proyecto |
 |---|---|
-| `id` | Identificador único, sin espacios ni acentos (se usa en la bandeja del cliente). No lo cambies en una rebanada existente. |
-| `nombre`, `descripcion` | Textos de la tarjeta. |
-| `precio` | Precio en MXN, solo el número. |
-| `imagen` | `images/<nombre>.webp`, donde `<nombre>` es una foto de `images/fuentes/` (por ejemplo `images/fuentes/brownie.png`). |
-| `badge` | Etiqueta pequeña ("Más vendido", "Nuevo"…). |
-| `esHot` | `true` resalta la etiqueta. |
-| `disponible` | `false` muestra la tarjeta como "Agotado por hoy" y desactiva el botón. |
+| Vercel (producción y previews) | El de `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` del proyecto de Vercel. |
+| Tu computadora (`npm run dev`, `npm run build`) | **dev** por defecto (`SUPABASE_DEV_*` de `.env`). Para ver los datos de producción: `$env:CDC_DATOS="prod"; npm run build` en PowerShell. |
 
-Pasos para cambiar precios o disponibilidad:
+Si Supabase no responde, el build se detiene con un error: Vercel mantiene publicada la versión anterior y nunca
+se publica un catálogo vacío.
 
-1. Abre `data/antojos.json` en VS Code y edita los valores (respeta comas y comillas: VS Code marca en rojo si el JSON queda mal).
-2. `npm run dev` y revisa <http://localhost:3000>.
-3. Publica con `git add -A`, `git commit -m "Rebanadas del día"` y `git push origin main`. Vercel publica en 1–2 minutos.
-
-## Catálogo y páginas de producto (`productos.json`)
-
-`productos.json` agrupa los productos por categoría (`nombre`, `imagen`, `descripcion`, `etiqueta` opcional).
-El build genera con él el catálogo completo (`/catalogo`), **una página por categoría**
-(`/catalogo/<categoria>`) y **una página por producto** (`/catalogo/<categoria>/<producto>`), cada una con su
-título, descripción, imagen para redes y datos estructurados, además de `sitemap.xml`.
-
-- Los textos SEO de cada categoría (H1, título, descripción e introducción) están en `CATEGORIAS`, en
-  `scripts/site.config.mjs`. **Si agregas una categoría nueva a `productos.json`, agrégala también ahí**
-  (el build se detiene con un aviso si falta).
-
-- La dirección de cada página sale del nombre (por ejemplo "Pastel Dragon Ball" → `/catalogo/pasteles/pastel-dragon-ball`).
-  Si dos productos de la misma categoría tienen el mismo nombre, al segundo se le añade `-2`.
-- **Cambiar el nombre de un producto cambia su URL.** Si la página ya estaba publicada, agrega una redirección
-  de la URL vieja a la nueva en `vercel.json` (sección `redirects`) para no perder visitas de Google.
-- La función `/api/chat` también lee `productos.json`.
-
-### Agregar una foto nueva
-
-1. Copia la foto original (PNG o JPG, idealmente de 800 px o más por lado, cuadrada) a `images/fuentes/`, con un nombre sin espacios: `pastel_unicornio.png`.
-2. En `productos.json` o `data/antojos.json` escribe `"imagen": "images/pastel_unicornio.webp"`.
-3. El build genera las versiones AVIF/WebP (400 y 800 px) y la de redes sociales. La primera vez tarda un poco más; después usa caché.
+- `productos.json` y `data/antojos.json` quedan en el repo solo como **semilla de respaldo** (se usaron para la
+  migración inicial); el build ya no los lee. `/api/chat` leerá de Supabase cuando se reactive CocoBot.
+- Los textos SEO de cada categoría se editan en el panel. Si alguno está vacío se usa el de `CATEGORIAS`
+  (`scripts/site.config.mjs`) o uno genérico.
+- Las fotos de diseño de las páginas (las de inicio y del cotizador) siguen en `images/fuentes/`.
 - **Cambiar header, footer, menú o dock**: edita el parcial correspondiente en `src/partials/` (se aplica a todas las páginas).
-- **Cambiar título o descripción SEO**: `scripts/site.config.mjs`.
+- **Cambiar título o descripción SEO de una página fija**: `scripts/site.config.mjs`.
 
 ## Publicar (deploy)
 
-Vercel ejecuta `npm run build` y publica `dist/` (configurado en `vercel.json`). La carpeta `api/`
+Vercel ejecuta `npm run build` y publica `dist/` (configurado en `vercel.mjs`, que reemplaza a `vercel.json`). La carpeta `api/`
 sigue funcionando como funciones serverless.
 
 ```powershell
@@ -153,5 +129,75 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 | Contacto | `/contacto` |
 
 Las direcciones antiguas (`/product`, `/about`, `/contact` y sus versiones `.html`) redirigen con 308 a las nuevas
-(`vercel.json` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
+(`vercel.mjs` → `redirects`). Los enlaces internos deben apuntar siempre a la URL final, sin `.html` ni barra al
 final: `npm run build` lo comprueba con `scripts/check-links.mjs`.
+
+Las redirecciones que guarda la base de datos (slug cambiado, producto borrado u oculto) también son reales:
+`vercel.mjs` las lee de Supabase en cada despliegue (`scripts/redirecciones-vercel.mjs`) y las agrega a `redirects`
+(308, o 307 si el producto solo está oculto). Si Supabase no respondiera, el despliegue sigue con las fijas y el build
+deja para esas URLs una página mínima con redirección inmediata. Para comprobarlo en un Preview:
+`node scripts/verificar-redirecciones.mjs https://<url-del-preview> --prod`.
+
+## Panel de administración (`/admin`)
+
+App de una sola página para la dueña (pensada para iPhone). Se genera en el mismo build
+(`scripts/lib/panel.mjs`) como `dist/admin/index.html` y `dist/admin/nueva-contrasena.html`, con su propio JS
+(supabase-js y SortableJS), su propio CSS y su propia CSP. El sitio público no carga nada del panel y el panel no carga
+Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-Robots-Tag: noindex` en `vercel.mjs`.
+
+- **Probar en local**: `npm run dev` y abre `http://localhost:3000/admin`. En local usa el proyecto **dev** de Supabase;
+  entra con la cuenta de prueba (`TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD` de `.env`).
+- **Pantallas** (rutas después del `#`): `hoy`, `pedidos` (lista, `calendario`, `nuevo`), `rebanadas`, `catalogo`
+  (productos y `categorias`), `mas`, `promos`, `ajustes`.
+- **Qué se ve al instante y qué se publica**: rebanadas, promociones y ajustes se leen en vivo en el sitio. Los cambios de
+  productos y categorías necesitan volver a generar el sitio: el panel espera 60 s sin más cambios (o “Publicar ahora”)
+  y llama a `/api/publicar`.
+- **Fotos**: se recortan en cuadrado y se comprimen en el teléfono (WebP de máximo 1600 px; en Safari, que no sabe
+  generar WebP, JPEG). Se suben al bucket `fotos` en `rebanadas/`, `productos/` o `promos/`. Las fotos reemplazadas no se
+  borran del bucket.
+- **Sesión**: queda guardada en el teléfono y se renueva sola. Lo que se escribe en un formulario se guarda como
+  borrador mientras se escribe; si la sesión vence, el panel pide la contraseña en una capa encima y guarda sin perder nada.
+
+## Base de datos (Supabase)
+
+Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción**. Las credenciales están en `.env`
+(nunca se suben a git). Los scripts las leen de ahí y no las muestran en pantalla.
+
+| Comando | Qué hace |
+|---|---|
+| `node scripts/supabase.mjs dev db push --yes` | Aplica las migraciones de `supabase/migrations/` al proyecto **dev**. |
+| `node scripts/supabase.mjs prod db push --yes --confirmar-produccion` | Las aplica a **producción** (hazlo solo después de probar en dev). |
+| `node scripts/supabase.mjs <dev\|prod> migration list` | Muestra qué migraciones tiene aplicadas cada proyecto. |
+| `npm run test:db` | Pruebas de seguridad (RLS), slugs, redirecciones, Storage y de las funciones `/api` (con un Deploy Hook simulado). **Siempre contra dev**; los datos de prueba se borran al terminar. |
+| `node scripts/crear-admin.mjs prod --confirmar-produccion` | Da de alta la cuenta de la dueña (`ADMIN_EMAIL`) como administradora. Si no existe, pide la contraseña (no se guarda). |
+| `node scripts/crear-admin.mjs dev --prueba` | Crea la cuenta de pruebas (`TEST_ADMIN_EMAIL`) en dev. |
+
+Reglas de la base de datos:
+
+- **Público** (clave publishable): solo lee categorías y productos visibles, rebanadas publicadas (también las agotadas),
+  ajustes, promociones vigentes y redirecciones; no puede escribir nada. Las fechas no disponibles se consultan con la
+  función `fechas_no_disponibles(desde, hasta)`, que devuelve solo fechas.
+- **Administradoras** (tabla `admins`): leen y escriben todo, incluidos pedidos y fechas bloqueadas.
+- **Slugs**: se generan solos al crear una categoría, producto o rebanada y no cambian al editar el nombre. Si se cambia
+  un slug a mano, se borra o se oculta un producto, la base de datos registra la redirección en `redirecciones`
+  (308 si es permanente, 307 si el producto solo está oculto).
+
+### Funciones del servidor, crons y respaldos
+
+| Ruta | Qué hace | Variables (Vercel) |
+|---|---|---|
+| `POST /api/publicar` | La llama el panel. Verifica la sesión y que sea administradora con `solicitar_publicacion()` (una publicación cada 2 min) y llama al Deploy Hook. | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VERCEL_DEPLOY_HOOK_URL` |
+| `GET /api/keepalive` | Cron diario: una consulta mínima para que el proyecto gratuito de Supabase no se pause. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
+| `GET /api/respaldo` | Cron semanal (lunes): JSON con todas las tablas (sin cuentas) en el bucket privado `respaldos/semanal/`; conserva los últimos 8. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (solo Production) |
+
+Los crons están en `vercel.mjs` y Vercel los ejecuta solo en producción, con `Authorization: Bearer <CRON_SECRET>`.
+Las administradoras pueden listar y descargar los respaldos desde el panel (Más → Respaldos y fotos), pero no
+subirlos ni borrarlos.
+
+### Migración inicial del contenido
+
+`node scripts/migrar-a-supabase.mjs <dev|prod> [--simular] [--confirmar-produccion]` copia a Supabase el contenido
+que antes vivía en el repo: `productos.json` (categorías y productos, con los mismos slugs que las URLs publicadas),
+los textos SEO de `CATEGORIAS`, `data/antojos.json` (rebanadas) y las fotos de `images/fuentes/` (al bucket `fotos`,
+en WebP). Se puede ejecutar varias veces sin duplicar nada. Ya se ejecutó en dev y en producción; `productos.json`
+queda como respaldo y ya no lo usa el build.

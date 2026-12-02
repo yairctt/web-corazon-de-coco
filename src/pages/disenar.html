@@ -230,17 +230,26 @@
               </div>
             </div>
 
-            <!-- Paso 5: Fecha de Entrega (Regla de 3 días) -->
-            <div>
+            <!-- Paso 5: Fecha de Entrega (calendario: anticipación, fechas bloqueadas y capacidad por día) -->
+            <div id="pasoFecha">
               <div class="builder-step-header">
                 <span class="builder-step-num">5</span>
-                <h3 class="builder-step-title">Fecha de tu Evento (Mínimo 3 días de anticipación)</h3>
+                <h3 class="builder-step-title" data-cdc="titulo-fecha">Fecha de tu Evento (Mínimo 3 días de anticipación)</h3>
               </div>
-              <div class="row align-items-center">
-                <div class="col-md-6 mb-2">
+              <p id="avisoCerrado" class="cdc-aviso-cerrado" role="status" hidden></p>
+              <div class="row">
+                <div class="col-lg-7 mb-2">
+                  <!-- Sin JavaScript se usa el selector de fecha del navegador; con JavaScript, el calendario -->
                   <input type="date" id="builderFecha" aria-label="Fecha de tu evento" class="form-control" style="border-radius: 12px; height: 46px; font-weight: 700;">
+                  <div id="calendarioPedido" hidden></div>
+                  <p id="calendarioMensaje" class="cdc-cal-error" role="alert" hidden></p>
                 </div>
-                <div class="col-md-6">
+                <div class="col-lg-5">
+                  <ul class="cdc-cal-leyenda" aria-label="Significado de los colores">
+                    <li><span class="muestra disponible" aria-hidden="true"></span> Disponible</li>
+                    <li><span class="muestra elegido" aria-hidden="true"></span> Tu fecha</li>
+                    <li><span class="muestra no-disponible" aria-hidden="true"></span> No disponible</li>
+                  </ul>
                   <small style="color: #666; font-size: 0.85rem; line-height: 1.3; display: block;">
                     <i class="fa fa-info-circle text-primary"></i> Horneamos bajo pedido para garantizar la máxima frescura y calidad profesional.
                   </small>
@@ -327,7 +336,7 @@
               <img src="images/pastel_stich.webp" alt="Pastel Stitch" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Stitch Infantil</h3>
-            <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Temático Stitch', 'images/pastel_stich.webp')">
+            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Temático Stitch">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>
@@ -340,7 +349,7 @@
               <img src="images/pastel_c_rosas.webp" alt="Pastel con Rosas" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Floral con Rosas</h3>
-            <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Floral con Rosas Naturales', 'images/pastel_c_rosas.webp')">
+            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Floral con Rosas Naturales">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>
@@ -353,7 +362,7 @@
               <img src="images/pastel_dragon_ball.webp" alt="Pastel Dragon Ball" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Dragon Ball</h3>
-            <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Dragon Ball 3 Leches', 'images/pastel_dragon_ball.webp')">
+            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Dragon Ball 3 Leches">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>
@@ -366,7 +375,7 @@
               <img src="images/pastel_vin_bco.webp" alt="Pastel Vintage Blanco" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Vintage Blanco</h3>
-            <button class="boutique-btn" onclick="precargarDisenoEnBuilder('Pastel Vintage Blanco Elegante', 'images/pastel_vin_bco.webp')">
+            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Vintage Blanco Elegante">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>

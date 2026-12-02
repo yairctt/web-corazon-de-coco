@@ -19,7 +19,7 @@
           <a href="/catalogo" class="app-chip">
             <i class="fa fa-th-large"></i> Catálogo Completo
           </a>
-          <button type="button" class="app-chip" onclick="abrirAppDrawer()">
+          <button type="button" class="app-chip" data-accion="abrir-drawer">
             <i class="fa fa-info-circle"></i> Info & Pedidos
           </button>
         </div>
@@ -34,15 +34,27 @@
     <div class="container">
       <div class="antojos-header text-center mb-3">
         <h2 class="antojos-title">Rebanadas & Antojos del Día</h2>
-        <p class="antojos-subtitle">
-          Elige tus favoritas y pide directo a WhatsApp.
+        <p class="antojos-subtitle" data-cdc="subtitulo-rebanadas">
+          {{subtituloRebanadas}}
         </p>
       </div>
 
       <!-- Grid dinámico interactivo con fotos 100% circulares y selectores de cantidad -->
-      <div class="row justify-content-center" id="gridAntojos">
+      <div class="row justify-content-center" id="gridAntojos" data-firma="{{firmaRebanadas}}">
         {{{antojos}}}
       </div>
+
+      <!-- Invitación a pedir por encargo cuando ninguna rebanada está disponible (se actualiza en vivo) -->
+      <div data-cdc="sin-rebanadas">{{{sinRebanadas}}}</div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       PROMOCIONES (se muestran solas entre su fecha de inicio y de fin; se actualizan en vivo)
+       ========================================================================== -->
+  <section id="promociones" class="seccion-promos" data-cdc="promos" data-firma="{{firmaPromos}}"{{{promosOculto}}}>
+    <div class="container">
+      <div class="promos-lista" data-cdc="promos-lista">{{{promos}}}</div>
     </div>
   </section>
 

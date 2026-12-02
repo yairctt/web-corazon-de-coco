@@ -1,7 +1,7 @@
 // Verifica que ningún enlace interno del build dé 404 ni pase por una redirección.
 //   node scripts/check-links.mjs        (lo ejecuta también `npm run build`)
 //
-// 1) Revisión estática con las reglas de Vercel: redirecciones de vercel.json, cleanUrls (.html e /index
+// 1) Revisión estática con las reglas de Vercel: redirecciones fijas de vercel.mjs, cleanUrls (.html e /index
 //    redirigen), barras finales, archivos inexistentes y anclas (#id) que no existen en la página destino.
 // 2) Petición HTTP real de cada URL interna al servidor local (scripts/serve.mjs), sin seguir redirecciones:
 //    todas deben responder 200.
@@ -11,10 +11,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { servir } from "./serve.mjs";
+import { configVercel } from "./lib/vercel-config.mjs";
 
 const DIST = path.resolve("dist");
 const SITIO = "https://www.corazondcoco.com";
-const vercel = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
+const vercel = await configVercel();
 const redirecciones = (vercel.redirects || []).filter((r) => !r.has);
 
 // --------------------------------------------------------------------------- utilidades
@@ -70,8 +71,9 @@ for (const f of archivos.filter((x) => x.endsWith(".html"))) {
   }
 }
 for (const m of fs.readFileSync(path.join(DIST, "sitemap.xml"), "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)) agregar("/sitemap.xml", m[1]);
-// Rutas escritas en los JS (p. ej. "/#antojos"); se ignoran prefijos terminados en "/" (reemplazos de texto)
-for (const f of archivos.filter((x) => /\/assets\/js\/.*\.js$/.test(x.split(path.sep).join("/")))) {
+// Rutas escritas en los JS del sitio (p. ej. "/#antojos"); se ignoran prefijos terminados en "/" (reemplazos de texto).
+// El JS del panel (/admin) no se revisa: incluye librerías con rutas de API que no son páginas del sitio.
+for (const f of archivos.filter((x) => /\/assets\/js\/(?!panel\.).*\.js$/.test(x.split(path.sep).join("/")))) {
   for (const m of fs.readFileSync(f, "utf8").matchAll(/["'`](\/(?:[a-z0-9_-]+\/?)*(?:#[a-z0-9_-]+)?)["'`]/gi)) {
     if (m[1] === "/" || !m[1].endsWith("/")) agregar(rel(f), m[1]);
   }
@@ -93,7 +95,7 @@ for (const { desde, valor } of enlaces) {
   const destino = `${desde} -> ${valor}`;
 
   const r = coincideRedireccion(ruta);
-  if (r) { errores.push(`REDIRECCIÓN ${destino} (vercel.json: ${r.source} -> ${r.destination})`); continue; }
+  if (r) { errores.push(`REDIRECCIÓN ${destino} (vercel.mjs: ${r.source} -> ${r.destination})`); continue; }
   if (/\.html$/.test(ruta) || /\/index$/.test(ruta)) { errores.push(`REDIRECCIÓN ${destino} (cleanUrls quita .html / index)`); continue; }
   if (ruta.length > 1 && ruta.endsWith("/")) { errores.push(`BARRA FINAL ${destino} (usar ${ruta.slice(0, -1)})`); continue; }
 

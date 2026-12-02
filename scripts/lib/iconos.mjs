@@ -56,7 +56,19 @@ export function crearIconos(ttfPath, faCssPath) {
       ...nombres.map((n) => new O.Glyph({ name: n, unicode: codigos.get(n), advanceWidth: glifo(n).advanceWidth, path: new O.Path() })),
     ];
     const f = new O.Font({ familyName: "FontAwesome", styleName: "Regular", unitsPerEm: em, ascender: asc, descender: desc, glyphs: glifos });
-    return Buffer.from(f.toArrayBuffer());
+    // opentype.js escribe la fecha actual en la tabla "head": con el reloj fijo, la fuente (y el hash del CSS)
+    // sale igual en cada build y los navegadores conservan el CSS en caché entre publicaciones.
+    const FechaReal = globalThis.Date;
+    const FIJA = FechaReal.UTC(2026, 0, 1);
+    globalThis.Date = class extends FechaReal {
+      constructor(...a) { if (a.length) super(...a); else super(FIJA); }
+      static now() { return FIJA; }
+    };
+    try {
+      return Buffer.from(f.toArrayBuffer());
+    } finally {
+      globalThis.Date = FechaReal;
+    }
   }
 
   /** CSS original de Font Awesome con el @font-face cambiado por la fuente de métricas + reglas del SVG. */

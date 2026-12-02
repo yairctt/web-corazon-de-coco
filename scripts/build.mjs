@@ -9,9 +9,19 @@ import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
-import { prepararCatalogo, renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, rutaAbs } from "./lib/contenido.mjs";
+import {
+  renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, paginaRedireccion,
+  catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml,
+} from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
+import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
+import { construirPanel } from "./lib/panel.mjs";
+import { lineasHorario } from "../src/js/comun/horario.mjs";
+import {
+  textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+} from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
@@ -21,7 +31,17 @@ const t0 = Date.now();
 
 // ---------------------------------------------------------------- utilidades
 const leer = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-const escribir = (p, data) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); };
+// dist/ no se borra al empezar (en Windows/OneDrive los archivos recién escritos quedan bloqueados un rato):
+// cada archivo se escribe solo si su contenido cambió y al final se eliminan los que sobran de builds anteriores.
+const generados = new Set();
+function escribir(p, data) {
+  const destino = path.resolve(p);
+  generados.add(destino);
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  if (fs.existsSync(destino) && fs.statSync(destino).size === buf.length && fs.readFileSync(destino).equals(buf)) return;
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  fs.writeFileSync(destino, buf);
+}
 const hash = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10);
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -37,7 +57,7 @@ function copiarDir(origen, destino, filtro = () => true) {
   for (const e of fs.readdirSync(origen, { withFileTypes: true })) {
     const o = path.join(origen, e.name), d = path.join(destino, e.name);
     if (e.isDirectory()) copiarDir(o, d, filtro);
-    else if (filtro(e.name, o)) { fs.mkdirSync(destino, { recursive: true }); fs.copyFileSync(o, d); }
+    else if (filtro(e.name, o)) escribir(d, fs.readFileSync(o));
   }
 }
 
@@ -52,18 +72,77 @@ function render(tpl, vars = {}) {
 }
 
 // ---------------------------------------------------------------- 1. limpiar y copiar estáticos
-fs.rmSync(DIST, { recursive: true, force: true });
+/** Borra de dist/ lo que no generó este build. Si OneDrive tiene algo bloqueado, avisa y sigue. */
+function borrarSobrantes() {
+  const bloqueados = [];
+  const recorrer = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        recorrer(p);
+        if (!fs.readdirSync(p).length) { try { fs.rmdirSync(p); } catch { /* bloqueada: queda vacía */ } }
+      } else if (!generados.has(path.resolve(p))) {
+        try { fs.rmSync(p, { force: true, maxRetries: 5, retryDelay: 200 }); } catch { bloqueados.push(path.relative(DIST, p)); }
+      }
+    }
+  };
+  recorrer(DIST);
+  if (bloqueados.length) console.warn(`  Aviso: ${bloqueados.length} archivo(s) viejo(s) de dist/ siguen bloqueados por Windows/OneDrive y no se borraron (en Vercel no pasa).`);
+}
+fs.mkdirSync(DIST, { recursive: true });
 copiarDir(path.join(ROOT, "public"), DIST);
 
-// Datos
-const antojos = JSON.parse(leer(path.join(ROOT, "data", "antojos.json")));
-const catalogo = prepararCatalogo(JSON.parse(leer(path.join(ROOT, "productos.json"))));
+// ---------------------------------------------------------------- Datos (Supabase)
+// productos.json y data/antojos.json quedan en el repo solo como semilla de respaldo; el build ya no los lee.
+const fuente = fuenteDatos();
+const datos = await leerContenido(fuente);
+const catalogo = catalogoDesdeSupabase(datos.categorias, datos.productos);
+const antojos = rebanadasComoAntojos(datos.rebanadas);
+const ajustes = datos.ajustes;
+const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
+console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
+
+// Valores de ajustes que se pre-renderizan en todas las páginas (el sitio los actualiza en vivo)
+// Política de seguridad de contenido (CSP). Va en <meta> porque el dominio de Supabase depende del entorno;
+// frame-ancestors y el resto de cabeceras de seguridad están en vercel.mjs.
+const hostSupabase = new URL(fuente.url).origin;
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://www.googletagmanager.com",
+  "style-src 'self' 'unsafe-inline'", // el HTML usa atributos style="" (quitarlos cambiaría el diseño)
+  `img-src 'self' data: blob: ${hostSupabase} https://www.googletagmanager.com https://*.google-analytics.com https://www.google.com`,
+  "font-src 'self' data:",
+  `connect-src 'self' ${hostSupabase} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com`,
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const varsGlobales = {
+  csp: CSP,
+  avisoTopbar: textoTopbar(ajustes),
+  horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
+  supabaseUrl: fuente.url,
+  supabaseClave: fuente.clave,
+};
+const promosVigentes = datos.promociones.filter((p) => promoVigente(p));
 
 // ---------------------------------------------------------------- Fotos: AVIF + WebP 400w/800w con hash
-const imagenes = crearImagenes({ root: ROOT, dist: DIST, emitirAsset, cacheDir: path.join(ROOT, "node_modules", ".cache", "cdc-imagenes") });
+const imagenes = crearImagenes({
+  root: ROOT, dist: DIST, emitirAsset, escribir,
+  cacheDir: path.join(ROOT, "node_modules", ".cache", "cdc-imagenes"),
+  urlRemota: (ruta) => urlFoto(fuente, ruta),
+});
 const fotosEnPaginas = fs.readdirSync(path.join(SRC, "pages"))
   .flatMap((f) => [...leer(path.join(SRC, "pages", f)).matchAll(/<img src="\/?(images\/[^"]+\.webp)"/g)].map((m) => m[1]));
-await imagenes.procesarTodas([...antojos.map((a) => a.imagen), ...catalogo.map((p) => p.imagen), ...fotosEnPaginas]);
+await imagenes.procesarTodas([
+  ...antojos.map((a) => a.imagen), ...catalogo.map((p) => p.imagen), ...fotosEnPaginas,
+  ...promosVigentes.filter((p) => p.foto).map((p) => p.foto),
+]);
+// Ruta estable /images/<nombre>.webp de cada foto (la usan la bandeja, el modal y las imágenes para redes)
+for (const x of [...catalogo, ...antojos]) x.imagenEstable = imagenes.info.get(x.imagen).estable;
 
 /** HTML de una foto de producto: <picture> con AVIF/WebP y srcset. */
 const img = (ruta, opciones) => imagenes.picture(ruta, opciones);
@@ -77,14 +156,14 @@ function fotosEstaticas(html) {
 }
 
 // Imagen para redes sociales de cada producto (JPEG 500x500, ruta estable /images/og/<nombre>.jpg)
+const ogHechas = new Set();
 for (const p of catalogo) {
-  const base = path.basename(p.imagen, path.extname(p.imagen));
+  const base = path.basename(p.imagenEstable, ".webp");
   p.ogImagen = `/images/og/${base}.jpg`;
-  const destino = path.join(DIST, p.ogImagen);
-  if (fs.existsSync(destino)) continue; // dos productos pueden compartir foto
-  fs.mkdirSync(path.dirname(destino), { recursive: true });
-  const estable = path.join(DIST, imagenes.info.get(p.imagen.replace(/^\//, "")).estable);
-  await sharp(estable).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toFile(destino);
+  if (ogHechas.has(p.ogImagen)) continue; // dos productos pueden compartir foto
+  ogHechas.add(p.ogImagen);
+  const jpg = await sharp(path.join(DIST, p.imagenEstable)).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+  escribir(path.join(DIST, p.ogImagen), jpg);
 }
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
@@ -94,6 +173,7 @@ const textosConIconos = [
   ...fs.readdirSync(path.join(SRC, "pages")).map((f) => leer(path.join(SRC, "pages", f))),
   ...fs.readdirSync(path.join(SRC, "partials")).map((f) => leer(path.join(SRC, "partials", f))),
   ...archivosJs.map((f) => leer(path.join(SRC, "js", f))),
+  ...fs.readdirSync(path.join(SRC, "js", "comun")).map((f) => leer(path.join(SRC, "js", "comun", f))),
   leer(path.join(ROOT, "scripts", "lib", "contenido.mjs")),
 ];
 const iconosUsados = iconos.usados(textosConIconos);
@@ -102,11 +182,31 @@ const spriteUrl = emitirAsset("img", "iconos", "svg", Buffer.from(iconos.sprite(
 // ---------------------------------------------------------------- 2. JavaScript (minificado + hash)
 const jsUrls = {};
 const jsFuentes = {};
+// Los íconos <i class="fa …"></i> de cualquier JS (también de los módulos importados) se convierten al sprite
+const pluginIconos = {
+  name: "iconos",
+  setup(b) {
+    b.onLoad({ filter: /\.m?js$/ }, (args) => ({ contents: iconos.transformar(leer(args.path), spriteUrl), loader: "js" }));
+  },
+};
+
 async function emitirJs(nombre) {
   if (jsUrls[nombre]) return jsUrls[nombre];
-  const src = iconos.transformar(leer(path.join(SRC, "js", nombre)), spriteUrl);
-  jsFuentes[nombre] = src;
-  const code = nombre.endsWith(".min.js") ? src : (await esbuild.transform(src, { minify: true, target: "es2018", charset: "utf8" })).code;
+  const archivo = path.join(SRC, "js", nombre);
+  const src = iconos.transformar(leer(archivo), spriteUrl);
+  let code;
+  if (/^\s*import\s/m.test(src)) {
+    // Script con módulos (p. ej. en-vivo.js): se empaqueta en un solo archivo
+    const r = await esbuild.build({
+      entryPoints: [archivo], bundle: true, write: false, format: "iife", minify: true,
+      target: "es2018", charset: "utf8", plugins: [pluginIconos], logLevel: "silent",
+    });
+    code = r.outputFiles[0].text;
+    jsFuentes[nombre] = code; // PurgeCSS revisa también las clases que usan los módulos
+  } else {
+    jsFuentes[nombre] = src;
+    code = nombre.endsWith(".min.js") ? src : (await esbuild.transform(src, { minify: true, target: "es2018", charset: "utf8" })).code;
+  }
   return (jsUrls[nombre] = emitirAsset("js", nombre.replace(/(\.min)?\.js$/, ""), "js", Buffer.from(code)));
 }
 
@@ -152,6 +252,7 @@ async function renderPagina(p, contenido) {
     scriptsHead: scripts.join("\n"),
     headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
+    ...varsGlobales,
     ...(p.vars || {}),
   };
   return iconos.transformar(render(
@@ -185,7 +286,17 @@ async function renderPagina(p, contenido) {
 }
 
 // Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{catalogo}}})
-const contenidoGenerado = { antojos: renderAntojos(antojos, img), catalogo: renderCatalogo(catalogo, img) };
+const hayRebanadas = hayRebanadasDisponibles(antojos);
+const contenidoGenerado = {
+  antojos: renderAntojos(antojos, img),
+  firmaRebanadas: firmaRebanadas(antojos),
+  subtituloRebanadas: hayRebanadas ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS,
+  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(ajustes.whatsapp, ajustes.dias_anticipacion),
+  promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
+  firmaPromos: firmaPromos(promosVigentes),
+  promosOculto: promosVigentes.length ? "" : " hidden",
+  catalogo: renderCatalogo(catalogo, img),
+};
 
 const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
@@ -195,8 +306,7 @@ for (const p of PAGINAS) {
 
 // Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
 for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
-  const cfg = CATEGORIAS[categoria];
-  if (!cfg) throw new Error(`Falta la categoría "${categoria}" en CATEGORIAS (scripts/site.config.mjs)`);
+  const cfg = textosPorCategoria[categoria];
   const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
   salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
 }
@@ -205,6 +315,17 @@ for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
 for (const item of catalogo) {
   const { contenido, meta } = paginaProducto(item, catalogo, img, SITE);
   salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+}
+
+// Redirecciones registradas en Supabase (slug cambiado, producto borrado u oculto): página mínima con
+// meta refresh inmediato + canonical al destino (Google la trata como redirección permanente).
+// Son el respaldo: en Vercel, vercel.mjs convierte esas mismas redirecciones en 308/307 reales (van antes que los archivos).
+const rutasPublicadas = new Set(salidas.map((s) => s.ruta));
+let redireccionesEscritas = 0;
+for (const r of datos.redirecciones) {
+  if (rutasPublicadas.has(r.origen) || !/^\/[a-z0-9/-]+$/.test(r.origen)) continue;
+  escribir(path.join(DIST, `${r.origen.slice(1)}.html`), paginaRedireccion(r.destino, SITE));
+  redireccionesEscritas++;
 }
 
 // sitemap.xml con todas las URLs
@@ -252,7 +373,16 @@ for (const s of salidas) {
   escribir(path.join(DIST, s.archivo), html);
 }
 
+// ---------------------------------------------------------------- 7. Panel de administración (/admin)
+const panel = await construirPanel({
+  SRC, DIST, leer, escribir, emitirAsset, cargarCss, assetsCss, iconos, render, fuente,
+  minificar: RAPIDO ? null : (html) => minificarHtml(html, { collapseWhitespace: true, conservativeCollapse: true, removeComments: true, decodeEntities: false }),
+});
+
+borrarSobrantes();
+
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 console.log(`Build listo en ${Date.now() - t0} ms -> dist/`);
 console.log(`  CSS: ${kb(Buffer.byteLength(cssCrudo))} -> purgado+minificado ${kb(Buffer.byteLength(cssMin))}`);
 console.log(`  Páginas: ${salidas.length}`);
+console.log(`  Panel /admin: JS ${kb(panel.jsBytes)}, CSS ${kb(panel.cssBytes)}`);

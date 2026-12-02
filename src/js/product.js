@@ -42,6 +42,8 @@
       linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
     }
     if (linkDetalles) linkDetalles.href = url;
+    const btnCompartir = document.getElementById('modalCompartir');
+    if (btnCompartir) { btnCompartir.dataset.url = url; btnCompartir.dataset.titulo = nombre; }
 
     if (!modal.classList.contains('show')) {
       modal.classList.add('show');

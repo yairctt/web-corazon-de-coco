@@ -12,7 +12,7 @@ export const CSS_FILES = ["fuentes.css", "bootstrap.css", "@iconos", "style.css"
 
 // Scripts comunes a todas las páginas (en orden) + los propios de cada página.
 // Se cargan con defer en el <head>. No se usa jQuery ni el JS de Bootstrap (no hay componentes que lo necesiten).
-export const JS_COMUNES = ["custom.js", "antojos.js"];
+export const JS_COMUNES = ["analitica.js", "custom.js", "antojos.js", "en-vivo.js"];
 
 // Cada página se genera en dist/<salida> (por defecto <archivo>.html; con cleanUrls se sirve sin .html)
 export const PAGINAS = [

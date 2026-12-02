@@ -1,29 +1,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+  <!-- Política de seguridad de contenido (la genera el build con el dominio de Supabase de cada entorno) -->
+  <meta http-equiv="Content-Security-Policy" content="{{csp}}" />
 
-  <!-- Google tag (gtag.js): la configuración y los eventos se encolan de inmediato en dataLayer;
-       la librería se descarga en la primera interacción (scroll, toque, tecla, ratón) o a los 4 s de
-       cargar la página, lo que ocurra antes, para no competir con la carga en teléfonos lentos. -->
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag('js', new Date());
-    gtag('config', 'G-621TZX65NL');
-    (function () {
-      var hecho = false, eventos = ['scroll', 'pointerdown', 'keydown', 'touchstart', 'mousemove'];
-      function cargar() {
-        if (hecho) return;
-        hecho = true;
-        eventos.forEach(function (e) { window.removeEventListener(e, cargar); });
-        var s = document.createElement('script');
-        s.async = true;
-        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-621TZX65NL';
-        document.head.appendChild(s);
-      }
-      eventos.forEach(function (e) { window.addEventListener(e, cargar, { once: true, passive: true }); });
-      window.addEventListener('load', function () { setTimeout(cargar, 4000); });
-    })();
-  </script>
+  <!-- Supabase (clave pública de solo lectura; RLS decide qué se puede ver) para el contenido en vivo -->
+  <meta name="cdc-supabase-url" content="{{supabaseUrl}}" />
+  <meta name="cdc-supabase-clave" content="{{supabaseClave}}" />
 
   <title>{{title}}</title>
   <meta name="description" content="{{description}}" />
@@ -49,7 +31,6 @@
 {{{fontsHead}}}
 {{{cssHead}}}
 {{{scriptsHead}}}
-  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio) -->
-  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio; la cola window.va está en analitica.js) -->
   <script defer src="/_vercel/insights/script.js"></script>
 {{{headExtra}}}

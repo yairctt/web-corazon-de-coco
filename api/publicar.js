@@ -1,0 +1,42 @@
+// POST /api/publicar — vuelve a generar el sitio (catálogo) con el Deploy Hook de Vercel.
+// Solo para administradoras con sesión: la sesión se verifica en Supabase con la función
+// solicitar_publicacion(), que además limita a una publicación cada 2 minutos.
+// La URL del Deploy Hook vive solo en el servidor (VERCEL_DEPLOY_HOOK_URL).
+const { sb, URL_SB, PUBLICA } = require("./_lib/supabase");
+
+module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Método no permitido" });
+  }
+  const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!token) return res.status(401).json({ error: "Falta la sesión" });
+  if (!URL_SB() || !PUBLICA() || !process.env.VERCEL_DEPLOY_HOOK_URL) {
+    console.error("publicar: faltan variables de entorno (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY o VERCEL_DEPLOY_HOOK_URL)");
+    return res.status(500).json({ error: "Configuración incompleta" });
+  }
+
+  let solicitud;
+  try {
+    const r = await sb("/rest/v1/rpc/solicitar_publicacion", { metodo: "POST", token, cuerpo: {} });
+    if (r.status === 401) return res.status(401).json({ error: "Sesión vencida" });
+    if (r.status === 403) return res.status(403).json({ error: "Sin permiso" });
+    if (!r.ok) throw new Error(`Supabase ${r.status}`);
+    solicitud = await r.json();
+  } catch (e) {
+    console.error("publicar: no se pudo verificar la sesión:", e.message);
+    return res.status(502).json({ error: "No se pudo verificar la sesión" });
+  }
+  if (!solicitud.permitido) return res.status(429).json({ error: "Ya hay una publicación reciente", espera: solicitud.espera });
+
+  try {
+    const hook = await fetch(process.env.VERCEL_DEPLOY_HOOK_URL, { method: "POST", signal: AbortSignal.timeout(15000) });
+    if (!hook.ok) throw new Error(`Deploy Hook respondió ${hook.status}`);
+  } catch (e) {
+    console.error("publicar:", e.message);
+    await sb("/rest/v1/rpc/marcar_publicacion_error", { metodo: "POST", token, cuerpo: { p_id: solicitud.id, p_detalle: e.message } }).catch(() => {});
+    return res.status(502).json({ error: "No se pudo iniciar la publicación" });
+  }
+  return res.status(202).json({ ok: true, id: solicitud.id });
+};

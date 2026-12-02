@@ -5,21 +5,29 @@
   "description": "Corazón de Coco Website",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "node scripts/build.mjs && node scripts/check-links.mjs",
+    "build": "node scripts/check-vercel.mjs && node scripts/build.mjs && node scripts/check-links.mjs",
     "preview": "node scripts/serve.mjs dist 4173",
-    "check:links": "node scripts/check-links.mjs"
+    "check:links": "node scripts/check-links.mjs",
+    "test:db": "node --test --test-concurrency=1 tests/rls.test.mjs tests/storage.test.mjs tests/api.test.mjs",
+    "test:e2e": "node tests/e2e/correr.mjs",
+    "check:vercel": "node scripts/check-vercel.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "@google/generative-ai": "^0.11.5"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "2.119.0",
+    "ajv": "8.17.1",
     "esbuild": "0.28.2",
     "html-minifier-terser": "7.2.0",
     "opentype.js": "2.0.0",
+    "playwright-core": "1.52.0",
     "purgecss": "9.1.0",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "sortablejs": "1.15.6",
+    "supabase": "3.2.0"
   }
 }

@@ -11,17 +11,47 @@ const ANCHOS = [400, 800]; // se recortan al ancho de la foto original si es men
 const CALIDAD = { avif: { quality: 50, effort: 4 }, webp: { quality: 80 } };
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function crearImagenes({ root, dist, emitirAsset, cacheDir }) {
-  const info = new Map(); // "images/x.webp" -> { ancho, alto, avif: [{w,url}], webp: [{w,url}], estable }
-  fs.mkdirSync(cacheDir, { recursive: true });
+/**
+ * @param urlRemota  función (ruta) -> URL pública en Supabase Storage, para rutas que no empiezan con "images/"
+ */
+export function crearImagenes({ root, dist, emitirAsset, escribir, cacheDir, urlRemota }) {
+  const info = new Map(); // ruta -> { ancho, alto, avif: [{w,url}], webp: [{w,url}], estable }
+  const establesEscritas = new Set();
+  const basesUsadas = new Map(); // nombre estable -> ruta que lo usa (evita choques entre fotos distintas)
+  fs.mkdirSync(path.join(cacheDir, "remotas"), { recursive: true });
 
-  function fuenteDe(ruta) {
-    const base = path.basename(ruta).replace(/\.[a-z0-9]+$/i, "");
-    for (const ext of ["png", "jpg", "jpeg", "webp"]) {
-      const f = path.join(root, "images", "fuentes", `${base}.${ext}`);
-      if (fs.existsSync(f)) return { f, base };
+  /**
+   * Devuelve { buf, base } de una foto:
+   *  - "images/<nombre>.webp" -> original local en images/fuentes/<nombre>.(png|jpg|jpeg|webp) (fotos de diseño de las páginas)
+   *  - "<carpeta>/<nombre>-<hash>.webp" -> archivo del bucket "fotos" de Supabase (se descarga una vez y queda en caché)
+   */
+  async function fuenteDe(ruta) {
+    const nombre = path.basename(ruta).replace(/\.[a-z0-9]+$/i, "");
+    if (ruta.startsWith("images/")) {
+      for (const ext of ["png", "jpg", "jpeg", "webp"]) {
+        const f = path.join(root, "images", "fuentes", `${nombre}.${ext}`);
+        if (fs.existsSync(f)) return { buf: fs.readFileSync(f), base: nombre };
+      }
+      throw new Error(`No hay foto fuente para ${ruta} en images/fuentes/`);
     }
-    throw new Error(`No hay foto fuente para ${ruta} en images/fuentes/`);
+    if (!urlRemota) throw new Error(`No se puede descargar ${ruta}: falta la URL de Supabase`);
+    // Las rutas del bucket llevan el hash del contenido, así que nunca cambian: caché por ruta
+    const cache = path.join(cacheDir, "remotas", crypto.createHash("sha256").update(ruta).digest("hex").slice(0, 24) + ".webp");
+    let buf;
+    if (fs.existsSync(cache)) buf = fs.readFileSync(cache);
+    else {
+      let res;
+      for (let intento = 1; intento <= 3; intento++) {
+        res = await fetch(urlRemota(ruta), { signal: AbortSignal.timeout(20000) }).catch((e) => ({ ok: false, status: e.message }));
+        if (res.ok) break;
+        await new Promise((r) => setTimeout(r, intento * 1500));
+      }
+      if (!res.ok) throw new Error(`No se pudo descargar la foto ${ruta} de Supabase (${res.status})`);
+      buf = Buffer.from(await res.arrayBuffer());
+      fs.writeFileSync(cache, buf);
+    }
+    // nombre legible sin el hash final: "migradas/brownie-1a2b3c4d5e.webp" -> "brownie"
+    return { buf, base: nombre.replace(/-[0-9a-f]{8,}$/i, "") };
   }
 
   // Codifica con caché en disco (las fotos no cambian entre builds)
@@ -37,8 +67,16 @@ export function crearImagenes({ root, dist, emitirAsset, cacheDir }) {
   async function procesar(ruta) {
     const clave = ruta.replace(/^\//, "");
     if (info.has(clave)) return info.get(clave);
-    const { f, base } = fuenteDe(clave);
-    const srcBuf = fs.readFileSync(f);
+    let { buf: srcBuf, base } = await fuenteDe(clave);
+    // Las fotos de diseño locales (images/…) solo se muestran con <picture>: no necesitan ruta estable.
+    const local = clave.startsWith("images/");
+    // Dos fotos distintas del bucket con el mismo nombre legible: la segunda lleva un sufijo para no pisar /images/<nombre>.webp
+    if (!local) {
+      if (basesUsadas.has(base) && basesUsadas.get(base) !== clave) {
+        base = `${base}-${crypto.createHash("sha256").update(clave).digest("hex").slice(0, 6)}`;
+      }
+      basesUsadas.set(base, clave);
+    }
     const meta = await sharp(srcBuf).metadata();
     const anchos = [...new Set(ANCHOS.map((w) => Math.min(w, meta.width)))];
     const datos = { ancho: meta.width, alto: meta.height, avif: [], webp: [] };
@@ -47,13 +85,15 @@ export function crearImagenes({ root, dist, emitirAsset, cacheDir }) {
         datos[formato].push({ w, url: emitirAsset("img", `${base}-${w}`, formato, await codificar(srcBuf, w, formato)) });
       }
     }
-    // Ruta estable /images/<nombre>.webp (500 px, igual que antes)
-    const estable = path.join(dist, "images", `${base}.webp`);
-    if (!fs.existsSync(estable)) {
-      fs.mkdirSync(path.dirname(estable), { recursive: true });
-      fs.writeFileSync(estable, await codificar(srcBuf, Math.min(500, meta.width), "webp"));
+    // Ruta estable /images/<nombre>.webp (500 px) de las fotos del bucket: bandeja, modal e imagen para redes
+    if (!local) {
+      const estable = path.join(dist, "images", `${base}.webp`);
+      if (!establesEscritas.has(estable)) {
+        establesEscritas.add(estable);
+        escribir(estable, await codificar(srcBuf, Math.min(500, meta.width), "webp"));
+      }
+      datos.estable = `/images/${base}.webp`;
     }
-    datos.estable = `/images/${base}.webp`;
     info.set(clave, datos);
     return datos;
   }
