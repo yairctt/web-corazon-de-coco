@@ -5,6 +5,7 @@
 //   - En local: .env. Por defecto el proyecto dev (SUPABASE_DEV_*); con CDC_DATOS=prod se usa producción.
 // Si Supabase no responde, el build falla: nunca se publica un catálogo vacío (Vercel mantiene la versión anterior).
 import { leerEnv } from "./entorno.mjs";
+import { COLUMNAS_REBANADA_PUBLICA } from "../../src/js/comun/sitio.mjs";
 
 export function fuenteDatos() {
   const env = leerEnv();
@@ -15,7 +16,8 @@ export function fuenteDatos() {
   if (!f.url || !f.clave) {
     throw new Error(`Faltan las variables de Supabase (${quiere === "dev" ? "SUPABASE_DEV_URL / SUPABASE_DEV_PUBLISHABLE_KEY" : "SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY"}).`);
   }
-  return { ...f, url: f.url.replace(/\/+$/, "") };
+  // Clave pública de Cloudflare Turnstile para el formulario de pedidos (en local, la de prueba de .env)
+  return { ...f, url: f.url.replace(/\/+$/, ""), turnstile: env.TURNSTILE_SITE_KEY || "" };
 }
 
 async function consultar(fuente, tabla, query) {
@@ -45,7 +47,7 @@ export async function leerContenido(fuente) {
   const [categorias, productos, rebanadas, ajustes, promociones, redirecciones] = await Promise.all([
     consultar(fuente, "categorias", "select=id,slug,nombre,h1,titulo_seo,descripcion_seo,intro,orden&order=orden.asc,nombre.asc"),
     consultar(fuente, "productos", "select=id,categoria_id,slug,nombre,descripcion,etiqueta,foto,destacado,orden&order=orden.asc,nombre.asc"),
-    consultar(fuente, "rebanadas", "select=clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,orden&order=orden.asc,nombre.asc"),
+    consultar(fuente, "rebanadas", `select=${COLUMNAS_REBANADA_PUBLICA}&order=orden.asc,nombre.asc`),
     consultar(fuente, "ajustes", "select=*&id=eq.1"),
     consultar(fuente, "promociones", "select=id,titulo,texto,foto,boton_texto,boton_url,inicio,fin,orden&order=orden.asc,inicio.asc"),
     consultar(fuente, "redirecciones", "select=origen,destino,permanente&order=origen.asc"),

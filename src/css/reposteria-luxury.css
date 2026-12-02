@@ -2966,3 +2966,51 @@ picture.foto > img {
     font-size: 0.92rem;
   }
 }
+
+/* ==========================================================================
+   PEDIDOS DESDE LA WEB (bandeja, cotizador y formulario)
+   "Hacer pedido" es el botón principal; WhatsApp queda como opción secundaria.
+   ========================================================================== */
+.btn-pedir-cajita {
+  width: 100%;
+  min-height: 50px;
+  background: var(--c-brand-dark);
+  color: var(--c-brand-white);
+  font-family: var(--font-base);
+  font-weight: 700;
+  font-size: 1.05rem;
+  border: 2px solid var(--c-brand-dark);
+  border-radius: var(--radius-pill);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: var(--shadow-brand-dark);
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.btn-pedir-cajita:hover { background: #1a2432; transform: translateY(-2px); }
+.btn-pedir-cajita + .btn-pedir-cajita-wa { margin-top: 10px; }
+.btn-pedir-cajita-wa.secundario {
+  background: var(--c-brand-white);
+  color: #128C4A !important;
+  border: 2px solid #25D366;
+  box-shadow: none;
+  font-size: 0.95rem;
+  padding: 10px 18px;
+}
+.btn-pedir-cajita-wa.secundario:hover { background: #effcf4; }
+
+/* Aviso de privacidad y enlace en el pie */
+.aviso-privacidad h2 {
+  font-family: var(--font-base);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+  margin: 28px 0 10px;
+}
+.aviso-privacidad ul { padding-left: 1.3rem; margin-bottom: 1rem; }
+.aviso-privacidad li { margin-bottom: 4px; }
+.aviso-privacidad a { color: var(--c-brand-dark); font-weight: 600; text-decoration: underline; }
+.footer-aviso { color: rgba(255, 255, 255, 0.75) !important; font-size: 0.85rem; text-decoration: underline; }

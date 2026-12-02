@@ -8,7 +8,7 @@ import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
-import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
+import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
 import {
   renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, paginaRedireccion,
   catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml,
@@ -108,12 +108,12 @@ console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} pro
 const hostSupabase = new URL(fuente.url).origin;
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://www.googletagmanager.com",
+  "script-src 'self' https://www.googletagmanager.com https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'", // el HTML usa atributos style="" (quitarlos cambiaría el diseño)
   `img-src 'self' data: blob: ${hostSupabase} https://www.googletagmanager.com https://*.google-analytics.com https://www.google.com`,
   "font-src 'self' data:",
   `connect-src 'self' ${hostSupabase} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com`,
-  "frame-src 'none'",
+  "frame-src https://challenges.cloudflare.com", // solo el recuadro anti-robots de Turnstile
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -126,6 +126,10 @@ const varsGlobales = {
   horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
   supabaseUrl: fuente.url,
   supabaseClave: fuente.clave,
+  turnstileClave: fuente.turnstile,
+  correoContacto: SITE.correoContacto,
+  jsPedido: "", // se completa al emitir los scripts
+  cssPedido: "",
 };
 const promosVigentes = datos.promociones.filter((p) => promoVigente(p));
 
@@ -168,7 +172,7 @@ for (const p of catalogo) {
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
 const iconos = crearIconos(path.join(SRC, "iconos", "fontawesome-webfont.ttf"), path.join(SRC, "iconos", "font-awesome.min.css"));
-const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || [])])];
+const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...JS_BAJO_DEMANDA])];
 const textosConIconos = [
   ...fs.readdirSync(path.join(SRC, "pages")).map((f) => leer(path.join(SRC, "pages", f))),
   ...fs.readdirSync(path.join(SRC, "partials")).map((f) => leer(path.join(SRC, "partials", f))),
@@ -227,6 +231,18 @@ function cargarCss(nombre) {
 const assetsCss = {}; // nombre de archivo -> URL con hash (p. ej. para precargar fuentes)
 const cssCrudo = CSS_FILES.map((f) => (f === "@iconos" ? iconos.css(iconosUsados) : cargarCss(f))).join("\n");
 const CSS_PLACEHOLDER = "/__CSS_BUNDLE__";
+
+// Scripts bajo demanda (no se cargan al abrir la página): su URL con hash va en un <meta>.
+// emitirJs también los pasa a PurgeCSS, así se conservan las clases que usan.
+varsGlobales.jsPedido = await emitirJs("pedido.js");
+// Sus estilos van aparte (no bloquean la carga de las páginas); usan las variables de color del CSS del sitio
+varsGlobales.cssPedido = emitirAsset("css", "pedido", "css",
+  Buffer.from((await esbuild.transform(cargarCss("pedido.css"), { loader: "css", minify: true, charset: "utf8" })).code));
+
+// Pendiente legal visible en cada build mientras el aviso de privacidad no se revise
+if (leer(path.join(SRC, "pages", "aviso-de-privacidad.html")).includes("TODO-CONTADOR")) {
+  console.warn("  TODO: revisar el aviso de privacidad con el contador (src/pages/aviso-de-privacidad.html, busca TODO-CONTADOR).");
+}
 
 // ---------------------------------------------------------------- 4. páginas
 function dockVars(activo) {

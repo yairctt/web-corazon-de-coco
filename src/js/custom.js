@@ -187,6 +187,7 @@ document.addEventListener('click', function(e) {
         case 'quitar-bandeja': llamar('eliminarItemBandeja', d.id); break;
         case 'precargar-diseno': llamar('precargarDisenoEnBuilder', d.diseno); break;
         case 'compartir': compartir(el); break;
+        case 'hacer-pedido-rebanadas': llamar('cdcPedirRebanadas'); break;
     }
 });
 
@@ -231,3 +232,23 @@ async function compartir(el) {
     if (typeof window.mostrarToast === 'function') window.mostrarToast(aviso);
     registrar(copiado ? 'copiar' : 'fallo');
 }
+
+// ==========================================================================
+// 8. FORMULARIO DE PEDIDO (se descarga solo al tocar "Hacer pedido")
+// ==========================================================================
+let cargaPedido = null;
+window.cdcCargarPedido = function() {
+    if (window.cdcPedido) return Promise.resolve(window.cdcPedido);
+    if (!cargaPedido) {
+        cargaPedido = new Promise(function(ok, mal) {
+            const meta = document.querySelector('meta[name="cdc-js-pedido"]');
+            if (!meta || !meta.content) return mal(new Error('sin formulario'));
+            const s = document.createElement('script');
+            s.src = meta.content;
+            s.addEventListener('load', function() { window.cdcPedido ? ok(window.cdcPedido) : mal(new Error('formulario')); });
+            s.addEventListener('error', function() { cargaPedido = null; mal(new Error('formulario')); });
+            document.head.appendChild(s);
+        });
+    }
+    return cargaPedido;
+};
