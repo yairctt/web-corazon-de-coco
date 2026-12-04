@@ -15,6 +15,7 @@ import { crearCalendario } from "./comun/calendario.mjs";
 import { comprimirFoto } from "./comun/comprimir.mjs";
 import { hoyMx, sumarDias, etiquetaLarga, motivoNoDisponible } from "./comun/fechas.mjs";
 import { rest } from "./comun/supabase.mjs";
+import { LIMITES, validarDedicatoria, validarCambios, contador } from "./comun/validacion.mjs";
 
 const BUILDER_TAMANOS = {
   "mini": { nombre: "Mini / Pareja", porciones: "1 a 2 personas" },
@@ -160,8 +161,40 @@ function precioReferencia(tamanoKey) {
   return entrada && Number(entrada[1]) > 0 ? Number(entrada[1]) : null;
 }
 
+/** Error junto a un campo del diseñador (texto vacío = quitarlo). No borra lo escrito. */
+function errorDeCampo(el, texto) {
+  const p = document.getElementById(el.id === "builderCambios" ? "errorCambios" : "errorDedicatoria");
+  if (p) { p.textContent = texto; p.hidden = !texto; }
+  if (texto) {
+    el.setAttribute("aria-invalid", "true");
+    el.setAttribute("aria-describedby", `${p ? p.id + " " : ""}${el.id === "builderCambios" ? "contadorCambios" : "contadorDedicatoria"}`);
+  } else {
+    el.removeAttribute("aria-invalid");
+    el.setAttribute("aria-describedby", el.id === "builderCambios" ? "contadorCambios" : "contadorDedicatoria");
+  }
+}
+
+/** Antes de enviar (pedido o WhatsApp): cambios y dedicatoria con las reglas compartidas. Enfoca el primer error. */
+function validarTextosAntesDeEnviar(e) {
+  let primero = null;
+  for (const [id, validar] of [["builderCambios", validarCambios], ["builderDedicatoria", validarDedicatoria]]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const r = validar(el.value);
+    errorDeCampo(el, r.error || "");
+    if (r.error && !primero) primero = el;
+  }
+  if (!primero) return true;
+  e.preventDefault();
+  e.stopPropagation();
+  primero.scrollIntoView({ behavior: "smooth", block: "center" });
+  primero.focus({ preventScroll: true });
+  return false;
+}
+
 /** "Enviar pedido": abre el formulario de pedido con la configuración del pastel. */
 function enviarPedidoPastel(e) {
+  if (!validarTextosAntesDeEnviar(e)) return;
   if (!validarFechaAntesDeEnviar(e)) return;
   if (configPastel.fotos.some((f) => !f.blob)) {
     e.preventDefault();
@@ -177,7 +210,7 @@ function enviarPedidoPastel(e) {
   if (configPastel.dedicatoria) partes.push(`Dedicatoria: "${configPastel.dedicatoria}"`);
   if (configPastel.cambios) partes.push(`Cambios: ${configPastel.cambios}`);
   const cotizacion = {
-    resumen: partes.join(" · ").slice(0, 500), tamano: tam.nombre, porciones: tam.porciones, pan: configPastel.saborPan,
+    resumen: partes.join(" · ").slice(0, 900), tamano: tam.nombre, porciones: tam.porciones, pan: configPastel.saborPan,
     relleno: configPastel.relleno, ocasion: configPastel.tematica, dedicatoria: configPastel.dedicatoria || null,
     referencia: d ? d.nombre : null, cambios: configPastel.cambios || null, fotos: nFotos || null,
   };
@@ -230,22 +263,22 @@ function vincularEventosBuilder() {
     });
   });
 
-  // 3b. Cambios o detalles del diseño
-  const inputCambios = document.getElementById("builderCambios");
-  if (inputCambios) {
-    inputCambios.addEventListener("input", (e) => {
-      configPastel.cambios = e.target.value.trim().slice(0, 400);
+  // 3b. Cambios o detalles del diseño y 4. dedicatoria: se guardan limpios (mismas reglas que el servidor)
+  for (const [id, clave, validar, max, extra] of [
+    ["builderCambios", "cambios", validarCambios, LIMITES.cambios, ""],
+    ["builderDedicatoria", "dedicatoria", validarDedicatoria, LIMITES.dedicatoria, " · sin emojis"],
+  ]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const pintar = () => {
+      configPastel[clave] = validar(el.value).valor;
+      const cont = document.querySelector(`[data-contador-de="${id}"]`);
+      if (cont) cont.textContent = contador(el.value, max) + extra;
+      if (el.getAttribute("aria-invalid")) errorDeCampo(el, "");
       actualizarResumenBuilder();
-    });
-  }
-
-  // 4. Input dedicatoria
-  const inputDedicatoria = document.getElementById("builderDedicatoria");
-  if (inputDedicatoria) {
-    inputDedicatoria.addEventListener("input", (e) => {
-      configPastel.dedicatoria = e.target.value.trim();
-      actualizarResumenBuilder();
-    });
+    };
+    el.addEventListener("input", pintar);
+    if (el.value) pintar(); // el navegador pudo restaurar lo escrito
   }
 
   // 5. Input tematica
@@ -268,7 +301,7 @@ function vincularEventosBuilder() {
 
   // 7. Antes de abrir WhatsApp se valida la fecha
   const btnEnviar = document.getElementById("btnCotizarPastelWa");
-  if (btnEnviar) btnEnviar.addEventListener("click", validarFechaAntesDeEnviar);
+  if (btnEnviar) btnEnviar.addEventListener("click", (e) => { if (validarTextosAntesDeEnviar(e)) validarFechaAntesDeEnviar(e); });
   const btnPedido = document.getElementById("btnEnviarPedidoPastel");
   if (btnPedido) btnPedido.addEventListener("click", enviarPedidoPastel);
 }

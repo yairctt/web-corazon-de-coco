@@ -6,6 +6,9 @@
  * Flujo: día y horario (reglas de Supabase: evaluar_fecha) → recoger o domicilio → datos → aviso de privacidad →
  * Turnstile → POST /api/pedido → confirmación con folio, enlace de seguimiento y "Confirmar ahora por WhatsApp".
  *
+ * Validación: mismas reglas que /api/pedido (src/js/comun/validacion.mjs). Los errores se muestran junto a cada campo
+ * sin borrar lo escrito; "Enviar pedido" nunca se bloquea: enfoca el primer campo por corregir.
+ *
  * Pastel con fotos de referencia: al enviar, POST /api/referencias (con el token de Turnstile) entrega una URL
  * firmada por foto y un "pase"; el navegador sube las fotos al bucket privado y luego manda el pedido con el pase
  * (el token de Turnstile solo sirve una vez). Si el pedido falla, el reintento reutiliza las fotos ya subidas.
@@ -13,6 +16,7 @@
 import { esc } from "./comun/sitio.mjs";
 import { rest } from "./comun/supabase.mjs";
 import { hoyMx, sumarDias, etiquetaLarga } from "./comun/fechas.mjs";
+import { LIMITES, validarPedido, filtrarTelefono, contador } from "./comun/validacion.mjs";
 
 const meta = (n) => (document.querySelector(`meta[name="${n}"]`) || {}).content || "";
 const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -129,16 +133,19 @@ function html(o) {
             <label class="pedido-campo"><span class="pedido-etiqueta">Colonia</span>
               <select name="zona_id" class="pedido-entrada" id="pedidoZona"><option value="">Elige tu colonia…</option></select></label>
             <label class="pedido-campo" id="pedidoCampoColonia" hidden><span class="pedido-etiqueta">¿Cuál es tu colonia?</span>
-              <input name="colonia" class="pedido-entrada" maxlength="80" autocomplete="address-level3"></label>
+              <input name="colonia" class="pedido-entrada" maxlength="${LIMITES.colonia.max}" autocomplete="address-level3"></label>
             <label class="pedido-campo"><span class="pedido-etiqueta">Dirección</span>
-              <textarea name="direccion" class="pedido-entrada" rows="2" maxlength="300" autocomplete="street-address" placeholder="Calle, número y referencias"></textarea></label>
+              <textarea name="direccion" class="pedido-entrada" rows="2" maxlength="${LIMITES.direccion.max}" autocomplete="street-address" placeholder="Calle, número y referencias"></textarea></label>
           </div>
           <label class="pedido-campo"><span class="pedido-etiqueta">Tu nombre</span>
-            <input name="nombre" class="pedido-entrada" maxlength="80" autocomplete="name" required></label>
+            <input name="nombre" class="pedido-entrada" maxlength="${LIMITES.nombre.max}" autocomplete="name" required></label>
           <label class="pedido-campo"><span class="pedido-etiqueta">Tu WhatsApp</span>
-            <input name="telefono" class="pedido-entrada" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national" placeholder="10 dígitos" required></label>
-          <label class="pedido-campo"><span class="pedido-etiqueta">Notas <small>(opcional)</small></span>
-            <textarea name="notas" class="pedido-entrada" rows="2" maxlength="500" placeholder="Dedicatoria, indicaciones de entrega…"></textarea></label>
+            <input name="telefono" class="pedido-entrada" type="tel" inputmode="numeric" maxlength="${LIMITES.telefonoEscrito}" autocomplete="tel-national" placeholder="10 dígitos" required></label>
+          <label class="pedido-campo">${o.tipo === "pastel"
+            ? '<span class="pedido-etiqueta">Indicaciones de entrega <small>(opcional)</small></span>'
+            : '<span class="pedido-etiqueta">Notas <small>(opcional)</small></span>'}
+            <textarea name="notas" class="pedido-entrada" rows="2" maxlength="${LIMITES.notas}" aria-describedby="pedidoContadorNotas" placeholder="${o.tipo === "pastel" ? "Ej. Casa de portón blanco, tocar el timbre; entregar a mi hermana Laura" : "Algo que debamos saber de tu pedido"}"></textarea>
+            <span class="pedido-contador" id="pedidoContadorNotas" data-contador="notas">${contador("", LIMITES.notas)}</span></label>
           <label class="pedido-aviso"><input type="checkbox" name="aviso_privacidad" required>
             <span>Leí y acepto el <a href="/aviso-de-privacidad" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label>
           <div class="pedido-turnstile" id="pedidoTurnstile"></div>
@@ -221,10 +228,17 @@ async function abrir(o) {
   form.addEventListener("change", (e) => {
     if (e.target.name === "fecha") elegirDia(form, estado, e.target.value);
     if (e.target.name === "entrega" || e.target.name === "zona_id") actualizarEntrega(form, estado);
-    if (e.target.getAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); mostrarError(form, ""); }
+    quitarErrorCampo(form, e.target.name);
   });
   form.addEventListener("input", (e) => {
-    if (e.target.getAttribute("aria-invalid")) { e.target.removeAttribute("aria-invalid"); mostrarError(form, ""); }
+    const el = e.target;
+    if (el.name === "telefono") { // solo números, espacios, guiones, paréntesis y +52
+      const limpio = filtrarTelefono(el.value);
+      if (limpio !== el.value) el.value = limpio;
+    }
+    const cont = form.querySelector(`[data-contador="${el.name}"]`);
+    if (cont) cont.textContent = contador(el.value, Number(el.maxLength));
+    quitarErrorCampo(form, el.name);
   });
   form.addEventListener("submit", (e) => { e.preventDefault(); enviar(form, estado); });
 
@@ -277,31 +291,92 @@ function actualizarEntrega(form, estado) {
   }
 }
 
-function mostrarError(form, texto, campo) {
+/** Aviso general (arriba de "Enviar pedido"): lo que no es de un campo en particular. */
+function mostrarError(form, texto) {
   const p = form.querySelector("#pedidoError");
   p.textContent = texto;
   p.hidden = !texto;
-  if (campo && form.elements[campo]) {
-    const el = form.elements[campo].length && !form.elements[campo].tagName ? form.elements[campo][0] : form.elements[campo];
-    el.setAttribute("aria-invalid", "true");
-    el.focus();
-  } else if (texto) {
-    p.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (texto && !form.querySelector('[aria-invalid="true"]')) p.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+// ---------------------------------------------------------------------------- Errores junto a cada campo
+/** Primer control de un campo (en grupos de radios, el primero). */
+function controlDe(form, campo) {
+  const c = form.elements[campo];
+  if (!c) return null;
+  return c.length && !c.tagName ? c[0] : c;
+}
+
+/** Muestra el mensaje bajo el campo (sin tocar lo que escribió el cliente). Devuelve false si el campo no está en el formulario. */
+function errorCampo(form, campo, texto) {
+  const el = controlDe(form, campo);
+  if (!el) return false;
+  const caja = el.closest(".pedido-campo, .pedido-aviso") || el.parentElement;
+  const id = `pedidoError-${campo}`;
+  let p = form.querySelector(`#${id}`);
+  if (!p) {
+    p = document.createElement("p");
+    p.className = "pedido-error-campo";
+    p.id = id;
+    if (caja.classList.contains("pedido-aviso")) caja.after(p); // la casilla va en fila: el mensaje, debajo
+    else caja.appendChild(p);
+  }
+  p.textContent = texto;
+  const grupo = form.elements[campo];
+  (grupo.length && !grupo.tagName ? [...grupo] : [el]).forEach((x) => {
+    x.setAttribute("aria-invalid", "true");
+    x.setAttribute("aria-describedby", [id, x.getAttribute("aria-describedby")].filter((v, i, a) => v && a.indexOf(v) === i).join(" "));
+  });
+  return true;
+}
+
+function quitarErrorCampo(form, campo) {
+  if (!campo) return;
+  const p = form.querySelector(`#pedidoError-${campo}`);
+  if (p) p.remove();
+  const grupo = form.elements[campo];
+  if (!grupo) return;
+  (grupo.length && !grupo.tagName ? [...grupo] : [grupo]).forEach((x) => {
+    x.removeAttribute("aria-invalid");
+    const resto = (x.getAttribute("aria-describedby") || "").split(" ").filter((v) => v && v !== `pedidoError-${campo}`).join(" ");
+    if (resto) x.setAttribute("aria-describedby", resto); else x.removeAttribute("aria-describedby");
+  });
+}
+
+/**
+ * Marca todos los errores ({ campo: mensaje }) y enfoca el primero del formulario.
+ * Los que no tienen campo aquí (p. ej. dedicatoria, que está en el diseñador) van en el aviso general.
+ */
+function marcarErrores(form, errores) {
+  form.querySelectorAll(".pedido-error-campo").forEach((p) => quitarErrorCampo(form, p.id.replace("pedidoError-", "")));
+  const generales = [];
+  for (const [campo, texto] of Object.entries(errores)) if (!errorCampo(form, campo, texto)) generales.push(texto);
+  mostrarError(form, generales.join(" "));
+  const primero = form.querySelector('[aria-invalid="true"]');
+  if (primero) {
+    primero.focus({ preventScroll: true });
+    primero.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 }
 
-function validar(form) {
-  const v = (n) => (form.elements[n] && form.elements[n].value || "").trim();
-  if (!form.querySelector('input[name="franja"]:checked')) return ["Elige un horario.", null];
-  if (v("entrega") === "domicilio") {
-    if (!v("zona_id")) return ["Elige tu colonia.", "zona_id"];
-    if (v("zona_id") === "otra" && !v("colonia")) return ["Escribe el nombre de tu colonia.", "colonia"];
-    if (!v("direccion")) return ["Escribe la dirección de entrega.", "direccion"];
+/** Valida con las reglas compartidas. Devuelve { datos (limpios), errores }. */
+function validar(form, estado) {
+  const { o } = estado;
+  const v = (n) => (form.elements[n] ? form.elements[n].value : "");
+  const franja = form.querySelector('input[name="franja"]:checked');
+  const r = validarPedido({
+    tipo: o.tipo, fecha: estado.fecha, franja: franja ? franja.value : "", entrega: v("entrega"),
+    zona_id: v("zona_id"), colonia: v("colonia"), direccion: v("direccion"), nombre: v("nombre"), telefono: v("telefono"),
+    notas: v("notas"), aviso_privacidad: form.aviso_privacidad.checked,
+    items: o.tipo === "rebanadas" ? o.items.map((i) => ({ clave: i.clave, cantidad: i.cantidad })) : undefined,
+    cotizacion: o.tipo === "pastel" ? o.cotizacion : undefined,
+  });
+  if (r.errores.dedicatoria || r.errores.cambios) {
+    // Están en el diseñador: se avisa aquí con "Cambiar" para regresar
+    r.errores.cotizacion = "Revisa la dedicatoria o los cambios de tu pastel en el diseñador.";
+    delete r.errores.dedicatoria; delete r.errores.cambios;
   }
-  if (v("nombre").length < 2) return ["Escribe tu nombre.", "nombre"];
-  if (v("telefono").replace(/\D/g, "").length < 10) return ["Revisa tu número de WhatsApp: deben ser 10 dígitos.", "telefono"];
-  if (!form.aviso_privacidad.checked) return ["Para enviar tu pedido, acepta el aviso de privacidad.", "aviso_privacidad"];
-  return null;
+  return r;
 }
 
 /** Pide las URLs firmadas (/api/referencias) y sube las fotos. Devuelve { subida, rutas, pase, vence }. */
@@ -329,8 +404,8 @@ async function subirFotos(fotos, token, progreso) {
 
 async function enviar(form, estado) {
   const { o } = estado;
-  const error = validar(form);
-  if (error) return mostrarError(form, error[0], error[1]);
+  const { datos, errores } = validar(form, estado);
+  if (Object.keys(errores).length) return marcarErrores(form, errores);
   const conFotos = o.tipo === "pastel" && !!(o.fotos && o.fotos.length);
   const fotosListas = conFotos && estado.subida && Date.now() < estado.subida.vence;
   if (!estado.token && !fotosListas) return mostrarError(form, "Espera un momento a que termine la verificación de seguridad (abajo) y vuelve a tocar “Enviar pedido”.");
@@ -338,13 +413,15 @@ async function enviar(form, estado) {
   const boton = form.querySelector("#pedidoEnviar");
   boton.disabled = true;
   boton.textContent = "Enviando…";
-  const reintentar = (texto, campo) => {
+  const reintentar = (texto, campo, errs) => {
     boton.disabled = false;
     boton.textContent = "Enviar pedido";
     // El token de Turnstile solo sirve una vez
     estado.token = null;
     if (window.turnstile && abierto && abierto.widget !== null) window.turnstile.reset(abierto.widget);
-    return mostrarError(form, texto, campo);
+    if (errs && Object.keys(errs).length) return marcarErrores(form, errs);
+    if (campo && errorCampo(form, campo, texto)) return marcarErrores(form, { [campo]: texto });
+    return mostrarError(form, texto);
   };
   if (conFotos && !fotosListas) {
     try {
@@ -356,16 +433,14 @@ async function enviar(form, estado) {
     estado.token = null; // ya se usó; el pedido va con el pase
     boton.textContent = "Enviando…";
   }
-  const zona = form.zona_id.value;
+  // Se envían los datos ya limpios (el servidor vuelve a validar con las mismas reglas)
   const cuerpo = {
-    tipo: o.tipo, fecha: estado.fecha, franja: form.querySelector('input[name="franja"]:checked').value,
-    entrega: form.entrega.value, zona_id: form.entrega.value === "domicilio" && zona && zona !== "otra" ? zona : undefined,
-    colonia: form.entrega.value === "domicilio" && zona === "otra" ? form.colonia.value.trim() : undefined,
-    direccion: form.entrega.value === "domicilio" ? form.direccion.value.trim() : undefined,
-    nombre: form.nombre.value.trim(), telefono: form.telefono.value.trim(), notas: form.notas.value.trim() || undefined,
+    tipo: o.tipo, fecha: datos.fecha, franja: datos.franja,
+    entrega: datos.entrega, zona_id: datos.zona_id, colonia: datos.colonia, direccion: datos.direccion,
+    nombre: datos.nombre, telefono: datos.telefono, notas: datos.notas,
     aviso_privacidad: form.aviso_privacidad.checked, turnstile: estado.token,
-    items: o.tipo === "rebanadas" ? o.items.map((i) => ({ clave: i.clave, cantidad: i.cantidad })) : undefined,
-    cotizacion: o.tipo === "pastel" ? o.cotizacion : undefined,
+    items: o.tipo === "rebanadas" ? datos.items : undefined,
+    cotizacion: o.tipo === "pastel" ? datos.cotizacion : undefined,
     precio_referencia: o.tipo === "pastel" ? o.precioReferencia || undefined : undefined,
     diseno: o.tipo === "pastel" && o.diseno ? o.diseno.ref : undefined,
     referencias: conFotos && estado.subida ? { subida: estado.subida.subida, rutas: estado.subida.rutas } : undefined,
@@ -386,7 +461,7 @@ async function enviar(form, estado) {
       const it = o.items.find((i) => i.clave === d.clave);
       if (it) texto = `Ya no nos alcanzan las piezas de ${it.nombre}. Quita algunas de tu bandeja e intenta de nuevo.`;
     }
-    return reintentar(texto, d && d.campo);
+    return reintentar(texto, d && d.campo, d && d.errores);
   }
   if (typeof window.gtag === "function") window.gtag("event", "pedido_web", { tipo: o.tipo });
   if (o.alTerminar) o.alTerminar(d);

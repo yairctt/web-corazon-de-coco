@@ -65,7 +65,9 @@
               </div>
               <p class="ref-estado" id="refEstado" role="status" aria-live="polite"></p>
               <label for="builderCambios" class="ref-cambios-label">¿Qué cambios o detalles quieres?</label>
-              <textarea id="builderCambios" class="form-control" rows="3" maxlength="400" placeholder="Ej. el mismo diseño en tonos azules, con el nombre Sofía y 5 velitas" style="border-radius: 12px;"></textarea>
+              <textarea id="builderCambios" class="form-control" rows="3" maxlength="500" aria-describedby="contadorCambios" placeholder="Ej. el mismo diseño en tonos azules, con el nombre Sofía y 5 velitas" style="border-radius: 12px;"></textarea>
+              <small class="campo-contador" id="contadorCambios" data-contador-de="builderCambios">0/500</small>
+              <p class="ref-estado error campo-error" id="errorCambios" role="alert" hidden></p>
             </div>
 
             <!-- Paso 2: Tamaño y Porciones con ICONOS VECTORIALES -->
@@ -256,7 +258,9 @@
                 </div>
                 <div class="col-md-6 mb-3">
                   <label for="builderDedicatoria" style="font-size: 0.88rem; font-weight: 700; color: #2E4057;">Dedicatoria en el pastel (Opcional):</label>
-                  <input type="text" id="builderDedicatoria" class="form-control" placeholder="Ej. ¡Feliz Cumpleaños Mariana!" style="border-radius: 12px; height: 46px;">
+                  <input type="text" id="builderDedicatoria" class="form-control" maxlength="40" autocomplete="off" aria-describedby="contadorDedicatoria" placeholder="Ej. ¡Feliz Cumpleaños Mariana!" style="border-radius: 12px; height: 46px;">
+                  <small class="campo-contador" id="contadorDedicatoria" data-contador-de="builderDedicatoria">0/40 · sin emojis</small>
+                  <p class="ref-estado error campo-error" id="errorDedicatoria" role="alert" hidden></p>
                 </div>
               </div>
             </div>

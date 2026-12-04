@@ -3301,6 +3301,25 @@ picture.foto > img {
   font-weight: 600;
 }
 
+/* Contador de caracteres y error junto al campo (cambios y dedicatoria) */
+.campo-contador {
+  display: block;
+  text-align: right;
+  font-size: 0.78rem;
+  color: #5f6b7a;
+  margin-top: 4px;
+}
+
+.campo-error {
+  margin: 4px 0 0;
+}
+
+#builderCambios[aria-invalid="true"],
+#builderDedicatoria[aria-invalid="true"] {
+  border-color: #b3261e;
+  outline: 2px solid #b3261e;
+}
+
 .ref-cambios-label {
   font-size: 0.88rem;
   font-weight: 700;
