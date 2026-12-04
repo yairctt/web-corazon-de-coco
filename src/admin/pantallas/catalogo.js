@@ -172,7 +172,15 @@ export async function formProducto(ctx) {
     </form>`;
   const soltarBarra = montarBarra($("#barra-publicar", ctx.main));
   const form = $("#form-producto", ctx.main);
-  const borrador = vincularBorrador(form, `producto:${id || "nuevo"}`);
+  const validar = (d) => {
+    const errores = {};
+    if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
+    if (id && !RE_SLUG.test(d.slug || "")) errores.slug = "Solo minúsculas, números y guiones (ej. pastel-de-fresa).";
+    if (d.precio_desde !== "" && Number(d.precio_desde) < 0) errores.precio_desde = "No puede ser negativo.";
+    if (!d.foto) errores.foto = "Agrega una foto del producto.";
+    return errores;
+  };
+  const borrador = vincularBorrador(form, `producto:${id || "nuevo"}`, { validar });
   activarCampoFoto(form, { carpeta: "productos", nombreDe: () => form.nombre.value || "producto" });
   form.categoria_id.addEventListener("change", () => { $("#slug-cat", form).textContent = slugCat(form.categoria_id.value); });
   if (form.slug) form.slug.addEventListener("blur", () => { form.slug.value = slugify(form.slug.value); });
@@ -187,12 +195,9 @@ export async function formProducto(ctx) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = leerFormulario(form);
-    const errores = {};
-    if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
-    if (id && !RE_SLUG.test(d.slug || "")) errores.slug = "Solo minúsculas, números y guiones (ej. pastel-de-fresa).";
-    if (d.precio_desde !== "" && Number(d.precio_desde) < 0) errores.precio_desde = "No puede ser negativo.";
+    const errores = validar(d);
+    if (errores.foto) toast(errores.foto, { error: true });
     if (!marcarErrores(form, errores)) return;
-    if (!d.foto) { toast("Agrega una foto del producto.", { error: true }); return; }
     const fila = {
       nombre: d.nombre.trim(), categoria_id: d.categoria_id, descripcion: d.descripcion.trim(), etiqueta: d.etiqueta.trim() || null,
       precio_desde: d.precio_desde === "" ? null : Number(d.precio_desde), visible: d.visible, destacado: d.destacado, foto: d.foto,
@@ -204,7 +209,7 @@ export async function formProducto(ctx) {
         if (!si) return;
       }
     } else {
-      const ultimos = await q(() => sb.from("productos").select("orden").eq("categoria_id", d.categoria_id).order("orden", { ascending: false }).limit(1)).catch(() => []);
+      const ultimos = await ocupado(form.querySelector("[type=submit]"), () => q(() => sb.from("productos").select("orden").eq("categoria_id", d.categoria_id).order("orden", { ascending: false }).limit(1))).catch(() => []);
       fila.orden = ((ultimos[0] && ultimos[0].orden) || 0) + 10;
     }
     try {
@@ -333,16 +338,19 @@ export async function formCategoria(ctx) {
     </form>`;
   const soltarBarra = montarBarra($("#barra-publicar", ctx.main));
   const form = $("#form-categoria", ctx.main);
-  const borrador = vincularBorrador(form, `categoria:${id || "nueva"}`);
+  const validar = (d) => {
+    const errores = {};
+    if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
+    if (id && !RE_SLUG.test(d.slug || "")) errores.slug = "Solo minúsculas, números y guiones (ej. pasteles-de-boda).";
+    return errores;
+  };
+  const borrador = vincularBorrador(form, `categoria:${id || "nueva"}`, { validar });
   if (form.slug) form.slug.addEventListener("blur", () => { form.slug.value = slugify(form.slug.value); });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = leerFormulario(form);
-    const errores = {};
-    if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
-    if (id && !RE_SLUG.test(d.slug || "")) errores.slug = "Solo minúsculas, números y guiones (ej. pasteles-de-boda).";
-    if (!marcarErrores(form, errores)) return;
+    if (!marcarErrores(form, validar(d))) return;
     const fila = {
       nombre: d.nombre.trim(), intro: d.intro.trim() || null, h1: d.h1.trim() || null,
       titulo_seo: d.titulo_seo.trim() || null, descripcion_seo: d.descripcion_seo.trim() || null, visible: d.visible,
@@ -351,7 +359,7 @@ export async function formCategoria(ctx) {
       fila.slug = d.slug;
       if (d.slug !== c.slug && !(await confirmar({ titulo: "¿Cambiar la dirección web?", texto: "Los enlaces viejos de la categoría y de sus productos seguirán funcionando.", si: "Sí, cambiar" }))) return;
     } else {
-      const ultimas = await q(() => sb.from("categorias").select("orden").order("orden", { ascending: false }).limit(1)).catch(() => []);
+      const ultimas = await ocupado(form.querySelector("[type=submit]"), () => q(() => sb.from("categorias").select("orden").order("orden", { ascending: false }).limit(1))).catch(() => []);
       fila.orden = ((ultimas[0] && ultimas[0].orden) || 0) + 10;
     }
     try {

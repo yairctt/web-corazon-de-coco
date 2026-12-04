@@ -90,30 +90,36 @@ export async function formulario(ctx) {
     </form>`;
 
   const form = $("#form-rebanada", ctx.main);
-  const borrador = vincularBorrador(form, `rebanada:${id || "nueva"}`);
-  activarCampoFoto(form, { carpeta: "rebanadas", nombreDe: () => form.nombre.value || "rebanada" });
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const d = leerFormulario(form);
+  const validar = (d) => {
     const errores = {};
     if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
     if (d.precio === "" || Number(d.precio) < 0) errores.precio = "Escribe el precio.";
     const stock = d.stock === "" ? null : Number(d.stock);
     if (stock !== null && (!Number.isInteger(stock) || stock < 0 || stock > 999)) errores.stock = "Un número de 0 a 999, o vacío.";
-    if (!d.foto) toast("Agrega una foto: en el sitio solo se muestran las rebanadas con foto.", { error: true });
-    if (!marcarErrores(form, errores) || !d.foto) return;
+    if (!d.foto) errores.foto = "Agrega una foto: en el sitio solo se muestran las rebanadas con foto.";
+    return errores;
+  };
+  const borrador = vincularBorrador(form, `rebanada:${id || "nueva"}`, { validar });
+  activarCampoFoto(form, { carpeta: "rebanadas", nombreDe: () => form.nombre.value || "rebanada" });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = leerFormulario(form);
+    const errores = validar(d);
+    const stock = d.stock === "" ? null : Number(d.stock);
+    if (errores.foto) toast(errores.foto, { error: true });
+    if (!marcarErrores(form, errores)) return;
     const fila = {
       nombre: d.nombre.trim(), descripcion: d.descripcion.trim(), precio: Number(d.precio), etiqueta: d.etiqueta.trim() || null,
       publicada: d.publicada, disponible: d.disponible, resaltada: d.resaltada, foto: d.foto,
     };
     try {
-      if (!id) {
-        // Las nuevas van al final de la lista
-        const ultimas = await q(() => sb.from("rebanadas").select("orden").order("orden", { ascending: false }).limit(1));
-        fila.orden = ((ultimas[0] && ultimas[0].orden) || 0) + 10;
-      }
       await ocupado(form.querySelector("[type=submit]"), async () => {
+        if (!id) {
+          // Las nuevas van al final de la lista
+          const ultimas = await q(() => sb.from("rebanadas").select("orden").order("orden", { ascending: false }).limit(1));
+          fila.orden = ((ultimas[0] && ultimas[0].orden) || 0) + 10;
+        }
         const [guardada] = await q(() => (id ? sb.from("rebanadas").update(fila).eq("id", id).select("id") : sb.from("rebanadas").insert(fila).select("id")));
         // El inventario se cambia con su función (queda registrado en el historial de movimientos)
         if (stock !== (r.stock ?? null)) await q(() => sb.rpc("fijar_stock", { p_rebanada: guardada.id, p_cantidad: stock }));
