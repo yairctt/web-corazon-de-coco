@@ -67,7 +67,7 @@ try {
   };
   const { data: rebs } = await servicio.from("rebanadas").select("clave").eq("publicada", true).neq("nivel", "agotado").order("orden").limit(2);
   const web = [
-    { tipo: "rebanadas", nombre: "Sofía Martínez", ...(await primerDia("rebanadas", hoy)), items: rebs.map((r) => ({ clave: r.clave, cantidad: 1 })) },
+    { tipo: "rebanadas", nombre: "Sofía Martínez", correo: "sofia.martinez@example.com", ...(await primerDia("rebanadas", hoy)), items: rebs.map((r) => ({ clave: r.clave, cantidad: 1 })) },
     { tipo: "pastel", nombre: "Diego Ramírez", ...(await primerDia("pastel", hoy)), cotizacion: { resumen: "Pastel Grande (20 personas) · Pan: Vainilla · Relleno: Fresas con crema · Ocasión: Cumpleaños", tamano: "Grande" }, precio_referencia: 750 },
   ];
   for (const w of web) {
@@ -131,6 +131,9 @@ try {
   await p.locator('#lista-nuevos [data-flujo="confirmado"]').first().click();
   await p.locator(".hoja textarea[name=mensaje]").waitFor();
   await capturar("19-aceptar-pedido");
+  // Casilla "Avisar por correo" (el pedido de ejemplo tiene correo)
+  await p.locator('.hoja input[name="avisar_correo"]').scrollIntoViewIfNeeded();
+  await capturar("26-avisar-correo", { selector: ".hoja" });
   await p.click('.hoja [data-r="no"]');
   await capturar("20-inventario", { selector: "#rebanadas-hoy .lista li:first-child" });
   await p.locator("#t-entregas").scrollIntoViewIfNeeded();

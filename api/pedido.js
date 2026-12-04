@@ -8,10 +8,13 @@
 // 5. crear_pedido_con_referencias() (envuelve a crear_pedido_web()) en Supabase con la clave secreta: valida fecha, franja, capacidad, entrega e inventario
 //    en una sola transacción, adjunta diseño del catálogo y fotos, y devuelve folio y token de seguimiento.
 //    Con fotos, el "pase" de /api/referencias reemplaza a la segunda verificación de Turnstile.
+// 6. Avisos: a la dueña (push y correo) y, si el cliente dejó su correo, "Recibimos tu pedido" (modo prueba fuera
+//    de Production). Ninguno hace fallar el pedido.
 // Nunca registra datos personales: solo códigos de error.
 const { sb, URL_SB, SECRETA } = require("./_lib/supabase");
 const { mensajePedido } = require("./_lib/mensajes-pedido");
 const { avisarPedidoNuevo } = require("./_lib/avisos");
+const { avisarCliente } = require("./_lib/correos-cliente");
 const { origenPermitido, huella, ipDe, verificarTurnstile, paseValido } = require("./_lib/web");
 
 const MAX_BYTES = 8000;
@@ -23,7 +26,7 @@ const cargarReglas = () => (reglas ||= import("../src/js/comun/validacion.mjs"))
 const CODIGO_CAMPO = {
   tipo: "tipo_invalido", items: "items_invalidos", fecha: "fecha_invalida", franja: "franja_invalida", entrega: "entrega_invalida",
   zona_id: "zona_invalida", colonia: "colonia_invalida", direccion: "direccion_invalida", nombre: "nombre_invalido",
-  telefono: "telefono_invalido", notas: "notas_largas", cotizacion: "cotizacion_invalida", dedicatoria: "dedicatoria_invalida",
+  telefono: "telefono_invalido", correo: "correo_invalido", notas: "notas_largas", cotizacion: "cotizacion_invalida", dedicatoria: "dedicatoria_invalida",
   cambios: "cambios_invalidos", aviso_privacidad: "falta_aviso_privacidad",
 };
 
@@ -32,7 +35,7 @@ async function limpiar(b) {
   const { validarPedido } = await cargarReglas();
   const texto = (v, max) => (typeof v === "string" ? v.slice(0, max) : undefined);
   const entrada = {
-    tipo: b.tipo, nombre: b.nombre, telefono: b.telefono, fecha: b.fecha, franja: b.franja, entrega: b.entrega,
+    tipo: b.tipo, nombre: b.nombre, telefono: b.telefono, correo: b.correo, fecha: b.fecha, franja: b.franja, entrega: b.entrega,
     zona_id: b.zona_id, colonia: b.colonia, direccion: b.direccion, notas: b.notas, aviso_privacidad: b.aviso_privacidad,
     items: b.items, cotizacion: b.cotizacion,
   };
@@ -103,7 +106,12 @@ module.exports = async (req, res) => {
     return res.status(m.estado).json({ ok: false, codigo: m.codigo, mensaje: m.mensaje, campo: m.campo, clave: codigo === "sin_existencias" ? e.details || null : null });
   }
   const d = await r.json();
-  // Aviso a la dueña (push y correo). Nunca hace fallar el pedido; el resumen no lleva teléfono ni dirección.
+  // Aviso a la dueña (push y correo) y correo al cliente, a la vez. Nunca hacen fallar el pedido;
+  // el resumen para la dueña no lleva teléfono ni dirección.
+  const correoCliente = p.correo
+    ? Promise.resolve().then(() => module.exports.avisarCliente(d.id, { clave: "recibido" }))
+      .catch((e) => console.error("pedido: correo al cliente falló", e.message))
+    : null;
   try {
     await module.exports.avisar({
       id: d.id, folio: d.folio, tipo: p.tipo, fecha: p.fecha, franja: p.franja, entrega: p.entrega,
@@ -112,6 +120,7 @@ module.exports = async (req, res) => {
         : [(p.cotizacion && p.cotizacion.resumen) || "Pastel personalizado", d.fotos ? `${d.fotos} foto${d.fotos === 1 ? "" : "s"} de referencia` : ""].filter(Boolean).join(" · "),
     });
   } catch (e) { console.error("pedido: aviso falló", e.message); }
+  await correoCliente;
   return res.status(201).json({
     ok: true, folio: d.folio, token: d.token, seguimiento: `/pedido/${d.token}`,
     total: d.total, costo_envio: d.costo_envio, envio_por_cotizar: d.envio_por_cotizar, fotos: d.fotos || 0, diseno: d.diseno || null,
@@ -120,3 +129,4 @@ module.exports = async (req, res) => {
 
 module.exports.origenPermitido = origenPermitido;
 module.exports.avisar = avisarPedidoNuevo; // las pruebas lo reemplazan para no mandar avisos reales
+module.exports.avisarCliente = avisarCliente; // ídem (correo "Recibimos tu pedido")

@@ -46,6 +46,8 @@ export function mensajeError(e) {
       const reglas = {
         pedidos_cliente_valido: "Revisa el nombre del cliente: de 2 a 60 letras (puede llevar espacios, punto, guion o apóstrofo).",
         pedidos_telefono_valido: "Revisa el teléfono: deben ser 10 dígitos.",
+        pedidos_correo_valido: "Revisa el correo: debe verse como nombre@ejemplo.com, sin espacios.",
+        pedidos_motivo_valido: "El motivo es muy largo o tiene caracteres no permitidos (máximo 200).",
         pedidos_direccion_valida: "Revisa la dirección: de 5 a 200 caracteres.",
         pedidos_colonia_valida: "Revisa la colonia: de 2 a 60 caracteres.",
         pedidos_notas_validas: "Las notas son muy largas (máximo 1000 caracteres).",

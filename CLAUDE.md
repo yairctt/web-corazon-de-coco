@@ -87,4 +87,6 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
   botones de 44 px como mínimo; “Ocultar” antes que “Borrar”.
 - **Validación:** las reglas de lo que escribe el cliente viven en `src/js/comun/validacion.mjs` (sitio, panel y `/api`)
   y se repiten en SQL (funciones `*_valido()` / `*_valida()` en CHECK y en `crear_pedido_web()`); cambiar las dos.
+- **Correos al cliente:** solo Production envía (`api/_lib/correos-cliente.js`); Preview y local quedan en modo prueba
+  y el log no lleva datos del cliente. Nunca imágenes en los correos; el estado se guarda antes de mandar el correo.
 - **Horas:** “hoy” y las fechas se calculan en `America/Mexico_City` (`hoy_mx()` en SQL, `hoyMx()` en JS).

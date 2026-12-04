@@ -4,8 +4,11 @@
 // Nuevo → (pastel: Esperando anticipo →) Confirmado → En preparación → Listo → Entregado; o Cancelado / Rechazado.
 // El mensaje se manda con un toque aparte (un enlace de WhatsApp tocado por la dueña): así el iPhone no lo bloquea
 // y se puede revisar o cambiar el texto antes de enviarlo.
+// Si el cliente dejó su correo, la casilla "Avisar por correo" (marcada) manda además el correo de ese estado
+// con /api/correo. El estado se guarda primero: si el correo falla, el estado queda guardado y la hoja lo indica.
 import { sb, q } from "./sb.js";
 import { esc, dinero, fechaAmigable, numeroWhatsApp, toast, abrirHoja, ocupado, marcarErrores } from "./ui.js";
+import { limpiarTexto } from "../../js/comun/validacion.mjs";
 
 export const PLANTILLAS_BASE = {
   confirmacion: "¡Hola {nombre}! Confirmamos tu pedido {folio} para el {fecha}, {horario}. {entrega} Total: {total}. Puedes ver cómo va aquí: {seguimiento}",
@@ -14,7 +17,7 @@ export const PLANTILLAS_BASE = {
   listo: "¡Hola {nombre}! Tu pedido {folio} ya está listo. {entrega_listo}",
   entregado: "¡Gracias por tu compra, {nombre}! Esperamos que lo disfrutes mucho. Aquí estamos para tu próximo antojo.",
   rechazo: "Hola {nombre}, gracias por tu pedido {folio}. Esta vez no podemos atenderlo{motivo}. ¿Te gustaría otra fecha u otra opción? Con gusto te ayudamos.",
-  cancelado: "Hola {nombre}, tu pedido {folio} quedó cancelado. Si quieres hacer otro, aquí estamos.",
+  cancelado: "Hola {nombre}, tu pedido {folio} quedó cancelado{motivo}. Si quieres hacer otro, aquí estamos.",
 };
 export const NOMBRES_PLANTILLAS = {
   confirmacion: "Rebanadas: pedido aceptado",
@@ -29,7 +32,7 @@ export const VARIABLES = {
   "{nombre}": "nombre del cliente", "{folio}": "folio (CC-0042)", "{fecha}": "día de entrega", "{horario}": "horario",
   "{entrega}": "cómo se entrega", "{entrega_listo}": "“pasa por él” o “va en camino”", "{total}": "total",
   "{anticipo}": "anticipo", "{porcentaje}": "porcentaje de anticipo", "{datos_pago}": "tus datos para el pago",
-  "{seguimiento}": "enlace de seguimiento", "{motivo}": "motivo (al no aceptar)",
+  "{seguimiento}": "enlace de seguimiento", "{motivo}": "motivo (al no aceptar o cancelar)",
 };
 
 // ----------------------------------------------------------------------------- Configuración (se lee una vez)
@@ -79,6 +82,41 @@ export const enlaceWa = (p, texto) => {
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : "";
 };
 
+// ----------------------------------------------------------------------------- Correo al cliente
+/** Estados que mandan correo al cliente (mismos que api/_lib/correos-cliente.js). */
+export const ESTADOS_CON_CORREO = ["esperando_anticipo", "confirmado", "listo", "cancelado", "rechazado"];
+export const avisaPorCorreo = (p, estado) => !!p.correo && ESTADOS_CON_CORREO.includes(estado);
+
+/** Casilla "Avisar por correo" (marcada por defecto). */
+export const casillaCorreo = (p) => `<div class="campo casillas"><label><input type="checkbox" name="avisar_correo" checked> Avisar por correo</label>
+  <span class="ayuda">Le llega a ${esc(p.correo)}.</span></div>`;
+
+/**
+ * Pide a /api/correo el correo del estado que se acaba de guardar. Nunca lanza: devuelve
+ * { ok: true, prueba } o { ok: false, texto } con un mensaje para la dueña.
+ */
+export async function enviarCorreoEstado(id, estado) {
+  const fallo = "No se pudo mandar el correo. El cambio sí se guardó; avísale por WhatsApp.";
+  try {
+    const { data } = await sb.auth.getSession();
+    const token = data.session && data.session.access_token;
+    const res = await fetch("/api/correo", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ pedido: id, estado }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.ok) return { ok: true, prueba: !!d.prueba };
+    if (res.status === 409) return { ok: false, texto: "No se mandó el correo: el pedido cambió de estado mientras tanto." };
+    return { ok: false, texto: fallo };
+  } catch {
+    return { ok: false, texto: navigator.onLine ? fallo : "Sin conexión: no se mandó el correo. El cambio sí se guardó." };
+  }
+}
+
+/** Texto corto del resultado del correo para la dueña. */
+export const textoCorreo = (r) => (r.ok ? (r.prueba ? "Correo en modo prueba (en este sitio de prueba no se envía)." : "Le avisamos por correo.") : r.texto);
+
 // ----------------------------------------------------------------------------- Acciones por estado
 /** Acciones posibles para un pedido. pide: "total" | "anticipo" | "motivo" | null */
 export function acciones(p) {
@@ -92,16 +130,16 @@ export function acciones(p) {
     ];
     case "esperando_anticipo": return [
       { a: "confirmado", texto: "Anticipo recibido", icono: "check", plantilla: "confirmado", pide: "anticipo", estilo: "verde" },
-      { a: "cancelado", texto: "Cancelar", icono: "times", plantilla: "cancelado", estilo: "peligro" },
+      { a: "cancelado", texto: "Cancelar", icono: "times", plantilla: "cancelado", pide: "motivo", estilo: "peligro" },
     ];
     case "confirmado": return [
       { a: "en_preparacion", texto: "En preparación", icono: "birthday-cake", plantilla: null, estilo: "" },
       { a: "listo", texto: "Listo", icono: "check", plantilla: "listo", estilo: "verde" },
-      { a: "cancelado", texto: "Cancelar", icono: "times", plantilla: "cancelado", estilo: "peligro" },
+      { a: "cancelado", texto: "Cancelar", icono: "times", plantilla: "cancelado", pide: "motivo", estilo: "peligro" },
     ];
     case "en_preparacion": return [
       { a: "listo", texto: "Listo", icono: "check", plantilla: "listo", estilo: "verde" },
-      { a: "cancelado", texto: "Cancelar", icono: "times", plantilla: "cancelado", estilo: "peligro" },
+      { a: "cancelado", texto: "Cancelar", icono: "times", plantilla: "cancelado", pide: "motivo", estilo: "peligro" },
     ];
     case "listo": return [{ a: "entregado", texto: "Entregado", icono: "check", plantilla: "entregado", estilo: "verde" }];
     default: return [];
@@ -131,11 +169,12 @@ export async function ejecutarAccion(p, accion) {
           <span class="ayuda">Anticipo (${cfg.porcentaje} %): <strong id="calcAnticipo"></strong></span></label>` : ""}
         ${accion.pide === "anticipo" ? `<label class="campo"><span class="etiqueta">Anticipo recibido</span>
           <span class="con-prefijo"><span>$</span><input class="entrada" name="anticipo" type="number" min="0" step="1" inputmode="numeric" value="${esc(anticipoSugerido)}" autofocus></span></label>` : ""}
-        ${accion.pide === "motivo" ? `<label class="campo"><span class="etiqueta">Motivo (opcional, va en el mensaje)</span>
+        ${accion.pide === "motivo" ? `<label class="campo"><span class="etiqueta">Motivo (opcional, va en el mensaje${avisaPorCorreo(p, accion.a) ? " y en el correo" : ""})</span>
           <input class="entrada" name="motivo" maxlength="120" placeholder="Ej. ya tenemos la agenda llena ese día" autofocus></label>` : ""}
         ${accion.plantilla ? `<label class="campo"><span class="etiqueta">Mensaje para el cliente</span>
           <textarea class="entrada" name="mensaje" rows="6" data-sin-borrador></textarea>
           <span class="ayuda">Puedes cambiarlo antes de enviarlo.</span></label>` : ""}
+        ${avisaPorCorreo(p, accion.a) ? casillaCorreo(p) : ""}
         <div class="botones">
           <button type="button" class="btn secundario" data-r="no">Cancelar</button>
           <button type="submit" class="btn ${accion.estilo === "peligro" ? "peligro-lleno" : ""}">${esc(accion.texto)}</button>
@@ -145,7 +184,7 @@ export async function ejecutarAccion(p, accion) {
     const extra = () => ({
       total: form.total && form.total.value !== "" ? Number(form.total.value) : undefined,
       anticipo: form.anticipo && form.anticipo.value !== "" ? Number(form.anticipo.value) : undefined,
-      motivo: form.motivo ? form.motivo.value.trim() : undefined,
+      motivo: form.motivo ? limpiarTexto(form.motivo.value) : undefined,
     });
     let editado = false;
     const actualizarMensaje = () => {
@@ -167,17 +206,29 @@ export async function ejecutarAccion(p, accion) {
       const cambios = { estado: accion.a, visto_en: p.visto_en || new Date().toISOString() };
       if (x.total !== undefined) cambios.total = x.total;
       if (x.anticipo !== undefined) cambios.anticipo = x.anticipo;
-      if (accion.a === "rechazado") cambios.motivo_rechazo = x.motivo || null;
+      if (accion.a === "rechazado" || accion.a === "cancelado") cambios.motivo_rechazo = x.motivo || null;
+      const conCorreo = !!(form.avisar_correo && form.avisar_correo.checked);
+      let correo = null;
       try {
-        await ocupado(form.querySelector("[type=submit]"), () => q(() => sb.from("pedidos").update(cambios).eq("id", p.id)));
+        await ocupado(form.querySelector("[type=submit]"), async () => {
+          await q(() => sb.from("pedidos").update(cambios).eq("id", p.id));
+          cambio = true;
+          // El estado ya quedó guardado; el correo va después y su resultado solo se informa
+          if (conCorreo) correo = await enviarCorreoEstado(p.id, accion.a);
+        });
       } catch (err) { toast(err.message, { error: true }); return; }
-      cambio = true;
       Object.assign(p, cambios);
       const wa = accion.plantilla ? enlaceWa(p, form.mensaje.value) : "";
-      if (!wa) { toast(`Listo: ${titulo.toLowerCase()}.`); cerrar(); return; }
+      if (!wa) {
+        if (correo && !correo.ok) toast(`${titulo}: guardado. ${correo.texto}`, { error: true, duracion: 8000 });
+        else toast(`Listo: ${titulo.toLowerCase()}.${correo ? ` ${textoCorreo(correo)}` : ""}`);
+        cerrar();
+        return;
+      }
       // Segundo paso: el mensaje se manda con un toque (enlace), así el iPhone no lo bloquea
       hoja.innerHTML = `
         <h2>Listo · ${esc(p.folio || "")}</h2>
+        ${correo ? `<div class="aviso ${correo.ok ? "verde" : "ambar"}" role="status" data-correo="${correo.ok ? "ok" : "fallo"}"><i class="fa fa-${correo.ok ? "envelope" : "exclamation-triangle"}"></i><span>${esc(textoCorreo(correo))}</span></div>` : ""}
         <p>Ahora avísale a ${esc(p.cliente.split(" ")[0])} por WhatsApp.</p>
         <div style="display:grid;gap:10px">
           <a class="btn verde" href="${esc(wa)}" target="_blank" rel="noopener" data-r="wa"><i class="fa fa-whatsapp"></i> Enviar por WhatsApp</a>

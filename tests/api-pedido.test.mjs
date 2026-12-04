@@ -24,6 +24,9 @@ const pedido = require("../api/pedido.js");
 // Sin avisos reales: se registran para revisarlos
 const avisosEnviados = [];
 pedido.avisar = async (x) => { avisosEnviados.push(x); };
+// Correo "Recibimos tu pedido" al cliente: se registra (id del pedido y correo pedido)
+const correosCliente = [];
+pedido.avisarCliente = async (id, opciones) => { correosCliente.push({ id, ...opciones }); return { ok: true }; };
 
 const MARCA = `Prueba Api ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const ORIGEN = "https://www.corazondcoco.com";
@@ -165,6 +168,11 @@ describe("/api/pedido rechaza datos inválidos enviados directo", () => {
     ["dirección corta", { entrega: "domicilio", zona_id: "otra", colonia: "Centro", direccion: "C 1" }, "direccion", /completa/],
     ["dirección de 201", { entrega: "domicilio", zona_id: "otra", colonia: "Centro", direccion: "a".repeat(201) }, "direccion", /200/],
     ["notas de 301", { notas: "a".repeat(301) }, "notas", /300/],
+    ["correo sin @", { correo: "ana.example.com" }, "correo", /nombre@ejemplo\.com/],
+    ["correo con espacios", { correo: "ana lopez@example.com" }, "correo", /sin espacios/],
+    ["correo sin dominio", { correo: "ana@example" }, "correo", /correo/],
+    ["correo de más de 254", { correo: `${"a".repeat(60)}@${"b".repeat(200)}.com` }, "correo", /254/],
+    ["correo con HTML", { correo: "<script>@x.com" }, "correo", /correo/],
     ["sin aceptar el aviso", { aviso_privacidad: "true" }, "aviso_privacidad", /aviso de privacidad/],
     ["tipo desconocido (400: no es un campo del formulario)", { tipo: "boda" }, "tipo", /no es válido/, 400],
   ];
@@ -196,6 +204,28 @@ describe("/api/pedido rechaza datos inválidos enviados directo", () => {
     assert.equal(r.status, 422);
     assert.equal(r.cuerpo.campo, "nombre");
     assert.deepEqual(Object.keys(r.cuerpo.errores), ["nombre", "telefono", "notas"]);
+  });
+  test("con correo: se guarda en minúsculas y se manda “Recibimos tu pedido”; sin correo, no", async () => {
+    await servicio.from("rebanadas").update({ stock: 50 }).eq("id", reb.id);
+    const r = await llamar(base({ correo: "  Ana.Lopez@Example.COM " }));
+    assert.equal(r.status, 201, JSON.stringify(r.cuerpo));
+    const { data } = await servicio.from("pedidos").select("id, correo").eq("folio", r.cuerpo.folio).single();
+    assert.equal(data.correo, "ana.lopez@example.com");
+    assert.deepEqual(correosCliente.find((c) => c.id === data.id), { id: data.id, clave: "recibido" });
+    const sin = await llamar(base());
+    const { data: d2 } = await servicio.from("pedidos").select("id, correo").eq("folio", sin.cuerpo.folio).single();
+    assert.equal(d2.correo, null);
+    assert.ok(!correosCliente.some((c) => c.id === d2.id), "sin correo no se manda nada");
+  });
+  test("si el correo al cliente falla, el pedido se crea igual", async () => {
+    const original = pedido.avisarCliente, errorOriginal = console.error;
+    pedido.avisarCliente = async () => { throw new Error("Resend 500"); };
+    console.error = () => {};
+    try {
+      const r = await llamar(base({ correo: "ana@example.com" }));
+      assert.equal(r.status, 201, JSON.stringify(r.cuerpo));
+      assert.match(r.cuerpo.folio, /^CC-/);
+    } finally { pedido.avisarCliente = original; console.error = errorOriginal; }
   });
   test("ninguno de los rechazados creó un pedido", async () => {
     const { data } = await servicio.from("pedidos").select("cliente").like("cliente", `${MARCA}%`);

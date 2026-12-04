@@ -194,8 +194,8 @@ Reglas de la base de datos:
 | `POST /api/publicar` | La llama el panel. Verifica la sesión y que sea administradora con `solicitar_publicacion()` (una publicación cada 2 min) y llama al Deploy Hook. | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VERCEL_DEPLOY_HOOK_URL` |
 | `GET /api/keepalive` | Cron diario: una consulta mínima para que el proyecto gratuito de Supabase no se pause. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
 | `GET /api/respaldo` | Cron semanal (lunes): JSON con todas las tablas (sin cuentas) en el bucket privado `respaldos/semanal/`; conserva los últimos 8. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (solo Production) |
-
 | `POST /api/avisos-prueba` | Botón “Probar aviso” del panel: verifica que sea administradora y manda una notificación solo a sus teléfonos. | `SUPABASE_*`, `VAPID_*` |
+| `POST /api/correo` | Casilla “Avisar por correo” del panel: verifica que sea administradora (`es_admin()`) y manda al correo del pedido el aviso de su estado actual (409 si el estado ya no es el que se guardó). Solo envía en Production. | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` |
 | `POST /api/recordatorios` | Lo llama **pg_cron** cada 15 min (`llamar_recordatorios()` con `pg_net`): recuerda una sola vez los pedidos “Nuevo” sin abrir de hace más de 2 h. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VAPID_*`, `RESEND_API_KEY`, `AVISOS_EMAIL` |
 | `POST /api/referencias` | La llama el formulario de pedido (pastel con fotos): origen, Turnstile, máx. 3 fotos JPEG/WebP de 3 MB y límites (`registrar_subida_referencias()`); devuelve una URL firmada de subida por foto al bucket privado `referencias` y un “pase” para `/api/pedido`. | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `TURNSTILE_SECRET_KEY`, `HASH_SALT` |
 | `POST /api/limpiar-referencias` | Lo llama **pg_cron** cada hora (`llamar_limpieza_referencias()` con `pg_net`, misma URL base y secreto que los recordatorios): borra con la API de Storage las fotos sin pedido de más de 24 h y las de pedidos anonimizados. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
@@ -212,7 +212,7 @@ subirlos ni borrarlos.
 - **Validación de lo que escribe el cliente** (mismas reglas en el navegador, en `/api/pedido` y en el panel):
   `src/js/comun/validacion.mjs`. Nombre 2–60 (letras con acentos y ñ, espacios, `.`, `-`, `'`), WhatsApp de 10 dígitos
   de México (acepta espacios, guiones o +52 al escribir y se guarda con 10), cantidades enteras de 1 a 20 (o lo que haya
-  en inventario), dirección 5–200, colonia de la lista u “otra” de 2–60, dedicatoria ≤ 40 sin emojis, cambios ≤ 500 y
+  en inventario), correo opcional (≤ 254, se guarda en minúsculas), dirección 5–200, colonia de la lista u “otra” de 2–60, dedicatoria ≤ 40 sin emojis, cambios ≤ 500 y
   notas ≤ 300; todo texto se recorta, se le quitan etiquetas HTML y caracteres de control, y se colapsan espacios.
   La base de datos repite las reglas (`nombre_valido()`, `telefono_valido()`, `direccion_valida()`, `dedicatoria_valida()`…
   en `20261206000100_validacion_campos.sql`): las usan `crear_pedido_web()` y los CHECK de `pedidos` y `pedido_items`.
@@ -231,6 +231,17 @@ subirlos ni borrarlos.
   (`no-reply@corazondcoco.com` → `AVISOS_EMAIL`). Si un aviso falla, el pedido igual se guarda.
   Variables: `VAPID_PUBLIC_KEY` (también en Preview: va en el HTML del panel), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
   `RESEND_API_KEY`, `AVISOS_EMAIL`, `RECORDATORIOS_SECRET`.
+- **Correos al cliente** (`api/_lib/correos-cliente.js`; solo si dejó su correo, que es opcional): por Resend desde
+  `no-reply@corazondcoco.com`, con plantillas en español con la marca (estilo de `supabase/templates/`). Solo cuatro:
+  **recibido** (lo manda `/api/pedido` al crear el pedido: folio, resumen y enlace de seguimiento), **confirmado**
+  (rebanadas: total; pastel aceptado: total, anticipo y datos de pago de `ajustes_privados`; pastel con anticipo
+  recibido: total, anticipo y lo que resta), **listo** (pasar por él o va en camino) y **cancelado / no aceptado**
+  (con el motivo, que se guarda en `pedidos.motivo_rechazo`). Los de cambio de estado los pide el panel a
+  `/api/correo` con la casilla “Avisar por correo” (marcada por defecto); el estado se guarda primero y, si el correo
+  falla, el panel lo indica. Nunca llevan imágenes (ni fotos del cliente ni del catálogo) y todo el texto se escapa.
+  **Solo Production envía:** en Preview y en local es modo prueba (el log registra el tipo de correo y el folio, sin
+  datos del cliente). `pedidos.correo` se valida igual en todas partes (`validarCorreo()` y `correo_valido()` en
+  `20261207000100_correos_cliente.sql`), `seguimiento_pedido()` no lo devuelve y se borra al anonimizar (12 meses).
 - **Recordatorios:** el cron `recordatorios-pedidos` de pg_cron lee de Vault `cdc_recordatorios_url` y
   `cdc_recordatorios_secret` (si faltan, no hace nada) y llama a `/api/recordatorios`. En dev no se configuran.
 - **Diseño del catálogo y fotos del cliente** (solo pasteles; categorías en `CATEGORIAS_PEDIR_DISENO` de

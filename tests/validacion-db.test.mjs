@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { proyecto } from "../scripts/lib/entorno.mjs";
 import {
-  validarNombre, validarTelefono, validarDireccion, validarColonia, validarDedicatoria, validarCambios,
+  validarNombre, validarTelefono, validarCorreo, validarDireccion, validarColonia, validarDedicatoria, validarCambios,
 } from "../src/js/comun/validacion.mjs";
 
 const dev = proyecto("dev");
@@ -45,6 +45,9 @@ describe("mismas reglas en JS y en SQL", () => {
     dedicatoria_valida: [validarDedicatoria, ["", "¡Feliz Cumpleaños Mariana!", "Felices 15, Sofía", "Te quiero mamá (y papá) #1", "\u201CPara ti\u201D 100% amor",
       "a".repeat(40), "a".repeat(41), "Te amo ❤️", "Feliz día 🎂", "Ana ★", "Ana_x"]],
     cambios_validos: [validarCambios, ["", "En tonos lila 💜", "a".repeat(500), "a".repeat(501), "dos  espacios"]],
+    correo_valido: [validarCorreo, ["ana@example.com", "ana.lopez+pastel@correo.com.mx", "a_b-c%d@sub.dominio-uno.mx", `${"a".repeat(64)}@example.com`,
+      "Ana@example.com", "ana", "ana@example", ".ana@example.com", "ana.@example.com", "ana..b@example.com", "ana@-x.com", "ana@x-.com",
+      "ana@example.c", "josé@example.com", "ana @example.com", `${"a".repeat(65)}@example.com`, `${"a".repeat(60)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.${"e".repeat(20)}.com`]],
   };
   for (const [fn, [validar, entradas]] of Object.entries(casos)) {
     test(fn, async () => {
@@ -77,6 +80,18 @@ describe("CHECK en la tabla pedidos (también para el panel)", () => {
     await rechaza({ cliente: `${MARCA}  Ana` }, "pedidos_cliente_valido");
     await rechaza({ cliente: `${MARCA} ${"a".repeat(60)}` }, "pedidos_cliente_valido");
     await rechaza({ cliente: "<b>Ana</b>" }, "pedidos_cliente_valido");
+  });
+  test("correo: válido y en minúsculas, o vacío (null)", async () => {
+    await rechaza({ correo: "ana@" }, "pedidos_correo_valido");
+    await rechaza({ correo: "Ana@Example.com" }, "pedidos_correo_valido");
+    await rechaza({ correo: " ana@example.com" }, "pedidos_correo_valido");
+    await rechaza({ correo: "" }, "pedidos_correo_valido");
+    const { error } = await servicio.from("pedidos").insert(fila({ correo: "ana@example.com" }));
+    assert.equal(error, null);
+  });
+  test("motivo (no aceptar o cancelar): máximo 200, sin etiquetas", async () => {
+    await rechaza({ estado: "cancelado", motivo_rechazo: "a".repeat(201) }, "pedidos_motivo_valido");
+    await rechaza({ estado: "cancelado", motivo_rechazo: "<b>no</b>" }, "pedidos_motivo_valido");
   });
   test("teléfono: 10 dígitos o vacío", async () => {
     await rechaza({ telefono: "288 123 4567" }, "pedidos_telefono_valido");
@@ -117,6 +132,8 @@ describe("crear_pedido_web() sin pasar por /api/pedido", () => {
     [{ nombre: ` ${MARCA}  Ana ` }, "nombre_invalido"],
     [{ telefono: "0881234567" }, "telefono_invalido"],
     [{ telefono: "28812345" }, "telefono_invalido"],
+    [{ correo: "ana@" }, "correo_invalido"],
+    [{ correo: "ana lopez@example.com" }, "correo_invalido"],
     [{ notas: "a".repeat(301) }, "notas_largas"],
     [{ notas: "<b>hola</b>" }, "notas_largas"],
     [{ items: [{ clave: "x", cantidad: 21 }] }, null], // se rechaza (aquí por la fecha; el CHECK y el API cubren la cantidad)

@@ -9,7 +9,7 @@
     "preview": "node scripts/serve.mjs dist 4173",
     "check:links": "node scripts/check-links.mjs",
     "test:unit": "node --test tests/validacion.test.mjs",
-    "test:db": "node --test --test-concurrency=1 tests/validacion.test.mjs tests/validacion-db.test.mjs tests/fuente-datos.test.mjs tests/rls.test.mjs tests/storage.test.mjs tests/api.test.mjs tests/pedidos.test.mjs tests/api-pedido.test.mjs tests/referencias.test.mjs tests/avisos.test.mjs",
+    "test:db": "node --test --test-concurrency=1 tests/validacion.test.mjs tests/validacion-db.test.mjs tests/fuente-datos.test.mjs tests/rls.test.mjs tests/storage.test.mjs tests/api.test.mjs tests/pedidos.test.mjs tests/api-pedido.test.mjs tests/referencias.test.mjs tests/avisos.test.mjs tests/correos-cliente.test.mjs",
     "test:e2e": "node tests/e2e/correr.mjs",
     "check:vercel": "node scripts/check-vercel.mjs"
   },

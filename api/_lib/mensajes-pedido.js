@@ -11,6 +11,7 @@ const MENSAJES = {
   nombre_invalido: [422, "Revisa tu nombre: de 2 a 60 letras (puede llevar espacios, punto, guion o apóstrofo).", "nombre"],
   telefono_invalido: [422, "Revisa tu número de WhatsApp: deben ser 10 dígitos.", "telefono"],
   falta_aviso_privacidad: [422, "Para enviar tu pedido, acepta el aviso de privacidad.", "aviso_privacidad"],
+  correo_invalido: [422, "Revisa el correo: debe verse como nombre@ejemplo.com, sin espacios.", "correo"],
   notas_largas: [422, "Escribe tus notas en máximo 300 caracteres.", "notas"],
   // Fecha y horario
   fecha_invalida: [422, "Elige la fecha de tu pedido.", "fecha"],

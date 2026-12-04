@@ -67,6 +67,8 @@ try {
   ok((await attr('textarea[name="direccion"]', "maxlength")) === "200" && (await attr('input[name="colonia"]', "maxlength")) === "60", "dirección 200 y colonia 60");
   ok((await texto('label:has(textarea[name="notas"]) .pedido-etiqueta')).startsWith("Notas"), "rebanadas: el campo se llama “Notas (opcional)”");
   ok((await texto("#pedidoContadorNotas")) === "0/300", "contador de notas visible (0/300)");
+  ok((await attr('input[name="correo"]', "type")) === "email" && (await attr('input[name="correo"]', "maxlength")) === "254" && (await attr('input[name="correo"]', "autocomplete")) === "email", "correo: tipo email, maxlength 254 y autocompletar");
+  ok((await texto('label:has(input[name="correo"]) .pedido-etiqueta')) === "Correo (opcional)" && /confirmación y el seguimiento/.test(await texto("#pedidoNotaCorreo")), "correo: “Correo (opcional)” con “te mandamos la confirmación y el seguimiento”");
 
   // No se puede escribir de más; el WhatsApp no acepta letras
   await p.locator('textarea[name="notas"]').pressSequentially("n".repeat(305), { delay: 0 });
@@ -78,6 +80,7 @@ try {
   await p.click('.pedido-opcion:has-text("A domicilio")');
   await p.fill('textarea[name="direccion"]', "C 1");
   await p.fill('input[name="nombre"]', "Ana 123");
+  await p.fill('input[name="correo"]', "ana lopez@correo");
   const antes = envios.length;
   await p.click("#pedidoEnviar");
   await p.locator("#pedidoError-nombre").waitFor();
@@ -87,6 +90,8 @@ try {
   ok(/colonia/.test(await texto("#pedidoError-zona_id")), "domicilio sin colonia: “Elige tu colonia…”");
   ok(/completa/.test(await texto("#pedidoError-direccion")), "dirección corta: pide la dirección completa");
   ok(/aviso de privacidad/.test(await texto("#pedidoError-aviso_privacidad")), "sin aviso de privacidad: mensaje junto a la casilla");
+  ok(/nombre@ejemplo\.com/.test(await texto("#pedidoError-correo")), "correo inválido: “debe verse como nombre@ejemplo.com”");
+  ok((await p.inputValue('input[name="correo"]')) === "ana lopez@correo", "el correo escrito no se borra");
   ok((await enfocado()) === "zona_id", "enfoca el primer campo con error (colonia)");
   ok((await p.inputValue('input[name="nombre"]')) === "Ana 123" && (await p.inputValue('textarea[name="direccion"]')) === "C 1", "lo escrito no se borra");
   ok(!(await p.locator("#pedidoEnviar").isDisabled()), "“Enviar pedido” no se bloquea");
@@ -96,6 +101,8 @@ try {
   // Corregir un campo quita solo su error
   await p.fill('input[name="nombre"]', "Ana López");
   ok(await p.locator("#pedidoError-nombre").count() === 0 && await p.locator("#pedidoError-telefono").count() === 1, "al corregir el nombre se quita solo su error");
+  await p.fill('input[name="correo"]', "");
+  ok(await p.locator("#pedidoError-correo").count() === 0, "correo vacío: es opcional, se quita el error");
 
   // "Mi colonia no está" sin escribirla; nombre solo con espacios
   await p.selectOption("#pedidoZona", "otra");
@@ -155,12 +162,14 @@ try {
   await p.click('.segmentos label:has-text("A domicilio")');
   await p.fill('[name="direccion"]', "C 1");
   await p.fill('[name="fecha"]', "2030-01-07");
+  await p.fill('[name="correo"]', "cliente@");
   await p.click('#form-pedido button[type="submit"]');
   await p.locator("#error-cliente").waitFor();
   await shot("panel-errores");
   ok(/solo letras/.test(await texto("#error-cliente")), "panel: nombre con números");
   ok(/10 dígitos/.test(await texto("#error-telefono")), "panel: teléfono incompleto");
   ok(/completa/.test(await texto("#error-direccion")), "panel: dirección corta");
+  ok(/nombre@ejemplo\.com/.test(await texto("#error-correo")), "panel: correo inválido");
   ok((await enfocado()) === "cliente", "panel: enfoca el primer error");
   ok((await p.inputValue('[name="cliente"]')) === "Cliente 123", "panel: lo escrito no se borra");
 
