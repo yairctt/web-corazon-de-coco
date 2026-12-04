@@ -85,4 +85,6 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
   La CSP del sitio se genera en el build (meta) y la del panel en `scripts/lib/panel.mjs`.
 - **Panel:** orden solo con “Cambiar orden → Guardar orden”; borradores en el teléfono; mensajes sin tecnicismos;
   botones de 44 px como mínimo; “Ocultar” antes que “Borrar”.
+- **Validación:** las reglas de lo que escribe el cliente viven en `src/js/comun/validacion.mjs` (sitio, panel y `/api`)
+  y se repiten en SQL (funciones `*_valido()` / `*_valida()` en CHECK y en `crear_pedido_web()`); cambiar las dos.
 - **Horas:** “hoy” y las fechas se calculan en `America/Mexico_City` (`hoy_mx()` en SQL, `hoyMx()` en JS).

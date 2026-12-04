@@ -43,6 +43,22 @@ Cuando alguien hace un pedido en el sitio, aparece arriba en **Pedidos nuevos** 
 - **No aceptar:** escribe el motivo si quieres (va en el mensaje). Las rebanadas regresan al inventario.
 - El mensaje siempre se puede cambiar antes de enviarlo.
 
+### Pasteles con diseño del catálogo o fotos del cliente
+
+<img src="docs/guia/24-fotos-cliente.jpg" width="260" alt="Pedido con diseño del catálogo y fotos del cliente"> <img src="docs/guia/25-visor-foto.jpg" width="260" alt="Ver una foto en grande y descargarla">
+
+En el sitio, los pasteles del catálogo tienen el botón **Pedir este diseño**, y en **Diseñar** el cliente puede subir
+hasta **3 fotos** del pastel que le gustó y escribir **qué cambios quiere**.
+
+- La tarjeta del pedido dice **Basado en el diseño …** (tócalo para ver ese diseño en el catálogo) y muestra las
+  **fotos que mandó el cliente** en grande. En **Cambios** ves lo que pidió diferente.
+- **Toca una foto** para verla completa. Con las flechas pasas a la siguiente y con **Descargar** la guardas en tu
+  teléfono (en el iPhone elige **Guardar imagen**).
+- Las fotos son **privadas**: solo se ven aquí, con tu sesión. El cliente no las ve en su enlace de seguimiento (solo
+  ve el diseño del catálogo). Si la foto ya no carga, sal del pedido y vuelve a entrar.
+- Si el cliente sube fotos pero no termina su pedido, se borran solas en 24 horas. Las de los pedidos se borran junto
+  con sus datos a los 12 meses.
+
 Después, desde el pedido (toca el nombre del cliente) avanzas con un toque: **Anticipo recibido**, **En preparación**,
 **Listo** y **Entregado**. Cada paso te ofrece el mensaje para avisarle al cliente. El cliente ve los mismos pasos en
 su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
@@ -75,13 +91,16 @@ su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
 - Filtros: **Nuevos** (pedidos de la web por revisar), **Próximos**, **Hoy**, **Pasados** y **Todos**.
 - **Nuevo pedido:** toca el botón rosa *Nuevo pedido*.
   1. Elige **Pastel u otro** o **Rebanadas** (con − y + eliges las piezas; se descuentan del inventario).
-     Escribe el nombre del cliente (obligatorio) y su WhatsApp (10 dígitos).
+     Escribe el nombre del cliente (obligatorio, solo letras) y su WhatsApp (10 dígitos; puedes escribirlo con
+     espacios o +52). Si algo no está bien, el panel te dice qué corregir debajo de ese campo, sin borrar lo escrito.
   2. Elige la fecha (obligatoria) y, si quieres, la hora.
   3. Elige **Recoge en tienda** o **A domicilio** (te pide la dirección).
   4. Escribe el total y el anticipo: el panel te dice cuánto falta por cobrar.
   5. Toca **Guardar**.
 - Si ese día ya tienes muchos pedidos o está bloqueado, el panel te avisa (puedes guardarlo de todos modos).
 - Si un cliente cancela, cambia el **Estado** a *Cancelado* en vez de borrar el pedido: así queda en tu historial.
+- Si al cambiar un pedido antiguo te sale *“Si es un pedido anterior, ábrelo, corrige ese dato y guarda”*, abre el
+  pedido, corrige el nombre, teléfono o dirección que te indica y toca **Guardar**.
 
 ### Calendario y fechas bloqueadas
 

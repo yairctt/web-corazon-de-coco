@@ -69,11 +69,11 @@ before(async () => {
   creados.promociones.push(...promos.map((p) => p.id));
 
   const pedidos = await insertar("pedidos", [
-    { cliente: "[PRUEBA] Ana Secreta", telefono: "2880000000", fecha: F_PEDIDO_UNO },
-    { cliente: "[PRUEBA] Cliente 1", fecha: F_LLENA },
-    { cliente: "[PRUEBA] Cliente 2", fecha: F_LLENA },
-    { cliente: "[PRUEBA] Cancelado 1", fecha: F_CANCELADOS, estado: "cancelado" },
-    { cliente: "[PRUEBA] Cancelado 2", fecha: F_CANCELADOS, estado: "cancelado" },
+    { cliente: "Prueba Ana Secreta", telefono: "2880000000", fecha: F_PEDIDO_UNO },
+    { cliente: "Prueba Cliente Uno", fecha: F_LLENA },
+    { cliente: "Prueba Cliente Dos", fecha: F_LLENA },
+    { cliente: "Prueba Cancelado Uno", fecha: F_CANCELADOS, estado: "cancelado" },
+    { cliente: "Prueba Cancelado Dos", fecha: F_CANCELADOS, estado: "cancelado" },
   ]);
   creados.pedidos.push(...pedidos.map((p) => p.id));
 
@@ -170,7 +170,7 @@ describe("Público (clave publishable)", () => {
       productos: { categoria_id: creados.categorias[0], nombre: "[PRUEBA] Intruso" },
       rebanadas: { nombre: "[PRUEBA] Intruso", precio: 1 },
       promociones: { titulo: "[PRUEBA] Intruso" },
-      pedidos: { cliente: "[PRUEBA] Intruso", fecha: fecha(50) },
+      pedidos: { cliente: "Prueba Intruso", fecha: fecha(50) },
       fechas_bloqueadas: { fecha: fecha(51) },
       redirecciones: { origen: "/prueba-intruso", destino: "/" },
       publicaciones: { detalle: "[PRUEBA] intruso" },
@@ -240,7 +240,7 @@ describe("Usuario con sesión que NO es admin", () => {
 
   test("NO puede escribir ni darse de alta como admin", async () => {
     assert.notEqual((await usuarioComun.client.from("productos").insert({ categoria_id: creados.categorias[0], nombre: "[PRUEBA] Intruso" })).error, null);
-    assert.notEqual((await usuarioComun.client.from("pedidos").insert({ cliente: "[PRUEBA] Intruso", fecha: fecha(50) })).error, null);
+    assert.notEqual((await usuarioComun.client.from("pedidos").insert({ cliente: "Prueba Intruso", fecha: fecha(50) })).error, null);
     assert.notEqual((await usuarioComun.client.from("admins").insert({ user_id: usuarioComun.id })).error, null);
     await usuarioComun.client.from("ajustes").update({ aviso_topbar: "[PRUEBA] hackeado" }).eq("id", 1);
     const { data: aj } = await servicio.from("ajustes").select("aviso_topbar").eq("id", 1).single();
@@ -261,7 +261,7 @@ describe("Admin de pruebas", () => {
 
   test("crea, edita y borra un pedido", async (t) => {
     if (!admin) return t.skip("sin sesión de admin de pruebas");
-    const { data: p, error } = await admin.from("pedidos").insert({ cliente: "[PRUEBA] Desde admin", fecha: fecha(60) }).select().single();
+    const { data: p, error } = await admin.from("pedidos").insert({ cliente: "Prueba Desde Admin", fecha: fecha(60) }).select().single();
     assert.equal(error, null);
     assert.equal((await admin.from("pedidos").update({ estado: "confirmado" }).eq("id", p.id)).error, null);
     assert.equal((await admin.from("pedidos").delete().eq("id", p.id)).error, null);

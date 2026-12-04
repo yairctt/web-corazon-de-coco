@@ -6,7 +6,9 @@ import {
 } from "../lib/ui.js";
 import { vincularBorrador } from "../lib/borradores.js";
 import { botonesAcciones, activarFlujo, acciones, ejecutarAccion, urlSeguimiento, marcarVistos } from "../lib/flujo.js";
+import { htmlReferencias, chipsReferencia, firmarFotos, activarReferencias } from "../lib/referencias.js";
 import { hoyMx, sumarDias, sumarMeses, semanasDelMes, partes, MESES, etiquetaLarga } from "../../js/comun/fechas.mjs";
+import { LIMITES, validarNombre, validarTelefono, validarDireccion, filtrarTelefono, limpiarTexto } from "../../js/comun/validacion.mjs";
 
 export const ESTADOS = {
   nuevo: { texto: "Nuevo", chip: "ambar" },
@@ -21,7 +23,7 @@ export const ESTADOS = {
 // Cancelados y rechazados no cuentan en totales ni en el calendario
 const INACTIVOS = ["cancelado", "rechazado"];
 export const SELECT_PEDIDO = "id, folio, tipo, origen, cliente, telefono, descripcion, fecha, hora, franja, entrega, direccion, colonia, costo_envio, envio_por_cotizar, " +
-  "total, anticipo, precio_referencia, estado, notas, producto_id, token_seguimiento, aparta_hasta, visto_en, creado_en, motivo_rechazo, " +
+  "total, anticipo, precio_referencia, estado, notas, producto_id, token_seguimiento, aparta_hasta, visto_en, creado_en, motivo_rechazo, diseno, fotos_cliente, " +
   "producto:productos(nombre), items:pedido_items(nombre, cantidad, precio)";
 const primerDiaMes = (iso) => iso.slice(0, 8) + "01";
 const ultimoDiaMes = (iso) => { const { anio, mes } = partes(iso); const [a, m] = sumarMeses(anio, mes, 1); return sumarDias(`${a}-${String(m + 1).padStart(2, "0")}-01`, -1); };
@@ -37,14 +39,17 @@ export function enlaceWhatsApp(p) {
 /** Qué se pidió, en una línea: rebanadas ("2× Brownie"), producto del catálogo o descripción. */
 export function quePidio(p) {
   if (p.items && p.items.length) return p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(", ");
-  return [p.producto && p.producto.nombre, p.descripcion].filter(Boolean).join(" · ") || "Sin descripción";
+  // Pedido web basado en un diseño: la descripción ya dice "Basado en: …" (no se repite el producto)
+  return [!p.diseno && p.producto && p.producto.nombre, p.descripcion].filter(Boolean).join(" · ") || "Sin descripción";
 }
 
 const horaCorta = (p) => (p.franja ? esc(p.franja.split("-")[0]) + `<small>a ${esc(p.franja.split("-")[1])}</small>`
   : p.hora ? esc(hora(p.hora)).replace(" ", "<small>") + "</small>" : "<small>Sin hora</small>");
 
-/** Tarjeta de un pedido. conEntregar: botón "Entregado" de un toque. Los "Nuevo" muestran Aceptar / No aceptar. */
-export function tarjetaPedido(p, { conEntregar = false, conFecha = false } = {}) {
+/** Tarjeta de un pedido. conEntregar: botón "Entregado" de un toque. Los "Nuevo" muestran Aceptar / No aceptar.
+ *  conFotos: muestra en grande el diseño del catálogo y las fotos del cliente (bandeja de nuevos); si no, solo chips.
+ *  Después de pintar, firmarFotos(contenedor) completa las fotos y activarReferencias() abre el visor. */
+export function tarjetaPedido(p, { conEntregar = false, conFecha = false, conFotos = false } = {}) {
   const e = ESTADOS[p.estado] || ESTADOS.nuevo;
   const resta = p.total != null ? Number(p.total) - Number(p.anticipo || 0) : null;
   const wa = enlaceWhatsApp(p);
@@ -64,7 +69,9 @@ export function tarjetaPedido(p, { conEntregar = false, conFecha = false } = {})
           ${p.total != null ? `<span class="chip ${resta > 0 && !terminado ? "rojo" : "verde"}">${resta > 0 ? `Resta ${dinero(resta)}` : `Pagado ${dinero(p.total)}`}</span>`
             : p.precio_referencia ? `<span class="chip gris">Desde ${dinero(p.precio_referencia)}</span>` : ""}
           ${vence !== null ? `<span class="chip ${vence <= 6 ? "rojo" : "ambar"}">${vence > 0 ? `Apartado ${vence} h más` : "Apartado vencido"}</span>` : ""}
+          ${conFotos ? "" : chipsReferencia(p)}
         </div>
+        ${conFotos ? htmlReferencias(p) : ""}
         ${p.entrega === "domicilio" && p.direccion ? `<p class="que" style="margin-top:6px"><i class="fa fa-map-marker"></i> ${esc(p.direccion)}</p>` : ""}
         <div class="botones" style="margin-top:10px">
           ${p.estado === "nuevo" ? botonesAcciones(p) : ""}
@@ -146,17 +153,19 @@ export async function lista(ctx) {
       visibles = filas;
       if (filtro === "nuevos") marcarVistos(filas);
       let html = "", dia = null;
-      if (filtro === "nuevos") html = filas.map((p) => tarjetaPedido(p, { conFecha: true })).join("");
+      if (filtro === "nuevos") html = filas.map((p) => tarjetaPedido(p, { conFecha: true, conFotos: true })).join("");
       else for (const p of filas) {
         if (p.fecha !== dia) { dia = p.fecha; html += `<h2 class="grupo-dia">${esc(fechaAmigable(dia))}</h2>`; }
         html += tarjetaPedido(p, { conEntregar: p.fecha <= sumarDias(hoy, 1) });
       }
       contenedor.innerHTML = html;
+      firmarFotos(contenedor);
     } catch (e) {
       if (ctx.vigente()) errorConReintento(contenedor, e, cargar);
     }
   };
   let visibles = [];
+  activarReferencias(contenedor, (id) => visibles.find((p) => p.id === id));
   activarEntregar(contenedor, cargar);
   activarFlujo(contenedor, (id) => visibles.find((p) => p.id === id), cargar);
   await cargar();
@@ -314,7 +323,7 @@ function pedirMotivo(iso, tipo = "todo") {
 }
 
 // ----------------------------------------------------------------------------- Alta y edición
-const ETIQUETAS_COTIZACION = { tamano: "Tamaño", porciones: "Porciones", pan: "Pan", relleno: "Relleno", ocasion: "Ocasión", dedicatoria: "Dedicatoria", referencia: "Estilo" };
+const ETIQUETAS_COTIZACION = { tamano: "Tamaño", porciones: "Porciones", pan: "Pan", relleno: "Relleno", ocasion: "Ocasión", dedicatoria: "Dedicatoria", referencia: "Diseño", cambios: "Cambios" };
 
 /** Resumen de un pedido web (lo que pidió el cliente): solo lectura. */
 function resumenWeb(p) {
@@ -327,6 +336,7 @@ function resumenWeb(p) {
       .map(([k, t]) => `<div><dt>${t}</dt><dd>${esc(p.cotizacion[k])}</dd></div>`).join("")}</dl>`);
     if (p.precio_referencia) filas.push(`<p class="nota">Precio “desde” que vio el cliente: ${dinero(p.precio_referencia)}</p>`);
   }
+  filas.push(htmlReferencias(p));
   if (p.franja) filas.push(`<p class="nota"><i class="fa fa-clock-o"></i> Horario: de ${esc(p.franja.replace("-", " a "))}</p>`);
   if (p.entrega === "domicilio") filas.push(`<p class="nota"><i class="fa fa-truck"></i> ${esc(p.colonia || "Domicilio")} · ${p.envio_por_cotizar ? "envío por cotizar (su colonia no estaba en la lista)" : p.costo_envio != null ? `envío ${dinero(p.costo_envio)}` : ""}</p>`);
   return filas.join("");
@@ -368,6 +378,8 @@ export async function formulario(ctx) {
 
   // Rebanadas del pedido (panel): cantidad por rebanada
   const piezasIniciales = Object.fromEntries((p.piezas || []).filter((x) => x.rebanada_id).map((x) => [x.rebanada_id, x.cantidad]));
+  // Máximo por rebanada: 20, o lo que queda en inventario (más lo que este pedido ya apartó)
+  const maxPiezas = (r) => Math.min(LIMITES.cantidad, r.stock == null ? LIMITES.cantidad : r.stock + (piezasIniciales[r.id] || 0));
   const filaRebanada = (r) => {
     const cant = piezasIniciales[r.id] || 0;
     const info = r.stock == null ? "sin contar" : r.stock === 0 ? "agotada" : `quedan ${r.stock}`;
@@ -406,9 +418,9 @@ export async function formulario(ctx) {
         </div>
       </fieldset>`}
       <label class="campo"><span class="etiqueta">Cliente *</span>
-        <input class="entrada" name="cliente" autocomplete="off" required maxlength="120" value="${esc(p.cliente || "")}"></label>
+        <input class="entrada" name="cliente" autocomplete="off" required maxlength="${LIMITES.nombre.max}" value="${esc(p.cliente || "")}"></label>
       <label class="campo"><span class="etiqueta">Teléfono (WhatsApp)</span>
-        <input class="entrada" name="telefono" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="10 dígitos" value="${esc(p.telefono || "")}"></label>
+        <input class="entrada" name="telefono" type="tel" inputmode="numeric" autocomplete="off" maxlength="${LIMITES.telefonoEscrito}" placeholder="10 dígitos" value="${esc(p.telefono || "")}"></label>
       <div id="campos-pastel">
         <label class="campo"><span class="etiqueta">Producto del catálogo (opcional)</span>
           <select class="entrada" name="producto_id"><option value="">— Ninguno / personalizado —</option>${opcionesProducto}</select></label>
@@ -436,7 +448,7 @@ export async function formulario(ctx) {
         </div>
       </fieldset>
       <label class="campo" id="campo-direccion"><span class="etiqueta">Dirección</span>
-        <textarea class="entrada" name="direccion" maxlength="300" style="min-height:72px">${esc(p.direccion || "")}</textarea></label>
+        <textarea class="entrada" name="direccion" maxlength="${LIMITES.direccion.max}" style="min-height:72px">${esc(p.direccion || "")}</textarea></label>
       <div class="dos-col">
         <label class="campo"><span class="etiqueta">Total</span>
           <span class="con-prefijo"><span>$</span><input class="entrada" name="total" type="number" inputmode="decimal" min="0" step="0.01" value="${p.total ?? ""}"></span></label>
@@ -459,6 +471,7 @@ export async function formulario(ctx) {
     </form>`;
 
   const form = $("#form-pedido", ctx.main);
+  if (id) { firmarFotos(ctx.main); activarReferencias(ctx.main, () => p); }
   const borrador = vincularBorrador(form, `pedido:${id || "nuevo"}`);
   const piezas = () => { try { return JSON.parse(form.piezas_json ? form.piezas_json.value : "{}") || {}; } catch { return {}; } };
   const pintarPiezas = () => {
@@ -488,7 +501,14 @@ export async function formulario(ctx) {
     if (!b) return;
     const li = b.closest("[data-rebanada]");
     const sel = piezas();
-    sel[li.dataset.rebanada] = Math.max(0, Math.min(50, (sel[li.dataset.rebanada] || 0) + Number(b.dataset.pieza)));
+    const reb = listaRebanadas.find((x) => x.id === li.dataset.rebanada);
+    const tope = reb ? maxPiezas(reb) : LIMITES.cantidad;
+    const antes = sel[li.dataset.rebanada] || 0;
+    if (Number(b.dataset.pieza) > 0 && antes >= tope) {
+      toast(tope >= LIMITES.cantidad ? `Máximo ${LIMITES.cantidad} piezas por rebanada.` : `Solo quedan ${tope} en inventario.`, { error: true });
+      return;
+    }
+    sel[li.dataset.rebanada] = Math.max(0, Math.min(tope, antes + Number(b.dataset.pieza)));
     if (!sel[li.dataset.rebanada]) delete sel[li.dataset.rebanada];
     form.piezas_json.value = JSON.stringify(sel);
     form.piezas_json.dispatchEvent(new Event("change", { bubbles: true }));
@@ -514,7 +534,13 @@ export async function formulario(ctx) {
       caja.innerHTML = avisos.length ? `<div class="aviso ambar" role="status"><i class="fa fa-info-circle"></i><span>${avisos.map(esc).join(" ")} Puedes guardarlo de todos modos.</span></div>` : "";
     } catch { caja.innerHTML = ""; }
   };
-  form.addEventListener("input", actualizar);
+  form.addEventListener("input", (e) => {
+    if (e.target.name === "telefono") { // solo números, espacios, guiones, paréntesis y +52
+      const limpio = filtrarTelefono(e.target.value);
+      if (limpio !== e.target.value) e.target.value = limpio;
+    }
+    actualizar();
+  });
   form.addEventListener("change", (e) => { actualizar(); if (e.target.name === "fecha") revisarFecha(); });
   form.addEventListener("borrador-restaurado", () => { actualizar(); revisarFecha(); });
   actualizar();
@@ -526,20 +552,25 @@ export async function formulario(ctx) {
     const sel = piezas();
     const conPiezas = !esWeb && d.tipo === "rebanadas";
     const errores = {};
-    if (!d.cliente.trim()) errores.cliente = "Escribe el nombre del cliente.";
+    // Mismas reglas que el formulario del sitio (src/js/comun/validacion.mjs); el teléfono es opcional aquí
+    const nombre = validarNombre(d.cliente, { quien: "cliente" });
+    const tel = validarTelefono(d.telefono, { opcional: true });
+    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { valor: "", error: null };
+    if (nombre.error) errores.cliente = nombre.error;
+    if (tel.error) errores.telefono = tel.error;
     if (!d.fecha) errores.fecha = "Elige la fecha de entrega.";
-    if (d.telefono && !numeroWhatsApp(d.telefono)) errores.telefono = "Revisa el número: deben ser 10 dígitos.";
+    if (dir.error) errores.direccion = dir.error;
     if (d.total !== "" && Number(d.total) < 0) errores.total = "El total no puede ser negativo.";
     if (d.anticipo !== "" && d.total !== "" && Number(d.anticipo) > Number(d.total)) errores.anticipo = "El anticipo es mayor que el total.";
     if (!marcarErrores(form, errores)) return;
     if (conPiezas && !Object.keys(sel).length) { toast("Elige al menos una rebanada con +.", { error: true }); return; }
     const sumaPiezas = conPiezas ? listaRebanadas.reduce((s, r) => s + (sel[r.id] || 0) * Number(r.precio), 0) : 0;
     const fila = {
-      tipo: d.tipo, cliente: d.cliente.trim(), telefono: d.telefono.trim() || null, producto_id: conPiezas ? null : d.producto_id || null,
-      descripcion: d.descripcion.trim(), fecha: d.fecha, hora: d.hora || null, entrega: d.entrega,
-      direccion: d.entrega === "domicilio" ? d.direccion.trim() || null : null,
+      tipo: d.tipo, cliente: nombre.valor, telefono: tel.valor || null, producto_id: conPiezas ? null : d.producto_id || null,
+      descripcion: limpiarTexto(d.descripcion, { lineas: true }), fecha: d.fecha, hora: d.hora || null, entrega: d.entrega,
+      direccion: d.entrega === "domicilio" ? dir.valor || null : null,
       total: d.total === "" ? (conPiezas ? sumaPiezas : null) : Number(d.total), anticipo: d.anticipo === "" ? null : Number(d.anticipo),
-      estado: d.estado, notas: d.notas.trim() || null,
+      estado: d.estado, notas: limpiarTexto(d.notas, { lineas: true }) || null,
     };
     if (esWeb) delete fila.tipo;
     const boton = form.querySelector("button[type=submit]");

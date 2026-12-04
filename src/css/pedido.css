@@ -114,6 +114,11 @@
 .pedido-aviso a { color: var(--c-brand-dark); font-weight: 700; text-decoration: underline; }
 .pedido-turnstile { min-height: 65px; margin-bottom: 12px; }
 .pedido-error { background: #fbe9e7; color: #b3261e; border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 0.92rem; margin: 0 0 12px; }
+/* Error junto a cada campo y contador de caracteres */
+.pedido-error-campo { color: #b3261e; font-size: 0.86rem; font-weight: 600; margin: 6px 0 0; }
+.pedido-aviso + .pedido-error-campo { margin: -8px 0 14px; }
+.pedido-contador { display: block; text-align: right; font-size: 0.78rem; color: #5f6b7a; margin-top: 4px; }
+.pedido-opcion input[aria-invalid="true"] + span { border-color: #b3261e; }
 .pedido-enviar {
   width: 100%;
   min-height: 52px;
@@ -140,3 +145,9 @@
 .pedido-folio-etiqueta { margin: 4px 0 0; color: #5f6b7a; font-size: 0.9rem; }
 .pedido-folio { font-size: 2rem; font-weight: 800; letter-spacing: 1px; margin: 0 0 12px; }
 .pedido-confirmacion .pedido-alterno { color: var(--c-brand-dark); }
+/* Pastel con diseño del catálogo y/o fotos del cliente */
+.pedido-referencias { display: grid; gap: 8px; margin-top: 10px; }
+.pedido-referencia, .pedido-fotos { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9rem; flex-wrap: wrap; }
+.pedido-referencia img, .pedido-fotos img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--c-brand-border); background: var(--c-brand-white); }
+.pedido-referencia img { border-radius: 50%; }
+.pedido-fotos span { color: #5f6b7a; font-weight: 600; }

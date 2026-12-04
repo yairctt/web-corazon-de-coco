@@ -13,7 +13,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
 const dev = proyecto("dev");
 exigirDistDev(root, new URL(dev.url).hostname.split(".")[0]);
 const servicio = createClient(dev.url, dev.secret, { auth: { persistSession: false } });
-const MARCA = `[PRUEBA] p4 ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba Pedidos ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const DATOS_PAGO = "BANCO DE PRUEBA 0000";
 const tel = () => `288${crypto.randomInt(1000000, 9999999)}`;
 const hoyMx = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());

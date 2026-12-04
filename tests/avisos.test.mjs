@@ -23,7 +23,7 @@ const avisos = require("../api/_lib/avisos.js");
 const recordatorios = require("../api/recordatorios.js");
 const prueba = require("../api/avisos-prueba.js");
 
-const MARCA = `[PRUEBA] avisos ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba Avisos ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 let adminId, tokenAdmin, tokenComun, comunId;
 const enviados = [];
 const sendOriginal = webpush.sendNotification;

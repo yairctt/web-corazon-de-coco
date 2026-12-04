@@ -20,7 +20,7 @@ const HORARIO = {
   lunes: { abre: "08:00", cierra: "20:00" }, martes: { abre: "08:00", cierra: "20:00" }, miercoles: { abre: "08:00", cierra: "20:00" },
   jueves: { abre: "08:00", cierra: "20:00" }, viernes: { abre: "08:00", cierra: "20:00" }, sabado: null, domingo: { abre: "16:00", cierra: "20:00" },
 };
-const MARCA = `[PRUEBA] ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const sufijo = crypto.randomUUID().slice(0, 6);
 let ajustesOriginales, privadosOriginales;
 const rebs = {};

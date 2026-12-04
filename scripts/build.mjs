@@ -11,7 +11,7 @@ import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
 import {
   renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, paginaRedireccion,
-  catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml,
+  catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml, CATEGORIAS_PEDIR_DISENO,
 } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
@@ -331,6 +331,12 @@ for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
   const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
   salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
 }
+
+// Diseños que se pueden pedir desde /disenar?diseno=<categoria>/<slug> (nombre e imagen estable de 500 px).
+// /disenar lo descarga solo al cargar un diseño; el servidor vuelve a validar el diseño al crear el pedido.
+escribir(path.join(DIST, "datos", "disenos.json"), JSON.stringify(Object.fromEntries(catalogo
+  .filter((p) => CATEGORIAS_PEDIR_DISENO.has(p.catSlug))
+  .map((p) => [`${p.catSlug}/${p.slug}`, { n: p.nombre, f: p.imagenEstable }]))));
 
 // Una página estática por producto: /catalogo/<categoria>/<slug>
 for (const item of catalogo) {

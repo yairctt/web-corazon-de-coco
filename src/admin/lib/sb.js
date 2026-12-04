@@ -42,7 +42,21 @@ export function mensajeError(e) {
   switch (e.code) {
     case "23505": return "Ya existe uno con ese nombre o dirección. Usa otro.";
     case "23503": return "No se puede borrar porque otros datos dependen de él (por ejemplo, una categoría con productos).";
-    case "23514": return "Algún dato no es válido. Revisa los campos marcados.";
+    case "23514": { // reglas de los datos del pedido (CHECK de la base de datos)
+      const reglas = {
+        pedidos_cliente_valido: "Revisa el nombre del cliente: de 2 a 60 letras (puede llevar espacios, punto, guion o apóstrofo).",
+        pedidos_telefono_valido: "Revisa el teléfono: deben ser 10 dígitos.",
+        pedidos_direccion_valida: "Revisa la dirección: de 5 a 200 caracteres.",
+        pedidos_colonia_valida: "Revisa la colonia: de 2 a 60 caracteres.",
+        pedidos_notas_validas: "Las notas son muy largas (máximo 1000 caracteres).",
+        pedidos_cotizacion_textos: "La dedicatoria o los cambios del pastel no tienen un formato válido.",
+        pedido_items_cantidad_check: "Cada rebanada puede llevar de 1 a 20 piezas.",
+      };
+      const regla = Object.keys(reglas).find((k) => msg.includes(k));
+      if (!regla) return "Algún dato no es válido. Revisa los campos marcados.";
+      // Un pedido anterior a estas reglas puede fallar al cambiarle el estado: se explica cómo arreglarlo
+      return regla.startsWith("pedidos_") ? `${reglas[regla]} Si es un pedido anterior, ábrelo, corrige ese dato y guarda.` : reglas[regla];
+    }
     case "42501": return "Tu cuenta no tiene permiso para hacer esto.";
   }
   if (/Payload too large|exceeded the maximum allowed size/i.test(msg)) return "La foto es demasiado pesada. Intenta con otra.";

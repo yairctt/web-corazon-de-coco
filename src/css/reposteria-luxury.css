@@ -1085,7 +1085,7 @@ h1, h2,
   justify-content: center;
   flex: 1;
   text-decoration: none !important;
-  color: #7b8898;
+  color: #687586; /* antes #7b8898: contraste AA (4.5:1) sobre el fondo del dock */
   font-family: var(--font-base);
   font-size: 0.72rem;
   font-weight: 600;
@@ -1368,7 +1368,7 @@ body {
   padding-top: 22px;
   padding-bottom: 6px;
   margin-top: 28px;
-  color: #92a8bd;
+  color: #97acc0; /* antes #92a8bd: contraste AA (4.5:1) sobre el azul del pie */
   font-size: 0.86rem;
 }
 
@@ -2604,6 +2604,11 @@ picture.foto > img {
   gap: 10px;
 }
 
+/* "Pedir este diseño" solo en Pasteles: oculto aunque lleve .d-inline-flex (!important de Bootstrap) */
+.boutique-modal-actions > [hidden] {
+  display: none !important;
+}
+
 /* Botón secundario sobre fondo blanco: mismo estilo que .btn-outline-custom con borde de marca */
 .btn-outline-custom.btn-sobre-blanco {
   border-color: var(--c-brand-primary) !important;
@@ -2994,7 +2999,7 @@ picture.foto > img {
 .btn-pedir-cajita + .btn-pedir-cajita-wa { margin-top: 10px; }
 .btn-pedir-cajita-wa.secundario {
   background: var(--c-brand-white);
-  color: #128C4A !important;
+  color: #118446 !important; /* antes #128C4A: contraste AA (4.5:1) también sobre el fondo :hover */
   border: 2px solid #25D366;
   box-shadow: none;
   font-size: 0.95rem;
@@ -3084,6 +3089,8 @@ picture.foto > img {
 .seguimiento-detalles dd { margin: 2px 0 0; color: var(--c-brand-dark); font-weight: 600; }
 .seguimiento-lista { list-style: none; margin: 0; padding: 0; }
 .seguimiento-lista li { display: flex; justify-content: space-between; gap: 12px; }
+.seguimiento-diseno { display: inline-flex; align-items: center; gap: 10px; color: var(--c-brand-dark); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.seguimiento-diseno img { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; border: 2px solid var(--c-brand-border); }
 .seguimiento-wa {
   display: flex;
   align-items: center;
@@ -3097,3 +3104,245 @@ picture.foto > img {
   text-decoration: none !important;
   box-shadow: 0 6px 18px rgba(37, 211, 102, 0.35);
 }
+
+/* ==========================================================================
+   /disenar: DISEÑO DE REFERENCIA (catálogo) Y FOTOS DEL CLIENTE
+   ========================================================================== */
+.ref-diseno {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--c-brand-secondary);
+  border: 1.5px solid var(--c-brand-primary);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 25px;
+  color: var(--c-brand-dark);
+}
+
+.ref-diseno-foto {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #fff;
+  box-shadow: var(--shadow-brand-sm);
+  background: var(--c-brand-cream);
+}
+
+.ref-diseno-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ref-diseno-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ref-diseno-kicker {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-brand-dark-light);
+}
+
+.ref-diseno-aviso {
+  margin: 2px 0 4px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.ref-diseno-ver {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--c-brand-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ref-diseno-quitar,
+.ref-foto-quitar {
+  border: 1.5px solid var(--c-brand-dark);
+  background: #fff;
+  color: var(--c-brand-dark);
+  border-radius: 999px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ref-diseno-quitar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.88rem;
+}
+
+.ref-diseno-quitar:hover,
+.ref-foto-quitar:hover {
+  background: var(--c-brand-dark);
+  color: #fff;
+}
+
+.ref-ayuda {
+  font-size: 0.9rem;
+  color: #555;
+  margin: -6px 0 14px;
+}
+
+.ref-ayuda a {
+  color: var(--c-brand-dark);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ref-fotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.ref-foto {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid var(--c-brand-border);
+  background: var(--c-brand-cream);
+}
+
+.ref-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ref-foto-quitar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  box-shadow: var(--shadow-brand-sm);
+}
+
+.ref-foto.procesando::after {
+  content: "Preparando…";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+  background: rgba(252, 249, 245, 0.85);
+}
+
+.ref-foto-agregar {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  border: 2px dashed var(--c-brand-primary);
+  border-radius: 16px;
+  background: var(--c-brand-cream);
+  color: var(--c-brand-dark);
+  cursor: pointer;
+  margin: 0;
+  padding: 8px;
+  transition: all 0.25s ease;
+}
+
+.ref-foto-agregar:hover,
+.ref-foto-agregar:focus-within {
+  border-color: var(--c-brand-dark);
+  background: var(--c-brand-secondary);
+}
+
+.ref-foto-agregar .fa {
+  font-size: 1.5rem;
+}
+
+.ref-foto-agregar span {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.ref-foto-agregar small {
+  color: #666;
+  font-size: 0.75rem;
+}
+
+.ref-estado {
+  font-size: 0.85rem;
+  color: #555;
+  margin: 0 0 14px;
+  min-height: 1.2em;
+}
+
+.ref-estado.error {
+  color: #b3261e;
+  font-weight: 600;
+}
+
+/* Contador de caracteres y error junto al campo (cambios y dedicatoria) */
+.campo-contador {
+  display: block;
+  text-align: right;
+  font-size: 0.78rem;
+  color: #5f6b7a;
+  margin-top: 4px;
+}
+
+.campo-error {
+  margin: 4px 0 0;
+}
+
+#builderCambios[aria-invalid="true"],
+#builderDedicatoria[aria-invalid="true"] {
+  border-color: #b3261e;
+  outline: 2px solid #b3261e;
+}
+
+.ref-cambios-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+}
+
+@media (max-width: 575.98px) {
+  .ref-diseno {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 8px;
+    align-items: center;
+  }
+  .ref-diseno-foto {
+    width: 64px;
+    height: 64px;
+    grid-row: span 2;
+    align-self: start;
+  }
+  .ref-diseno-quitar {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+.ref-foto { margin: 0; }

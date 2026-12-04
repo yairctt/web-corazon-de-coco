@@ -4,6 +4,7 @@ import { sb, q, urlFoto } from "../lib/sb.js";
 import { $, esc, dinero, toast, esqueletos, errorConReintento, interruptor, abrirHoja, ocupado } from "../lib/ui.js";
 import { tarjetaPedido, activarEntregar, SELECT_PEDIDO } from "./pedidos.js";
 import { activarFlujo, marcarVistos } from "../lib/flujo.js";
+import { firmarFotos, activarReferencias } from "../lib/referencias.js";
 import { hojaCerrar } from "./ajustes.js";
 import { avisoHoy } from "./avisos.js";
 import { hoyMx, sumarDias, etiquetaLarga } from "../../js/comun/fechas.mjs";
@@ -63,12 +64,14 @@ export async function inicio(ctx) {
       if (!ctx.vigente()) return;
       $("#nuevos", ctx.main).hidden = !nuevos.length;
       $("#cuenta-nuevos", ctx.main).textContent = nuevos.length;
-      cajaNuevos.innerHTML = nuevos.map((p) => tarjetaPedido(p, { conFecha: true })).join("");
+      cajaNuevos.innerHTML = nuevos.map((p) => tarjetaPedido(p, { conFecha: true, conFotos: true })).join("");
+      firmarFotos(cajaNuevos);
       marcarVistos(nuevos);
       document.dispatchEvent(new CustomEvent("cdc:nuevos", { detail: nuevos.length }));
     } catch { /* si falla, la bandeja no aparece; el resto de "Hoy" sigue */ }
   };
   activarFlujo(cajaNuevos, (id) => nuevos.find((p) => p.id === id), () => { cargarNuevos(); cargarEntregas(); cargarRebanadas(); });
+  activarReferencias(cajaNuevos, (id) => nuevos.find((p) => p.id === id));
 
   // --- Rebanadas: "En el menú hoy" (interruptor: apagada = no aparece en el sitio) e inventario con − / +
   //     (ventas en tienda), que decide lo que ve el cliente: Disponible / ¡Últimas piezas! / Agotado

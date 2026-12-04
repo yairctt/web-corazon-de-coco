@@ -8,10 +8,10 @@ const MENSAJES = {
   origen: [403, "No se pudo enviar el pedido desde aquí."],
   datos_invalidos: [400, "Algún dato del pedido no es válido. Revisa el formulario."],
   // Datos del cliente
-  nombre_invalido: [422, "Escribe tu nombre.", "nombre"],
+  nombre_invalido: [422, "Revisa tu nombre: de 2 a 60 letras (puede llevar espacios, punto, guion o apóstrofo).", "nombre"],
   telefono_invalido: [422, "Revisa tu número de WhatsApp: deben ser 10 dígitos.", "telefono"],
   falta_aviso_privacidad: [422, "Para enviar tu pedido, acepta el aviso de privacidad.", "aviso_privacidad"],
-  notas_largas: [422, "Las notas son muy largas (máximo 500 caracteres).", "notas"],
+  notas_largas: [422, "Escribe tus notas en máximo 300 caracteres.", "notas"],
   // Fecha y horario
   fecha_invalida: [422, "Elige la fecha de tu pedido.", "fecha"],
   fecha_pasada: [409, "Esa fecha ya pasó. Elige otra.", "fecha"],
@@ -27,7 +27,7 @@ const MENSAJES = {
   // Entrega
   entrega_invalida: [422, "Elige cómo quieres recibir tu pedido.", "entrega"],
   sin_domicilio: [409, "Ese día no hay entrega a domicilio. Puedes pasar a recogerlo.", "entrega"],
-  direccion_invalida: [422, "Escribe la dirección de entrega.", "direccion"],
+  direccion_invalida: [422, "Escribe la dirección completa: calle, número y referencias.", "direccion"],
   zona_invalida: [409, "Elige tu colonia de la lista.", "zona_id"],
   colonia_invalida: [422, "Escribe el nombre de tu colonia.", "colonia"],
   // Productos
@@ -35,6 +35,9 @@ const MENSAJES = {
   sin_existencias: [409, "Ya no nos alcanzan las piezas de alguna rebanada. Ajusta las cantidades de tu bandeja."],
   tipo_invalido: [400, "Algún dato del pedido no es válido. Revisa el formulario."],
   cotizacion_invalida: [422, "Faltan los datos de tu pastel. Vuelve al diseñador y elige las opciones."],
+  dedicatoria_invalida: [422, "Revisa la dedicatoria: hasta 40 caracteres, con letras, números y signos básicos (sin emojis).", "dedicatoria"],
+  cambios_invalidos: [422, "Escribe los cambios en máximo 500 caracteres.", "cambios"],
+  fotos_invalidas: [409, "No encontramos tus fotos de referencia. Vuelve a tocar “Enviar pedido” o mándalas por WhatsApp."],
 };
 
 function mensajePedido(codigo) {
