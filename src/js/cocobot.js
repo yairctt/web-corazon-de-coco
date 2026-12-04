@@ -119,7 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
             msgDiv.innerHTML = formattedText;
             
             if (waKeywords.some(kw => lowerText.includes(kw))) {
-                const encodedMsg = encodeURIComponent("Hola Corazón de Coco, vengo del chat y me interesa hacer un pedido/cotización. (vía web - CocoBot)");
+                const encodedMsg = encodeURIComponent("¡Hola, Corazón de Coco! Vengo del chat de su página y me gustaría hacer un pedido o una cotización.");
                 const waLink = `https://wa.me/${whatsappNumber}?text=${encodedMsg}`;
                 msgDiv.innerHTML += `<br><a href="${waLink}" target="_blank" rel="noopener" class="cocobot-wa-btn" data-wa-origen="cocobot"><i class="fa fa-whatsapp"></i> Hablar por WhatsApp</a>`;
             }

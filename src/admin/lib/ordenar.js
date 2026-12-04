@@ -5,6 +5,7 @@
 import Sortable from "sortablejs";
 import { sb, q } from "./sb.js";
 import { toast, esc } from "./ui.js";
+import { registrarPendiente } from "./borradores.js";
 
 /** Controles de una fila; solo se ven en el modo "Cambiar orden". */
 export const asa = (nombre) => `
@@ -27,6 +28,14 @@ export function activarOrden(lista, { tabla, alCambiar }) {
   let original = [];
   let guardando = false;
   const filas = () => [...lista.children].filter((li) => li.dataset.id);
+  const cambio = () => !!sortable && filas().map((li) => li.dataset.id).join() !== original.join();
+  // "Guardar orden" solo se activa cuando el orden cambió; salir con cambios pregunta antes (app.js)
+  const revisarBoton = () => {
+    const b = barra.querySelector('[data-orden="guardar"]');
+    if (!b) return;
+    if (cambio()) b.removeAttribute("aria-disabled"); else b.setAttribute("aria-disabled", "true");
+  };
+  const quitarPendiente = registrarPendiente(cambio);
   const vivo = document.createElement("p");
   vivo.className = "sr-only";
   vivo.setAttribute("aria-live", "polite");
@@ -49,8 +58,10 @@ export function activarOrden(lista, { tabla, alCambiar }) {
       animation: 150, ghostClass: "fantasma", chosenClass: "arrastrando",
       delay: 150, delayOnTouchOnly: true, touchStartThreshold: 6, // distingue arrastrar de desplazar la pantalla
       filter: ".mover", preventOnFilter: false,
+      onEnd: revisarBoton,
     });
     pintarBarra(true);
+    revisarBoton();
     barra.querySelector('[data-orden="guardar"]').focus();
   };
 
@@ -81,6 +92,7 @@ export function activarOrden(lista, { tabla, alCambiar }) {
     if (actual.map((li) => li.dataset.id).join() === original.join() || !cambios.length) { terminar(); toast("El orden no cambió"); return; }
     guardando = true;
     boton.disabled = true;
+    boton.setAttribute("aria-busy", "true");
     try {
       // Uno por uno (no en paralelo): si algo falla, se sabe exactamente qué quedó guardado
       for (const c of cambios) {
@@ -94,6 +106,7 @@ export function activarOrden(lista, { tabla, alCambiar }) {
       toast(`${e.message} El orden no se guardó completo: vuelve a tocar “Guardar orden”.`, { error: true });
       boton.disabled = false;
     } finally {
+      boton.removeAttribute("aria-busy");
       guardando = false;
     }
   };
@@ -112,6 +125,7 @@ export function activarOrden(lista, { tabla, alCambiar }) {
     if (!otro) return;
     if (b.dataset.mover === "-1") otro.before(li); else otro.after(li);
     b.focus();
+    revisarBoton();
     const pos = filas().indexOf(li) + 1;
     vivo.textContent = `Posición ${pos} de ${filas().length}`;
   };
@@ -122,6 +136,7 @@ export function activarOrden(lista, { tabla, alCambiar }) {
   return () => {
     // Al salir con cambios sin guardar, se descartan (nunca se guardan solos)
     if (sortable) sortable.destroy();
+    quitarPendiente();
     barra.removeEventListener("click", clic);
     lista.removeEventListener("click", mover);
   };

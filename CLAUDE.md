@@ -53,6 +53,8 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
 - **Git:** una rama por fase (desde `main`), commits por tema en español, **sin push ni merge sin permiso**.
 - **Por bloques:** al terminar cada bloque grande, parar con un resumen corto (hecho / pendiente / qué se necesita).
 - **Auditorías:** Lighthouse con `--runs=1` y solo en las páginas afectadas.
+- **Ahorro de tokens:** sin capturas ni Lighthouse salvo que se pidan; pruebas solo de lo que cambió y suite completa
+  una vez al final; resúmenes cortos.
 - **Si una herramienta falla dos veces, avisar** en vez de seguir intentando.
 - **GA4 bloqueado en pruebas:** abortar `google-analytics.com`, `analytics.google.com`, `google.com/(g|ccm)/collect`
   y `googletagmanager.com/(g|td)/` en Playwright y Lighthouse (una vez se colaron visitas reales).
@@ -85,6 +87,10 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
   La CSP del sitio se genera en el build (meta) y la del panel en `scripts/lib/panel.mjs`.
 - **Panel:** orden solo con “Cambiar orden → Guardar orden”; borradores en el teléfono; mensajes sin tecnicismos;
   botones de 44 px como mínimo; “Ocultar” antes que “Borrar”.
+- **Botones según el estado del formulario:** apagados con `aria-disabled` (nunca `disabled`, salvo mientras envían)
+  y se pueden tocar: enfocan lo pendiente. Sitio: `src/js/comun/boton-estado.mjs` (“Completa: …”, spinner).
+  Panel: `vincularBorrador(form, clave, { validar })` / `controlarBoton()` (Guardar solo con cambios válidos; aviso de
+  cambios sin guardar al cambiar de pantalla). En Playwright, tocar un botón apagado requiere `{ force: true }`.
 - **Validación:** las reglas de lo que escribe el cliente viven en `src/js/comun/validacion.mjs` (sitio, panel y `/api`)
   y se repiten en SQL (funciones `*_valido()` / `*_valida()` en CHECK y en `crear_pedido_web()`); cambiar las dos.
 - **Íconos:** `<i class="fa fa-x"></i>` siempre literal (nunca `class="fa ${…}"` ni clases `fa` desde JS); el build

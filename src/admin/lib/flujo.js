@@ -7,7 +7,7 @@
 // Si el cliente dejó su correo, la casilla "Avisar por correo" (marcada) manda además el correo de ese estado
 // con /api/correo. El estado se guarda primero: si el correo falla, el estado queda guardado y la hoja lo indica.
 import { sb, q } from "./sb.js";
-import { esc, dinero, fechaAmigable, numeroWhatsApp, toast, abrirHoja, ocupado, marcarErrores } from "./ui.js";
+import { esc, dinero, fechaAmigable, numeroWhatsApp, toast, abrirHoja, ocupado, marcarErrores, controlarBoton } from "./ui.js";
 import { limpiarTexto } from "../../js/comun/validacion.mjs";
 
 export const PLANTILLAS_BASE = {
@@ -195,6 +195,12 @@ export async function ejecutarAccion(p, accion) {
       if (form.mensaje && !editado) form.mensaje.value = textoMensaje(accion.plantilla, p, cfg, extra());
     };
     form.addEventListener("input", (e) => { if (e.target.name === "mensaje") editado = true; else actualizarMensaje(); });
+    controlarBoton(form, {
+      validar: (d) => ({
+        ...(accion.pide === "total" && !(d.total !== "" && Number(d.total) > 0) ? { total: "Escribe el total del pastel." } : {}),
+        ...(accion.pide === "anticipo" && !(d.anticipo !== "" && Number(d.anticipo) >= 0) ? { anticipo: "Escribe cuánto recibiste." } : {}),
+      }),
+    });
     actualizarMensaje();
     (form.total || form.anticipo || form.motivo || form.querySelector("[type=submit]")).focus();
     hoja.querySelector('[data-r="no"]').addEventListener("click", () => cerrar());

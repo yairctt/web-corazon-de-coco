@@ -198,7 +198,8 @@ export function validarPedido(d) {
   datos.nombre = poner("nombre", validarNombre(d.nombre));
   datos.telefono = poner("telefono", validarTelefono(d.telefono));
   datos.correo = poner("correo", validarCorreo(d.correo)) || undefined;
-  datos.notas = poner("notas", validarNotas(d.notas)) || undefined;
+  // Pastel: las notas son las "Indicaciones de entrega" y solo existen con entrega a domicilio
+  datos.notas = d.tipo === "pastel" && datos.entrega !== "domicilio" ? undefined : poner("notas", validarNotas(d.notas)) || undefined;
   if (d.tipo === "pastel") {
     const c = d.cotizacion && typeof d.cotizacion === "object" && !Array.isArray(d.cotizacion) ? d.cotizacion : null;
     if (!c) errores.cotizacion = "Faltan los datos de tu pastel. Vuelve al diseñador y elige las opciones.";

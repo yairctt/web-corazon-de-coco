@@ -120,12 +120,13 @@ export function confirmar({ titulo, texto = "", si = "Sí", no = "Cancelar", pel
   });
 }
 
-/** Marca un botón como ocupado mientras corre la promesa. */
+/** Marca un botón como ocupado (spinner, sin doble envío) mientras corre la promesa. */
 export async function ocupado(boton, fn) {
   if (!boton) return fn();
   const texto = boton.innerHTML;
   boton.setAttribute("aria-busy", "true");
   boton.disabled = true;
+  boton.innerHTML = `<i class="fa fa-spinner girando" aria-hidden="true"></i> ${esc(boton.textContent.trim())}`;
   try { return await fn(); } finally {
     boton.removeAttribute("aria-busy");
     boton.disabled = false;
@@ -180,6 +181,42 @@ export function marcarErrores(form, errores) {
     (primero && (primero.focus ? primero : primero[0]))?.focus();
   }
   return claves.length === 0;
+}
+
+/**
+ * Botón principal de un formulario según su estado: activo solo si hay cambios (hayCambios()) y los campos son
+ * válidos (validar(datos) -> { campo: mensaje }). Desactivado lleva aria-disabled (se puede tocar: enfoca el primer
+ * campo por corregir o avisa que no hay cambios). Guardando (ocupado) no admite otro envío.
+ * El submit se revisa en fase de captura, antes que el de la pantalla. Devuelve { revisar, errores }.
+ */
+export function controlarBoton(form, { boton = form.querySelector("[type=submit]"), validar = () => ({}), hayCambios = () => true } = {}) {
+  const errores = () => { try { return validar(leerFormulario(form)) || {}; } catch { return {}; } };
+  const revisar = () => {
+    if (!boton) return;
+    if (hayCambios() && !Object.keys(errores()).length) boton.removeAttribute("aria-disabled");
+    else boton.setAttribute("aria-disabled", "true");
+  };
+  form.addEventListener("input", revisar);
+  form.addEventListener("change", revisar);
+  form.addEventListener("submit", (e) => {
+    if (!boton) return;
+    const guardando = boton.disabled || boton.getAttribute("aria-busy") === "true";
+    const errs = errores();
+    const cambios = hayCambios();
+    if (!guardando && cambios && !Object.keys(errs).length) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (guardando) return;
+    if (Object.keys(errs).length) {
+      marcarErrores(form, errs);
+      const campo = form.elements[Object.keys(errs)[0]];
+      const visible = campo && (campo.length && !campo.tagName ? campo[0] : campo).offsetParent !== null;
+      if (!visible) toast(Object.values(errs)[0], { error: true });
+    } else if (!cambios) toast("Todavía no hay cambios por guardar.");
+    revisar();
+  }, true);
+  revisar();
+  return { revisar, errores };
 }
 
 /** Interruptor accesible (checkbox con aspecto de switch). */

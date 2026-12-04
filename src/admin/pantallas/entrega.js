@@ -1,7 +1,7 @@
 // Zonas de entrega a domicilio: colonias con su costo de envío. En el sitio solo aparecen las activas;
 // el cliente también puede elegir "Mi colonia no está" (envío por cotizar).
 import { sb, q } from "../lib/sb.js";
-import { $, esc, dinero, toast, confirmar, abrirHoja, ocupado, esqueletos, errorConReintento, marcarErrores, interruptor } from "../lib/ui.js";
+import { $, esc, dinero, toast, confirmar, abrirHoja, ocupado, esqueletos, errorConReintento, marcarErrores, interruptor, controlarBoton } from "../lib/ui.js";
 
 export async function zonas(ctx) {
   ctx.titulo("Zonas de entrega");
@@ -70,6 +70,9 @@ function hojaZona(z, filas) {
         </div>
       </form>`, { etiqueta: z ? "Editar colonia" : "Nueva colonia", alCerrar: (v) => resolver(v === true) });
     const form = hoja.querySelector("form");
+    const inicial = JSON.stringify([form.nombre.value, form.costo.value]);
+    const validar = (d) => ({ ...(!d.nombre.trim() ? { nombre: "Escribe el nombre de la colonia." } : {}), ...(!(d.costo === "" || Number(d.costo) >= 0) ? { costo: "Escribe un costo de 0 o más." } : {}) });
+    controlarBoton(form, { validar, hayCambios: () => !z || JSON.stringify([form.nombre.value, form.costo.value]) !== inicial });
     form.nombre.focus();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();

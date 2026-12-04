@@ -56,7 +56,7 @@ async function llenarYEnviar({ domicilio }) {
   await p.fill('input[name="nombre"]', `${MARCA} Cliente`);
   await p.fill('input[name="telefono"]', telefono());
   // Sin aceptar el aviso no se envía
-  await p.click("#pedidoEnviar");
+  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator("#pedidoError-aviso_privacidad").waitFor();
   ok((await p.textContent("#pedidoError-aviso_privacidad")).includes("aviso de privacidad"), "sin aceptar el aviso de privacidad no se envía (mensaje junto a la casilla)");
   await p.check('input[name="aviso_privacidad"]');
@@ -67,7 +67,7 @@ async function llenarYEnviar({ domicilio }) {
     await p.waitForTimeout(500);
   }
   await shot(`formulario-${domicilio ? "domicilio" : "recoger"}`);
-  await p.click("#pedidoEnviar");
+  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-folio").waitFor({ timeout: 20000 });
   return (await p.textContent(".pedido-folio")).trim();
 }
@@ -134,7 +134,7 @@ try {
   await p.click('.builder-tamano-card[data-tamano="grande"]');
   await p.locator("#btnEnviarPedidoPastel").scrollIntoViewIfNeeded();
   await shot("cotizador-botones");
-  await p.click("#btnEnviarPedidoPastel");
+  await p.click("#btnEnviarPedidoPastel", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-fecha-fija").waitFor({ timeout: 15000 });
   await p.locator('#pedidoFranjas input[name="franja"]').first().waitFor();
   ok((await p.textContent(".pedido-resumen-pastel")).includes("Grande"), "el formulario muestra el pastel elegido");

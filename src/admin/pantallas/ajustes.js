@@ -1,6 +1,6 @@
 // Ajustes del negocio (una sola fila). Todo se ve al instante en el sitio, sin publicar.
 import { sb, q } from "../lib/sb.js";
-import { $, $$, esc, toast, abrirHoja, ocupado, esqueletos, errorConReintento, leerFormulario, marcarErrores, interruptor } from "../lib/ui.js";
+import { $, $$, esc, toast, abrirHoja, ocupado, esqueletos, errorConReintento, leerFormulario, marcarErrores, interruptor, controlarBoton } from "../lib/ui.js";
 import { vincularBorrador } from "../lib/borradores.js";
 import { textoTopbar } from "../../js/comun/sitio.mjs";
 import { hoyMx } from "../../js/comun/fechas.mjs";
@@ -47,6 +47,7 @@ export function hojaCerrar(ajustes) {
     });
     const form = hoja.querySelector("form");
     if (form) {
+      controlarBoton(form);
       form.cerrado_mensaje.focus();
       form.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -193,7 +194,27 @@ export async function formulario(ctx) {
     form.precios_json.value = JSON.stringify(filas);
   };
   sincronizarPrecios();
-  const borrador = vincularBorrador(form, "ajustes");
+  // Reglas de los campos (también deciden si "Guardar ajustes" está activo)
+  const validar = (d) => {
+    const errores = {};
+    const dias = Number(d.dias_anticipacion);
+    if (!Number.isInteger(dias) || dias < 0 || dias > 60) errores.dias_anticipacion = "Entre 0 y 60 días.";
+    if (d.capacidad_por_dia !== "" && !(Number.isInteger(Number(d.capacidad_por_dia)) && Number(d.capacidad_por_dia) > 0)) errores.capacidad_por_dia = "Un número mayor que 0, o vacío.";
+    if (!/^[0-9]{10,15}$/.test(String(d.whatsapp || "").replace(/\D/g, ""))) errores.whatsapp = "Revisa el número (10 a 15 dígitos).";
+    for (const [k, t] of DIAS) {
+      if (d[`abierto_${k}`] && (!d[`abre_${k}`] || !d[`cierra_${k}`] || d[`abre_${k}`] >= d[`cierra_${k}`])) errores[`cierra_${k}`] = `${t}: la hora de cierre debe ser después de la de apertura.`;
+    }
+    let filas = [];
+    try { filas = JSON.parse(d.precios_json || "[]"); } catch { /* nada */ }
+    for (const [tam, valor] of filas) {
+      if (!tam && valor === "") continue;
+      if (!tam || valor === "" || Number(valor) < 0) { errores.precios_json = "Cada tamaño necesita nombre y precio."; break; }
+    }
+    const porcentaje = Number(d.anticipo_porcentaje);
+    if (!Number.isInteger(porcentaje) || porcentaje < 0 || porcentaje > 100) errores.anticipo_porcentaje = "Un porcentaje de 0 a 100.";
+    return errores;
+  };
+  const borrador = vincularBorrador(form, "ajustes", { validar });
   if (form.precios_json.value) {
     try {
       const filas = JSON.parse(form.precios_json.value);
@@ -223,29 +244,16 @@ export async function formulario(ctx) {
     e.preventDefault();
     sincronizarPrecios();
     const d = leerFormulario(form);
-    const errores = {};
-    const dias = Number(d.dias_anticipacion);
-    if (!Number.isInteger(dias) || dias < 0 || dias > 60) errores.dias_anticipacion = "Entre 0 y 60 días.";
-    if (d.capacidad_por_dia !== "" && !(Number.isInteger(Number(d.capacidad_por_dia)) && Number(d.capacidad_por_dia) > 0)) errores.capacidad_por_dia = "Un número mayor que 0, o vacío.";
-    const wa = d.whatsapp.replace(/\D/g, "");
-    if (!/^[0-9]{10,15}$/.test(wa)) errores.whatsapp = "Revisa el número (10 a 15 dígitos).";
-    const horario = {};
-    for (const [k, t] of DIAS) {
-      if (!d[`abierto_${k}`]) { horario[k] = null; continue; }
-      if (!d[`abre_${k}`] || !d[`cierra_${k}`] || d[`abre_${k}`] >= d[`cierra_${k}`]) errores[`cierra_${k}`] = `${t}: la hora de cierre debe ser después de la de apertura.`;
-      horario[k] = { abre: d[`abre_${k}`], cierra: d[`cierra_${k}`] };
-    }
-    const precios = {};
-    for (const [tam, valor] of JSON.parse(d.precios_json || "[]")) {
-      if (!tam && valor === "") continue;
-      if (!tam || valor === "" || Number(valor) < 0) { errores.precios_json = "Cada tamaño necesita nombre y precio."; break; }
-      precios[tam] = Number(valor);
-    }
+    const errores = validar(d);
     if (errores.precios_json) toast(errores.precios_json, { error: true });
     if (!marcarErrores(form, errores)) return;
+    const dias = Number(d.dias_anticipacion);
+    const wa = d.whatsapp.replace(/\D/g, "");
+    const horario = {};
+    for (const [k] of DIAS) horario[k] = d[`abierto_${k}`] ? { abre: d[`abre_${k}`], cierra: d[`cierra_${k}`] } : null;
+    const precios = {};
+    for (const [tam, valor] of JSON.parse(d.precios_json || "[]")) if (tam) precios[tam] = Number(valor);
     const porcentaje = Number(d.anticipo_porcentaje);
-    if (!Number.isInteger(porcentaje) || porcentaje < 0 || porcentaje > 100) errores.anticipo_porcentaje = "Un porcentaje de 0 a 100.";
-    if (!marcarErrores(form, errores)) return;
     const metodos = [...(d.metodos_pago || []), ...d.otros_metodos.split(",").map((m) => m.trim()).filter(Boolean)];
     const fila = {
       aviso_topbar: d.aviso_topbar.trim(),

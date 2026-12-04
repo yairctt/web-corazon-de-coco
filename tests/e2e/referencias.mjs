@@ -92,7 +92,7 @@ async function llenarYEnviar() {
   await p.fill('input[name="telefono"]', telefono());
   await p.check('input[name="aviso_privacidad"]');
   await esperar(() => p.locator('#pedidoTurnstile input[name="cf-turnstile-response"]').evaluateAll((els) => els.some((e) => e.value)), 30000);
-  await p.click("#pedidoEnviar");
+  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-folio").waitFor({ timeout: 45000 });
   return (await p.textContent(".pedido-folio")).trim();
 }
@@ -145,7 +145,7 @@ try {
 
   // ---------------------------------------------------------------- Enviar con fotos
   await calendarioListo();
-  await p.click("#btnEnviarPedidoPastel");
+  await p.click("#btnEnviarPedidoPastel", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-fecha-fija").waitFor({ timeout: 15000 });
   ok((await p.textContent(".pedido-referencias")).includes(`Basado en: ${nombre}`) && (await p.locator(".pedido-fotos img").count()) === 2, "el formulario muestra el diseño y las 2 fotos");
   const antes = pedidas.length;
@@ -200,7 +200,7 @@ try {
   await p.click('[data-accion="precargar-diseno"][data-ref="pasteles/pastel-con-rosas"]');
   await p.locator("#referenciaDiseno:not([hidden])").waitFor();
   await calendarioListo();
-  await p.click("#btnEnviarPedidoPastel");
+  await p.click("#btnEnviarPedidoPastel", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-fecha-fija").waitFor({ timeout: 15000 });
   folioInspiracion = await llenarYEnviar();
   const { data: pi } = await servicio.from("pedidos").select("diseno, fotos_cliente").eq("folio", folioInspiracion).single();
