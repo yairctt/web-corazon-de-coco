@@ -5,8 +5,8 @@ horarios. No necesitas saber nada técnico.
 
 **Dirección:** www.corazondcoco.com/admin
 
-> **Consejo:** en el iPhone, abre la dirección en Safari, toca **Compartir** y luego **Agregar a inicio**.
-> Así el panel queda como una app más en tu pantalla.
+> **Consejo:** en el iPhone, abre la dirección en Safari, toca **Compartir** y luego **Agregar a pantalla de inicio**.
+> Así el panel queda como una app más (“Mi panel”) y puedes recibir avisos de pedidos nuevos (ver la sección 9).
 
 ---
 
@@ -30,9 +30,70 @@ tenías. Lo que escribes se va guardando en el teléfono, así que tampoco se pi
 
 Es lo primero que ves al entrar.
 
-- **Rebanadas de hoy:** cada rebanada tiene un interruptor.
-  - Verde = **Disponible**. Apagado = **Agotado por hoy**.
-  - El sitio cambia al instante. Si te equivocaste, toca **Deshacer** en el aviso.
+### Pedidos nuevos (desde la web)
+
+<img src="docs/guia/18-pedidos-nuevos.jpg" width="260" alt="Pedidos nuevos"> <img src="docs/guia/19-aceptar-pedido.jpg" width="260" alt="Aceptar un pedido">
+
+Cuando alguien hace un pedido en el sitio, aparece arriba en **Pedidos nuevos** (y un número rojo en el menú de abajo).
+
+- **Rebanadas:** toca **Aceptar**. Aparece el mensaje para el cliente con su folio; toca **Aceptar** y luego
+  **Enviar por WhatsApp**. Las piezas ya se descontaron del inventario.
+- **Pastel:** toca **Aceptar** y escribe el **total**. El panel calcula el **anticipo** (el porcentaje que elegiste en
+  Ajustes) y arma el mensaje con tus datos de pago. El día queda apartado 24 horas; si no lo aceptas, se libera solo.
+- **No aceptar:** escribe el motivo si quieres (va en el mensaje). Las rebanadas regresan al inventario.
+- El mensaje siempre se puede cambiar antes de enviarlo.
+
+### Avisar por correo
+
+<img src="docs/guia/26-avisar-correo.jpg" width="260" alt="Casilla Avisar por correo">
+
+Si el cliente dejó su correo al hacer el pedido (es opcional), al **Aceptar**, marcar **Anticipo recibido**, **Listo**,
+**Cancelar** o **No aceptar** verás la casilla **Avisar por correo**, ya marcada. Déjala así y el cliente recibe un
+correo con su folio y el enlace para ver su pedido:
+
+- **Aceptar** (rebanadas): el total. **Aceptar** (pastel): el total, el anticipo y tus datos de pago.
+  **Anticipo recibido**: el anticipo y lo que falta por pagar.
+- **Listo:** “ya puedes pasar por él” o, si es a domicilio, “va en camino”.
+- **Cancelar** o **No aceptar:** el motivo, si lo escribiste.
+
+Si no quieres mandarlo, quítale la palomita. El correo nunca lleva fotos. Si el correo no se pudo mandar, el cambio
+de estado **sí se guarda** y el panel te avisa: en ese caso, avísale por WhatsApp. Al hacer un pedido el cliente
+también recibe un correo de **“Recibimos tu pedido”**.
+
+### Pasteles con diseño del catálogo o fotos del cliente
+
+<img src="docs/guia/24-fotos-cliente.jpg" width="260" alt="Pedido con diseño del catálogo y fotos del cliente"> <img src="docs/guia/25-visor-foto.jpg" width="260" alt="Ver una foto en grande y descargarla">
+
+En el sitio, los pasteles del catálogo tienen el botón **Pedir este diseño**, y en **Diseñar** el cliente puede subir
+hasta **3 fotos** del pastel que le gustó y escribir **qué cambios quiere**.
+
+- La tarjeta del pedido dice **Basado en el diseño …** (tócalo para ver ese diseño en el catálogo) y muestra las
+  **fotos que mandó el cliente** en grande. En **Cambios** ves lo que pidió diferente.
+- **Toca una foto** para verla completa. Con las flechas pasas a la siguiente y con **Descargar** la guardas en tu
+  teléfono (en el iPhone elige **Guardar imagen**).
+- Las fotos son **privadas**: solo se ven aquí, con tu sesión. El cliente no las ve en su enlace de seguimiento (solo
+  ve el diseño del catálogo). Si la foto ya no carga, sal del pedido y vuelve a entrar.
+- Si el cliente sube fotos pero no termina su pedido, se borran solas en 24 horas. Las de los pedidos se borran junto
+  con sus datos a los 12 meses.
+
+Después, desde el pedido (toca el nombre del cliente) avanzas con un toque: **Anticipo recibido**, **En preparación**,
+**Listo** y **Entregado**. Cada paso te ofrece el mensaje para avisarle al cliente. El cliente ve los mismos pasos en
+su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
+
+### Rebanadas e inventario
+
+<img src="docs/guia/20-inventario.jpg" width="390" alt="Inventario de una rebanada">
+
+- **Interruptor = En el menú hoy:** encendido, la rebanada sale en el sitio. Apagado, **no aparece** en el sitio y
+  nadie la puede pedir (en el panel dice *Fuera del menú*). Úsalo para las que hoy no hiciste. Si te equivocaste, toca
+  **Deshacer**.
+- **Piezas (opcional):** toca **Contar** o el número para escribir cuántas hay. Con **−** descuentas cada venta en
+  tienda y con **+** sumas. Los pedidos de la web se descuentan solos.
+- Las piezas solo deciden lo que ve el cliente de las que están en el menú: **Disponible**, **¡Últimas piezas!**
+  (2 o menos) o **Agotado** (0). En el sitio nunca se ve el número.
+- Si prefieres que las agotadas desaparezcan del sitio, enciende **Ajustes → Ocultar rebanadas agotadas**.
+- Si ninguna rebanada queda a la vista, el sitio invita a pedir un pastel por encargo.
+- Para dejar de contar una rebanada, toca el número y luego **Dejar de contar**.
 - **Entregas de hoy y mañana:** toca **Entregado** cuando el cliente se lleve su pedido. El botón **WhatsApp** abre
   la conversación con el cliente.
 - **Accesos rápidos:** nuevo pedido, bloquear una fecha, cerrar temporalmente, nueva rebanada, promociones y ajustes.
@@ -44,15 +105,20 @@ Es lo primero que ves al entrar.
 <img src="docs/guia/05-pedidos.jpg" width="260" alt="Lista de pedidos"> <img src="docs/guia/04-pedido-nuevo.jpg" width="260" alt="Nuevo pedido">
 
 - Arriba ves el **total del mes** (sin contar cancelados). Solo lo ves tú.
-- Filtros: **Próximos**, **Hoy**, **Pasados** y **Todos**.
+- Filtros: **Nuevos** (pedidos de la web por revisar), **Próximos**, **Hoy**, **Pasados** y **Todos**.
 - **Nuevo pedido:** toca el botón rosa *Nuevo pedido*.
-  1. Escribe el nombre del cliente (obligatorio) y su WhatsApp (10 dígitos).
+  1. Elige **Pastel u otro** o **Rebanadas** (con − y + eliges las piezas; se descuentan del inventario).
+     Escribe el nombre del cliente (obligatorio, solo letras) y su WhatsApp (10 dígitos; puedes escribirlo con
+     espacios o +52). Si te lo da, escribe también su correo (opcional). Si algo no está bien, el panel te dice qué corregir debajo de ese campo, sin borrar lo escrito.
   2. Elige la fecha (obligatoria) y, si quieres, la hora.
   3. Elige **Recoge en tienda** o **A domicilio** (te pide la dirección).
   4. Escribe el total y el anticipo: el panel te dice cuánto falta por cobrar.
   5. Toca **Guardar**.
 - Si ese día ya tienes muchos pedidos o está bloqueado, el panel te avisa (puedes guardarlo de todos modos).
 - Si un cliente cancela, cambia el **Estado** a *Cancelado* en vez de borrar el pedido: así queda en tu historial.
+  Si el pedido tiene correo, al cambiar el estado aparece **Avisar por correo** (ya marcada).
+- Si al cambiar un pedido antiguo te sale *“Si es un pedido anterior, ábrelo, corrige ese dato y guarda”*, abre el
+  pedido, corrige el nombre, teléfono o dirección que te indica y toca **Guardar**.
 
 ### Calendario y fechas bloqueadas
 
@@ -62,7 +128,9 @@ Es lo primero que ves al entrar.
 - Toca un día para ver sus pedidos.
 - **Bloquear día:** ese día ya no se puede elegir en el cotizador del sitio (por ejemplo, vacaciones). Los pedidos que
   ya tienes no cambian. Para quitarlo, toca **Desbloquear**.
-- Los días en azul ya llegaron a tu límite de pedidos por día (lo eliges en Ajustes).
+- **Sin domicilio:** ese día el sitio solo ofrece “Paso a recogerlo” (por ejemplo, si no hay quien reparta).
+  Para quitarlo, toca **Volver a entregar a domicilio**.
+- Los días en azul ya llegaron a tu límite de pasteles por día (lo eliges en Ajustes).
 
 ---
 
@@ -71,7 +139,9 @@ Es lo primero que ves al entrar.
 <img src="docs/guia/07-rebanadas.jpg" width="260" alt="Lista de rebanadas"> <img src="docs/guia/09-editar-rebanada.jpg" width="260" alt="Editar rebanada">
 
 - Toca una rebanada para cambiar su foto, nombre, descripción, precio o etiqueta (por ejemplo *Más vendido*).
-- **Mostrar en el sitio:** apágalo si por un tiempo no la vas a hacer (mejor que borrarla).
+- **En el menú hoy:** lo mismo que el interruptor de *Hoy*.
+- **Rebanada activa:** apágala si por una temporada no la vas a hacer (mejor que borrarla): deja de salir en *Hoy* y
+  en el sitio, pero se queda guardada.
 - **Nueva rebanada:** botón rosa abajo. Necesita foto.
 - Todo se ve **al instante** en el sitio.
 
@@ -136,6 +206,8 @@ Todo se ve al instante en el sitio:
 - **Aviso de la barra superior:** el mensaje que se ve arriba en todas las páginas.
 - **Cerrado temporalmente:** el sitio avisa que no estás tomando pedidos y el cotizador no deja elegir fechas hasta tu
   regreso. También está en *Hoy → Cerrar temporalmente*. Para volver, toca **Volver a abrir**.
+- **Ocultar rebanadas agotadas:** apagada, las que llegan a 0 piezas salen como *Agotado*; encendida, desaparecen del
+  sitio hasta que sumes piezas.
 - **Días de anticipación** y **pedidos por día** (déjalo vacío si no quieres límite).
 - **Horario** de cada día (los días cerrados no aparecen en la página de contacto).
 - **Zona de entrega**, **métodos de pago**, **precios “desde”** y el **WhatsApp** del negocio.
@@ -159,10 +231,30 @@ En **Más → Respaldos y fotos**:
 
 ---
 
+## 9. Pedidos web: entrega, mensajes y avisos
+
+<img src="docs/guia/21-zonas.jpg" width="260" alt="Zonas de entrega"> <img src="docs/guia/22-mensajes.jpg" width="260" alt="Mensajes y pagos"> <img src="docs/guia/23-avisos-iphone.jpg" width="260" alt="Avisos en el iPhone">
+
+- **Ajustes → Pedidos desde la web:** entrega a domicilio (encendida o apagada), hasta qué hora se aceptan rebanadas
+  para hoy y el porcentaje de anticipo de los pasteles.
+- **Más → Zonas de entrega:** las colonias a las que llevas pedidos y su costo de envío. Apaga una para que no
+  aparezca en el sitio. Si el cliente elige “Mi colonia no está”, el envío queda por confirmar.
+- **Más → Mensajes y pagos:** tus datos para el anticipo (se mandan por WhatsApp y, si el cliente dejó su correo, en el
+  correo de pastel aceptado; nunca aparecen en el sitio) y
+  los mensajes de cada paso. Las palabras entre llaves, como {nombre} o {folio}, se llenan solas.
+- **Más → Avisos en este teléfono:** recibe una notificación cuando llega un pedido y un recordatorio si pasan
+  2 horas sin revisarlo. En el iPhone primero agrega el panel a la pantalla de inicio (Safari → **Compartir** →
+  **Agregar a pantalla de inicio**), ábrelo desde el ícono **Mi panel** y toca **Activar avisos**. Con **Probar aviso**
+  compruebas que llegan. Además, cada pedido nuevo te llega por correo.
+
+---
+
 ## Si algo no funciona
 
 - **“Sin conexión”:** revisa tu internet y vuelve a intentar. Lo que escribiste sigue ahí.
 - **“No se pudo publicar”:** tus cambios están guardados. Toca **Intentar de nuevo** en unos minutos.
 - **Recuperamos lo que estabas escribiendo:** el panel guardó un borrador. Revísalo y toca **Guardar**, o
   **Descartar** si ya no lo quieres.
+- **No me llegan los avisos en el iPhone:** abre el panel desde el ícono **Mi panel** (no desde Safari) y revisa en
+  Ajustes del iPhone → Notificaciones → Mi panel que estén permitidas. Luego toca **Probar aviso**.
 - Para salir del panel: **Más → Cerrar sesión**.

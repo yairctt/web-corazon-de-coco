@@ -4,14 +4,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { createRequire } from "node:module";
 import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
-import { SITE, CSS_FILES, JS_COMUNES, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
+import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
 import {
   renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, paginaRedireccion,
-  catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml,
+  catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml, CATEGORIAS_PEDIR_DISENO,
 } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
@@ -20,7 +21,7 @@ import { construirPanel } from "./lib/panel.mjs";
 import { lineasHorario } from "../src/js/comun/horario.mjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
-  htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles,
 } from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
@@ -92,12 +93,23 @@ function borrarSobrantes() {
 fs.mkdirSync(DIST, { recursive: true });
 copiarDir(path.join(ROOT, "public"), DIST);
 
+// Logo de los correos: PNG 2x en ruta fija (los correos enviados lo siguen pidiendo aunque cambie el build)
+{
+  const { LOGO_CORREO } = createRequire(import.meta.url)("../api/_lib/logo-correo.js");
+  const png = await sharp(path.join(ROOT, "images", "Logo.png"))
+    .resize(LOGO_CORREO.pixeles, LOGO_CORREO.pixeles, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+  const m = await sharp(png).metadata();
+  if (m.width !== LOGO_CORREO.pixeles || m.height !== LOGO_CORREO.pixeles || m.format !== "png") throw new Error("El logo de los correos no salió de 240×240 en PNG");
+  escribir(path.join(DIST, LOGO_CORREO.archivo), png);
+}
+
 // ---------------------------------------------------------------- Datos (Supabase)
 // productos.json y data/antojos.json quedan en el repo solo como semilla de respaldo; el build ya no los lee.
 const fuente = fuenteDatos();
 const datos = await leerContenido(fuente);
 const catalogo = catalogoDesdeSupabase(datos.categorias, datos.productos);
-const antojos = rebanadasComoAntojos(datos.rebanadas);
+const antojos = rebanadasComoAntojos(rebanadasVisibles(datos.rebanadas, datos.ajustes));
 const ajustes = datos.ajustes;
 const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
@@ -108,12 +120,12 @@ console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} pro
 const hostSupabase = new URL(fuente.url).origin;
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://www.googletagmanager.com",
+  "script-src 'self' https://www.googletagmanager.com https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'", // el HTML usa atributos style="" (quitarlos cambiaría el diseño)
   `img-src 'self' data: blob: ${hostSupabase} https://www.googletagmanager.com https://*.google-analytics.com https://www.google.com`,
   "font-src 'self' data:",
   `connect-src 'self' ${hostSupabase} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com`,
-  "frame-src 'none'",
+  "frame-src https://challenges.cloudflare.com", // solo el recuadro anti-robots de Turnstile
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -126,6 +138,10 @@ const varsGlobales = {
   horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
   supabaseUrl: fuente.url,
   supabaseClave: fuente.clave,
+  turnstileClave: fuente.turnstile,
+  correoContacto: SITE.correoContacto,
+  jsPedido: "", // se completa al emitir los scripts
+  cssPedido: "",
 };
 const promosVigentes = datos.promociones.filter((p) => promoVigente(p));
 
@@ -168,14 +184,17 @@ for (const p of catalogo) {
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
 const iconos = crearIconos(path.join(SRC, "iconos", "fontawesome-webfont.ttf"), path.join(SRC, "iconos", "font-awesome.min.css"));
-const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || [])])];
-const textosConIconos = [
-  ...fs.readdirSync(path.join(SRC, "pages")).map((f) => leer(path.join(SRC, "pages", f))),
-  ...fs.readdirSync(path.join(SRC, "partials")).map((f) => leer(path.join(SRC, "partials", f))),
-  ...archivosJs.map((f) => leer(path.join(SRC, "js", f))),
-  ...fs.readdirSync(path.join(SRC, "js", "comun")).map((f) => leer(path.join(SRC, "js", "comun", f))),
-  leer(path.join(ROOT, "scripts", "lib", "contenido.mjs")),
+const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...JS_BAJO_DEMANDA])];
+const archivosConIconos = [
+  ...fs.readdirSync(path.join(SRC, "pages")).map((f) => path.join(SRC, "pages", f)),
+  ...fs.readdirSync(path.join(SRC, "partials")).map((f) => path.join(SRC, "partials", f)),
+  ...archivosJs.map((f) => path.join(SRC, "js", f)),
+  ...fs.readdirSync(path.join(SRC, "js", "comun")).map((f) => path.join(SRC, "js", "comun", f)),
+  path.join(ROOT, "scripts", "lib", "contenido.mjs"),
 ];
+const textosConIconos = archivosConIconos.map(leer);
+// El build falla si un ícono no existe en Font Awesome 4.7 o no se puede convertir al sprite (se vería vacío)
+iconos.exigirIconos(archivosConIconos.map((f, i) => ({ archivo: path.relative(ROOT, f), texto: textosConIconos[i] })));
 const iconosUsados = iconos.usados(textosConIconos);
 const spriteUrl = emitirAsset("img", "iconos", "svg", Buffer.from(iconos.sprite(iconosUsados)));
 
@@ -228,6 +247,18 @@ const assetsCss = {}; // nombre de archivo -> URL con hash (p. ej. para precarga
 const cssCrudo = CSS_FILES.map((f) => (f === "@iconos" ? iconos.css(iconosUsados) : cargarCss(f))).join("\n");
 const CSS_PLACEHOLDER = "/__CSS_BUNDLE__";
 
+// Scripts bajo demanda (no se cargan al abrir la página): su URL con hash va en un <meta>.
+// emitirJs también los pasa a PurgeCSS, así se conservan las clases que usan.
+varsGlobales.jsPedido = await emitirJs("pedido.js");
+// Sus estilos van aparte (no bloquean la carga de las páginas); usan las variables de color del CSS del sitio
+varsGlobales.cssPedido = emitirAsset("css", "pedido", "css",
+  Buffer.from((await esbuild.transform(cargarCss("pedido.css"), { loader: "css", minify: true, charset: "utf8" })).code));
+
+// Pendiente legal visible en cada build mientras el aviso de privacidad no se revise
+if (leer(path.join(SRC, "pages", "aviso-de-privacidad.html")).includes("TODO-CONTADOR")) {
+  console.warn("  TODO: revisar el aviso de privacidad con el contador (src/pages/aviso-de-privacidad.html, busca TODO-CONTADOR).");
+}
+
 // ---------------------------------------------------------------- 4. páginas
 function dockVars(activo) {
   return { dock_inicio: activo === "inicio" ? " active" : "", dock_disenar: activo === "disenar" ? " active" : "", dock_catalogo: activo === "catalogo" ? " active" : "", dock_menu: activo === "menu" ? " active" : "" };
@@ -235,7 +266,10 @@ function dockVars(activo) {
 
 async function renderPagina(p, contenido) {
   const scripts = [];
-  for (const s of [...JS_COMUNES, ...(p.scripts || [])]) scripts.push(`  <script defer src="${await emitirJs(s)}"></script>`);
+  // Página privada (p. ej. /pedido/<token>): sin Analytics ni Vercel Insights (el token de la URL no sale del sitio),
+  // noindex y sin enviar la URL como referer a otros sitios.
+  const comunes = p.privada ? JS_COMUNES.filter((s) => s !== "analitica.js") : JS_COMUNES;
+  for (const s of [...comunes, ...(p.scripts || [])]) scripts.push(`  <script defer src="${await emitirJs(s)}"></script>`);
   const vars = {
     title: p.title,
     description: p.description,
@@ -250,6 +284,8 @@ async function renderPagina(p, contenido) {
     fontsHead: FUENTES_PRECARGA.map((f) => `  <link rel="preload" href="${assetsCss[f]}" as="font" type="font/woff2" crossorigin />`).join("\n"),
     cssHead: `  <link rel="stylesheet" href="${CSS_PLACEHOLDER}" />`,
     scriptsHead: scripts.join("\n"),
+    robots: p.privada ? `  <meta name="robots" content="noindex, nofollow" />\n  <meta name="referrer" content="no-referrer" />` : "",
+    insights: p.privada ? "" : `  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio; la cola window.va está en analitica.js) -->\n  <script defer src="/_vercel/insights/script.js"></script>`,
     headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
     ...varsGlobales,
@@ -301,7 +337,7 @@ const contenidoGenerado = {
 const salidas = []; // { archivo, html, ruta }
 for (const p of PAGINAS) {
   const contenido = fotosEstaticas(leer(path.join(SRC, "pages", `${p.archivo}.html`)).trim());
-  salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
+  salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, privada: !!p.privada, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
 }
 
 // Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
@@ -310,6 +346,12 @@ for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
   const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
   salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
 }
+
+// Diseños que se pueden pedir desde /disenar?diseno=<categoria>/<slug> (nombre e imagen estable de 500 px).
+// /disenar lo descarga solo al cargar un diseño; el servidor vuelve a validar el diseño al crear el pedido.
+escribir(path.join(DIST, "datos", "disenos.json"), JSON.stringify(Object.fromEntries(catalogo
+  .filter((p) => CATEGORIAS_PEDIR_DISENO.has(p.catSlug))
+  .map((p) => [`${p.catSlug}/${p.slug}`, { n: p.nombre, f: p.imagenEstable }]))));
 
 // Una página estática por producto: /catalogo/<categoria>/<slug>
 for (const item of catalogo) {
@@ -332,7 +374,7 @@ for (const r of datos.redirecciones) {
 const hoy = new Date().toISOString().slice(0, 10);
 escribir(path.join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${salidas.map((s) => `  <url><loc>${SITE.url}${s.ruta}</loc><lastmod>${hoy}</lastmod></url>`).join("\n")}
+${salidas.filter((s) => !s.privada).map((s) => `  <url><loc>${SITE.url}${s.ruta}</loc><lastmod>${hoy}</lastmod></url>`).join("\n")}
 </urlset>
 `);
 

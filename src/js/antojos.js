@@ -4,6 +4,11 @@
  * Mobile-First, sin stickers/emojis.
  * ==========================================================================
  */
+import { LIMITES } from "./comun/validacion.mjs";
+
+// Máximo de piezas por rebanada (mismo límite que valida el servidor; el inventario lo revisa al enviar)
+const MAX_PIEZAS = LIMITES.cantidad;
+const piezasValidas = (n) => Math.max(0, Math.min(MAX_PIEZAS, Math.floor(Number(n)) || 0));
 
 const WHATSAPP_PHONE = "5212881409816";
 
@@ -35,8 +40,12 @@ function cargarBandejaStorage() {
   try {
     const guardado = localStorage.getItem("corazon_bandeja_antojos");
     if (guardado) {
-      bandejaAntojos = JSON.parse(guardado);
-      Object.values(bandejaAntojos).forEach(item => { item.imagen = migrarRutaImagen(item.imagen); });
+      bandejaAntojos = JSON.parse(guardado) || {};
+      Object.entries(bandejaAntojos).forEach(([id, item]) => {
+        item.imagen = migrarRutaImagen(item.imagen);
+        item.qty = piezasValidas(item.qty); // enteros de 1 a 20 (lo guardado antes podía pasarse)
+        if (!item.qty) delete bandejaAntojos[id];
+      });
     }
   } catch (e) {
     bandejaAntojos = {};
@@ -63,7 +72,7 @@ window.cambiarQtyCard = function(id, delta) {
   const span = document.getElementById(`qty-val-${id}`);
   if (!span) return;
   let val = parseInt(span.textContent) || 1;
-  val = Math.max(1, Math.min(10, val + delta));
+  val = Math.max(1, Math.min(MAX_PIEZAS, val + delta));
   span.textContent = val;
 };
 
@@ -75,14 +84,18 @@ window.agregarAlCarritoCard = function(id) {
   const qtyToAdd = span ? parseInt(span.textContent) || 1 : 1;
 
   if (bandejaAntojos[id]) {
-    bandejaAntojos[id].qty += qtyToAdd;
+    if (bandejaAntojos[id].qty >= MAX_PIEZAS) {
+      mostrarToastConfirmacion(`Puedes pedir hasta ${MAX_PIEZAS} de cada rebanada`);
+      return;
+    }
+    bandejaAntojos[id].qty = piezasValidas(bandejaAntojos[id].qty + qtyToAdd);
   } else {
     bandejaAntojos[id] = {
       id: item.id,
       nombre: item.nombre,
       precio: item.precio,
       imagen: item.imagen,
-      qty: qtyToAdd
+      qty: piezasValidas(qtyToAdd) || 1
     };
   }
 
@@ -130,8 +143,11 @@ function crearElementosBandejaEnDOM() {
             <span class="cajita-total-label">Total a pagar:</span>
             <span id="cajitaModalTotal" class="cajita-total-val">$0 MXN</span>
           </div>
-          <a id="btnPedirWhatsappCajita" href="#" target="_blank" rel="noopener" class="btn-pedir-cajita-wa" data-wa-origen="bandeja">
-            <i class="fa fa-whatsapp" style="font-size: 1.25rem;"></i> Pedir por WhatsApp
+          <button type="button" id="btnHacerPedidoCajita" class="btn-pedir-cajita" data-accion="hacer-pedido-rebanadas">
+            <i class="fa fa-check"></i> Hacer pedido
+          </button>
+          <a id="btnPedirWhatsappCajita" href="#" target="_blank" rel="noopener" class="btn-pedir-cajita-wa secundario" data-wa-origen="bandeja">
+            <i class="fa fa-whatsapp" style="font-size: 1.15rem;"></i> Pedir por WhatsApp
           </a>
         </div>
       </div>
@@ -211,10 +227,14 @@ function renderizarCajitaModal(items, totalMonto) {
       </div>
     `;
     btnWa.style.display = "none";
+    const btnPedido = document.getElementById("btnHacerPedidoCajita");
+    if (btnPedido) btnPedido.style.display = "none";
     return;
   }
 
   btnWa.style.display = "flex";
+  const btnPedido = document.getElementById("btnHacerPedidoCajita");
+  if (btnPedido) btnPedido.style.display = "flex";
 
   body.innerHTML = items.map(item => `
     <div class="cajita-item-row">
@@ -248,7 +268,11 @@ function renderizarCajitaModal(items, totalMonto) {
 
 window.modificarItemBandeja = function(id, delta) {
   if (!bandejaAntojos[id]) return;
-  bandejaAntojos[id].qty += delta;
+  if (delta > 0 && bandejaAntojos[id].qty >= MAX_PIEZAS) {
+    mostrarToastConfirmacion(`Puedes pedir hasta ${MAX_PIEZAS} de cada rebanada`);
+    return;
+  }
+  bandejaAntojos[id].qty = piezasValidas(bandejaAntojos[id].qty + delta);
   if (bandejaAntojos[id].qty <= 0) {
     delete bandejaAntojos[id];
   }
@@ -303,3 +327,17 @@ function mostrarToastConfirmacion(mensaje) {
 
 // Aviso breve reutilizable desde otros scripts (p. ej. "Enlace copiado" al compartir)
 window.mostrarToast = mostrarToastConfirmacion;
+
+// Abre el formulario de pedido con lo que hay en la bandeja (si no carga, queda WhatsApp)
+window.cdcPedirRebanadas = function() {
+  const items = Object.values(bandejaAntojos).map(it => ({ clave: it.id, nombre: it.nombre, precio: it.precio, cantidad: it.qty }));
+  if (!items.length) return;
+  const wa = document.getElementById("btnPedirWhatsappCajita");
+  cerrarModalCajita();
+  window.cdcCargarPedido().then(p => p.abrir({
+    tipo: "rebanadas", items, whatsappHref: wa ? wa.href : "",
+    alTerminar: () => { bandejaAntojos = {}; guardarBandejaStorage(); actualizarUIBandeja(); },
+  })).catch(() => {
+    if (wa) window.open(wa.href, "_blank", "noopener");
+  });
+};

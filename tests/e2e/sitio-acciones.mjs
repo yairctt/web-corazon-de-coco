@@ -44,8 +44,9 @@ await p.click('[data-accion="quitar-bandeja"]');
 ok((await p.evaluate(() => JSON.parse(localStorage.getItem("corazon_bandeja_antojos") || "{}")))["red-velvet"] === undefined, "quitar de la bandeja");
 
 await p.goto(B + "/disenar", { waitUntil: "networkidle" });
-await p.click('[data-accion="precargar-diseno"][data-diseno="Pastel Dragon Ball 3 Leches"]');
-ok((await p.textContent("#builderDisenoSeleccionadoAviso")).includes("Pastel Dragon Ball 3 Leches"), "cargar un estilo en el cotizador");
+await p.click('[data-accion="precargar-diseno"][data-ref="pasteles/pastel-dragon-ball"]');
+await p.locator("#referenciaDiseno:not([hidden])").waitFor({ timeout: 10000 });
+ok((await p.textContent("#referenciaDisenoNombre")).includes("Pastel Dragon Ball"), "cargar un estilo en el cotizador (tarjeta “Diseño de referencia”)");
 
 await p.evaluate(() => window.addEventListener("click", (e) => { if (e.target.closest("a[href*='wa.me']")) e.preventDefault(); }, true));
 await p.click(".whatsapp-float");
