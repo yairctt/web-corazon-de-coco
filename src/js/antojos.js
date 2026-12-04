@@ -329,12 +329,14 @@ function mostrarToastConfirmacion(mensaje) {
 window.mostrarToast = mostrarToastConfirmacion;
 
 // Abre el formulario de pedido con lo que hay en la bandeja (si no carga, queda WhatsApp)
+let pidiendo = false;
 window.cdcPedirRebanadas = function() {
   const items = Object.values(bandejaAntojos).map(it => ({ clave: it.id, nombre: it.nombre, precio: it.precio, cantidad: it.qty }));
-  if (!items.length) return;
+  if (!items.length || pidiendo) return; // sin doble toque mientras se abre el formulario
+  pidiendo = true;
   const wa = document.getElementById("btnPedirWhatsappCajita");
   cerrarModalCajita();
-  window.cdcCargarPedido().then(p => p.abrir({
+  window.cdcCargarPedido().finally(() => { pidiendo = false; }).then(p => p.abrir({
     tipo: "rebanadas", items, whatsappHref: wa ? wa.href : "",
     alTerminar: () => { bandejaAntojos = {}; guardarBandejaStorage(); actualizarUIBandeja(); },
   })).catch(() => {

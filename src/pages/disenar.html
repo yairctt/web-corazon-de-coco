@@ -348,9 +348,10 @@
               </p>
             </div>
 
-            <button type="button" id="btnEnviarPedidoPastel" class="btn-pedir-cajita">
+            <button type="button" id="btnEnviarPedidoPastel" class="btn-pedir-cajita" aria-describedby="pastelFaltan">
               <i class="fa fa-check"></i> Enviar pedido
             </button>
+            <p id="pastelFaltan" class="cdc-faltan" aria-live="polite" hidden></p>
 
             <a id="btnCotizarPastelWa" href="https://wa.me/5212881409816?text=Hola!%20Me%20gustar%C3%ADa%20cotizar%20un%20pastel%20personalizado%20(v%C3%ADa%20web%20-%20cotizador)" target="_blank" rel="noopener" data-wa-origen="cotizador" class="btn-pedir-cajita-wa secundario" style="text-decoration: none;">
               <i class="fa fa-whatsapp" style="font-size: 1.15rem;"></i> Prefiero cotizar por WhatsApp

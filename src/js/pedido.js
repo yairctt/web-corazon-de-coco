@@ -7,13 +7,16 @@
  * Turnstile → POST /api/pedido → confirmación con folio, enlace de seguimiento y "Confirmar ahora por WhatsApp".
  *
  * Validación: mismas reglas que /api/pedido (src/js/comun/validacion.mjs). Los errores se muestran junto a cada campo
- * sin borrar lo escrito; "Enviar pedido" nunca se bloquea: enfoca el primer campo por corregir.
+ * sin borrar lo escrito. "Enviar pedido" queda con aria-disabled (y "Completa: …" debajo) hasta que todo es válido;
+ * al tocarlo así, marca y enfoca el primer campo pendiente. Mientras envía: spinner y sin doble envío.
+ * Pastel: "Indicaciones de entrega" solo existe con entrega a domicilio (al pasar a recoger se oculta y se borra).
  *
  * Pastel con fotos de referencia: al enviar, POST /api/referencias (con el token de Turnstile) entrega una URL
  * firmada por foto y un "pase"; el navegador sube las fotos al bucket privado y luego manda el pedido con el pase
  * (el token de Turnstile solo sirve una vez). Si el pedido falla, el reintento reutiliza las fotos ya subidas.
  */
 import { esc } from "./comun/sitio.mjs";
+import { pintarPendientes, faltanDe, ocupar } from "./comun/boton-estado.mjs";
 import { rest } from "./comun/supabase.mjs";
 import { hoyMx, sumarDias, etiquetaLarga } from "./comun/fechas.mjs";
 import { LIMITES, validarPedido, filtrarTelefono, contador } from "./comun/validacion.mjs";
@@ -144,7 +147,7 @@ function html(o) {
           <label class="pedido-campo"><span class="pedido-etiqueta">Correo <small>(opcional)</small></span>
             <input name="correo" class="pedido-entrada" type="email" inputmode="email" maxlength="${LIMITES.correo}" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nombre@ejemplo.com" aria-describedby="pedidoNotaCorreo">
             <span class="pedido-nota" id="pedidoNotaCorreo">Te mandamos la confirmación y el seguimiento.</span></label>
-          <label class="pedido-campo">${o.tipo === "pastel"
+          <label class="pedido-campo" id="pedidoCampoNotas"${o.tipo === "pastel" ? " hidden" : ""}>${o.tipo === "pastel"
             ? '<span class="pedido-etiqueta">Indicaciones de entrega <small>(opcional)</small></span>'
             : '<span class="pedido-etiqueta">Notas <small>(opcional)</small></span>'}
             <textarea name="notas" class="pedido-entrada" rows="2" maxlength="${LIMITES.notas}" aria-describedby="pedidoContadorNotas" placeholder="${o.tipo === "pastel" ? "Ej. Casa de portón blanco, tocar el timbre; entregar a mi hermana Laura" : "Algo que debamos saber de tu pedido"}"></textarea>
@@ -153,7 +156,8 @@ function html(o) {
             <span>Leí y acepto el <a href="/aviso-de-privacidad" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label>
           <div class="pedido-turnstile" id="pedidoTurnstile"></div>
           <p class="pedido-error" id="pedidoError" role="alert" hidden></p>
-          <button type="submit" class="pedido-enviar" id="pedidoEnviar">Enviar pedido</button>
+          <button type="submit" class="pedido-enviar" id="pedidoEnviar" aria-disabled="true" aria-describedby="pedidoFaltan">Enviar pedido</button>
+          <p class="cdc-faltan" id="pedidoFaltan" aria-live="polite">Completa: tus datos.</p>
           ${o.whatsappHref ? `<a class="pedido-alterno" href="${esc(o.whatsappHref)}" target="_blank" rel="noopener" data-wa-origen="${o.tipo === "pastel" ? "cotizador" : "bandeja"}"><i class="fa fa-whatsapp"></i> Prefiero pedir por WhatsApp</a>` : ""}
         </form>
       </div>
@@ -232,6 +236,7 @@ async function abrir(o) {
     if (e.target.name === "fecha") elegirDia(form, estado, e.target.value);
     if (e.target.name === "entrega" || e.target.name === "zona_id") actualizarEntrega(form, estado);
     quitarErrorCampo(form, e.target.name);
+    revisarBoton(form, estado);
   });
   form.addEventListener("input", (e) => {
     const el = e.target;
@@ -242,7 +247,9 @@ async function abrir(o) {
     const cont = form.querySelector(`[data-contador="${el.name}"]`);
     if (cont) cont.textContent = contador(el.value, Number(el.maxLength));
     quitarErrorCampo(form, el.name);
+    revisarBoton(form, estado);
   });
+  revisarBoton(form, estado);
   form.addEventListener("submit", (e) => { e.preventDefault(); enviar(form, estado); });
 
   // Turnstile (anti-robots). Sin clave, no se puede enviar desde la web: queda WhatsApp.
@@ -253,9 +260,9 @@ async function abrir(o) {
     if (!abierto || abierto.capa !== capa) return;
     abierto.widget = ts.render(form.querySelector("#pedidoTurnstile"), {
       sitekey: clave, language: "es", theme: "light",
-      callback: (t) => { estado.token = t; },
-      "expired-callback": () => { estado.token = null; },
-      "error-callback": () => { estado.token = null; },
+      callback: (t) => { estado.token = t; revisarBoton(form, estado); },
+      "expired-callback": () => { estado.token = null; revisarBoton(form, estado); },
+      "error-callback": () => { estado.token = null; revisarBoton(form, estado); },
     });
   } catch (err) {
     mostrarError(form, "No se pudo cargar la verificación. Revisa tu conexión o pide por WhatsApp.");
@@ -281,6 +288,16 @@ function actualizarEntrega(form, estado) {
   form.querySelector("#pedidoDomicilio").hidden = !domicilio;
   const otra = form.zona_id.value === "otra";
   form.querySelector("#pedidoCampoColonia").hidden = !(domicilio && otra);
+  if (estado.o.tipo === "pastel") {
+    // Indicaciones de entrega: solo a domicilio; al pasar a "recoger" se ocultan y se borran
+    form.querySelector("#pedidoCampoNotas").hidden = !domicilio;
+    if (!domicilio && form.notas.value) {
+      form.notas.value = "";
+      const cont = form.querySelector('[data-contador="notas"]');
+      if (cont) cont.textContent = contador("", LIMITES.notas);
+    }
+    if (!domicilio) quitarErrorCampo(form, "notas");
+  }
   const zona = estado.zonas.find((z) => z.id === form.zona_id.value);
   const nota = form.querySelector("#pedidoNotaEntrega");
   if (!domicilio) nota.textContent = ev.domicilio === false ? "Ese día no hay entrega a domicilio. Te compartimos la ubicación por WhatsApp al confirmar." : "Te compartimos la ubicación por WhatsApp al confirmar tu pedido.";
@@ -292,6 +309,29 @@ function actualizarEntrega(form, estado) {
     const envio = domicilio && zona ? Number(zona.costo) : 0;
     total.textContent = `${dinero(base + envio)}${domicilio && otra ? " + envío" : ""}`;
   }
+}
+
+// Lo que falta, en palabras del cliente (orden del formulario)
+const NOMBRES_CAMPOS = {
+  items: "tu bandeja", fecha: "el día", franja: "el horario", entrega: "la entrega", zona_id: "tu colonia", colonia: "tu colonia",
+  direccion: "la dirección", nombre: "tu nombre", telefono: "tu WhatsApp", correo: "un correo válido", notas: "notas más cortas",
+  cotizacion: "los datos del pastel", aviso_privacidad: "aceptar el aviso de privacidad", verificacion: "la verificación de seguridad",
+};
+
+/** Lo pendiente para poder enviar: errores de validación y, si falta, la verificación de seguridad. */
+function pendientes(form, estado) {
+  const { errores } = validar(form, estado);
+  const conFotos = estado.o.tipo === "pastel" && !!(estado.o.fotos && estado.o.fotos.length);
+  const fotosListas = conFotos && estado.subida && Date.now() < estado.subida.vence;
+  if (!estado.token && !fotosListas && meta("cdc-turnstile")) errores.verificacion = "Espera a que termine la verificación de seguridad.";
+  return errores;
+}
+
+/** "Enviar pedido": activo solo cuando todo está listo; debajo, "Completa: …" con lo que falta. */
+function revisarBoton(form, estado) {
+  const boton = form.querySelector("#pedidoEnviar");
+  if (!boton || estado.enviando) return;
+  pintarPendientes(boton, form.querySelector("#pedidoFaltan"), faltanDe(pendientes(form, estado), NOMBRES_CAMPOS));
 }
 
 /** Aviso general (arriba de "Enviar pedido"): lo que no es de un campo en particular. */
@@ -407,34 +447,40 @@ async function subirFotos(fotos, token, progreso) {
 
 async function enviar(form, estado) {
   const { o } = estado;
+  if (estado.enviando) return; // sin doble envío
   const { datos, errores } = validar(form, estado);
   if (Object.keys(errores).length) return marcarErrores(form, errores);
   const conFotos = o.tipo === "pastel" && !!(o.fotos && o.fotos.length);
   const fotosListas = conFotos && estado.subida && Date.now() < estado.subida.vence;
-  if (!estado.token && !fotosListas) return mostrarError(form, "Espera un momento a que termine la verificación de seguridad (abajo) y vuelve a tocar “Enviar pedido”.");
+  if (!estado.token && !fotosListas) {
+    const ts = form.querySelector("#pedidoTurnstile");
+    if (ts) ts.scrollIntoView({ block: "center", behavior: "smooth" });
+    return mostrarError(form, "Espera un momento a que termine la verificación de seguridad (abajo) y vuelve a tocar “Enviar pedido”.");
+  }
   mostrarError(form, "");
   const boton = form.querySelector("#pedidoEnviar");
-  boton.disabled = true;
-  boton.textContent = "Enviando…";
+  estado.enviando = true;
+  const soltar = ocupar(boton, "Enviando…");
   const reintentar = (texto, campo, errs) => {
-    boton.disabled = false;
-    boton.textContent = "Enviar pedido";
+    soltar();
+    estado.enviando = false;
     // El token de Turnstile solo sirve una vez
     estado.token = null;
     if (window.turnstile && abierto && abierto.widget !== null) window.turnstile.reset(abierto.widget);
+    revisarBoton(form, estado);
     if (errs && Object.keys(errs).length) return marcarErrores(form, errs);
     if (campo && errorCampo(form, campo, texto)) return marcarErrores(form, { [campo]: texto });
     return mostrarError(form, texto);
   };
   if (conFotos && !fotosListas) {
     try {
-      estado.subida = await subirFotos(o.fotos, estado.token, (i, n) => { boton.textContent = n > 1 ? `Subiendo foto ${i} de ${n}…` : "Subiendo tu foto…"; });
+      estado.subida = await subirFotos(o.fotos, estado.token, (i, n) => soltar.texto(n > 1 ? `Subiendo foto ${i} de ${n}…` : "Subiendo tu foto…"));
     } catch (e) {
       estado.subida = null;
       return reintentar(e.message);
     }
     estado.token = null; // ya se usó; el pedido va con el pase
-    boton.textContent = "Enviando…";
+    soltar.texto("Enviando…");
   }
   // Se envían los datos ya limpios (el servidor vuelve a validar con las mismas reglas)
   const cuerpo = {

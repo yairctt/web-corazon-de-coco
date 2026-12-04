@@ -15,6 +15,7 @@ import { crearCalendario } from "./comun/calendario.mjs";
 import { comprimirFoto } from "./comun/comprimir.mjs";
 import { hoyMx, sumarDias, etiquetaLarga, motivoNoDisponible } from "./comun/fechas.mjs";
 import { rest } from "./comun/supabase.mjs";
+import { pintarPendientes, ocupar } from "./comun/boton-estado.mjs";
 import { LIMITES, validarDedicatoria, validarCambios, contador } from "./comun/validacion.mjs";
 
 const BUILDER_TAMANOS = {
@@ -54,6 +55,8 @@ function iniciarBuilder() {
 // - Mínimo de días de anticipación (Ajustes del panel; 3 por defecto)
 // - Fechas bloqueadas y días con la capacidad cubierta (función pública fechas_no_disponibles)
 // - Modo "cerrado temporalmente" (no se puede elegir antes de la fecha de regreso)
+// - Días sin servicio según el horario de Ajustes (p. ej. sábado cerrado)
+// El servidor (evaluar_fecha en crear_pedido_web) revisa lo mismo al recibir el pedido.
 // ---------------------------------------------------------------------------
 const RANGO_DIAS = 180;
 let calendario = null;
@@ -70,6 +73,7 @@ function reglasBase(ajustes, noDisponibles) {
     noDisponibles: new Set(noDisponibles || []),
     cerrado: !!(ajustes && ajustes.cerrado),
     cerradoHasta: (ajustes && ajustes.cerrado_hasta) || null,
+    horario: (ajustes && ajustes.horario && typeof ajustes.horario === "object") ? ajustes.horario : null,
   };
 }
 
@@ -102,7 +106,7 @@ function iniciarCalendario() {
 
   // Datos reales: ajustes + fechas no disponibles (si Supabase no responde, queda la regla de 3 días)
   Promise.all([
-    rest("ajustes?select=dias_anticipacion,cerrado,cerrado_hasta,cerrado_mensaje,precios_desde&id=eq.1"),
+    rest("ajustes?select=dias_anticipacion,cerrado,cerrado_hasta,cerrado_mensaje,precios_desde,horario&id=eq.1"),
     rest("rpc/fechas_no_disponibles", { metodo: "POST", cuerpo: { desde: reglas.hoy, hasta: sumarDias(reglas.hoy, RANGO_DIAS) } }),
   ]).then(([ajustes, fechas]) => {
     const aj = Array.isArray(ajustes) ? ajustes[0] : null;
@@ -192,8 +196,29 @@ function validarTextosAntesDeEnviar(e) {
   return false;
 }
 
+/** Lo que falta para "Enviar pedido" (en palabras del cliente). */
+function pendientesPastel() {
+  const faltan = [];
+  const iso = calendario ? calendario.valor() : configPastel.fechaEntrega;
+  if (!iso || (calendario && motivoNoDisponible(iso, calendario.reglas()))) faltan.push("una fecha disponible");
+  const ded = document.getElementById("builderDedicatoria");
+  if (ded && validarDedicatoria(ded.value).error) faltan.push("revisar la dedicatoria");
+  const cam = document.getElementById("builderCambios");
+  if (cam && validarCambios(cam.value).error) faltan.push("revisar los cambios");
+  if (configPastel.fotos.some((f) => !f.blob)) faltan.push("esperar a que tus fotos estén listas");
+  return faltan;
+}
+
+/** "Enviar pedido" apagado (aria-disabled) hasta que todo está listo; debajo, "Completa: …". */
+function revisarBotonPastel() {
+  const b = document.getElementById("btnEnviarPedidoPastel");
+  if (b && b.getAttribute("aria-busy") !== "true") pintarPendientes(b, document.getElementById("pastelFaltan"), pendientesPastel());
+}
+
 /** "Enviar pedido": abre el formulario de pedido con la configuración del pastel. */
 function enviarPedidoPastel(e) {
+  const boton = e.currentTarget;
+  if (boton && boton.getAttribute("aria-busy") === "true") return; // ya se está abriendo
   if (!validarTextosAntesDeEnviar(e)) return;
   if (!validarFechaAntesDeEnviar(e)) return;
   if (configPastel.fotos.some((f) => !f.blob)) {
@@ -215,6 +240,8 @@ function enviarPedidoPastel(e) {
     referencia: d ? d.nombre : null, cambios: configPastel.cambios || null, fotos: nFotos || null,
   };
   const wa = document.getElementById("btnCotizarPastelWa");
+  const soltar = boton ? ocupar(boton, "Abriendo…") : () => {};
+  const listo = () => { soltar(); revisarBotonPastel(); };
   window.cdcCargarPedido().then((p) => p.abrir({
     tipo: "pastel", fecha: configPastel.fechaEntrega, cotizacion, precioReferencia: precioReferencia(configPastel.tamanoKey),
     diseno: d ? { ref: d.ref, nombre: d.nombre, url: d.url, imagen: d.imagen } : null,
@@ -225,7 +252,7 @@ function enviarPedidoPastel(e) {
       if (paso) paso.scrollIntoView({ behavior: "smooth", block: "center" });
       setTimeout(() => calendario && calendario.enfocar(), 350);
     },
-  })).catch(() => { if (wa) window.open(wa.href, "_blank", "noopener"); });
+  })).then(listo, () => { listo(); if (wa) window.open(wa.href, "_blank", "noopener"); });
 }
 
 // Vincular listeners a los selectores interactivos
@@ -318,6 +345,7 @@ function actualizarResumenBuilder() {
   const elRelleno = document.getElementById("resumenRelleno");
   const elFecha = document.getElementById("resumenFecha");
   const btnWa = document.getElementById("btnCotizarPastelWa");
+  revisarBotonPastel();
 
   if (elNombre) elNombre.textContent = `${tamData.nombre} (${tamData.porciones})`;
   if (elPan) elPan.textContent = configPastel.saborPan;
@@ -479,6 +507,7 @@ async function agregarFotos(archivos) {
   const nuevas = lista.map((archivo) => ({ id: siguienteId++, archivo, blob: null, tipo: null, url: "" }));
   configPastel.fotos.push(...nuevas);
   pintarFotos();
+  revisarBotonPastel();
   mostrarEstadoFotos(avisoDeMas || "Preparando tus fotos…");
   let fallidas = 0;
   await Promise.all(nuevas.map(async (f) => {
