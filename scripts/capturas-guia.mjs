@@ -1,5 +1,8 @@
 // Genera las capturas de GUIA_PANEL.md (docs/guia/*.jpg) con datos de ejemplo en Supabase DEV y los borra al final.
 //   npm run build && node scripts/capturas-guia.mjs
+//
+// Solo se ven los pedidos que crea este script: el navegador agrega `id=in.(<ejemplos>)` a toda consulta de pedidos,
+// así nunca aparece (ni se modifica) un pedido que ya estaba en dev. Al final se comprueba que ningún otro pedido cambió.
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -37,6 +40,14 @@ async function capturar(nombre, { selector, alto } = {}) {
   await sharp(buf).resize({ width: 390 * 2 }).jpeg({ quality: 78, mozjpeg: true }).toFile(path.join(SALIDA, `${nombre}.jpg`));
   console.log(`  ${nombre}.jpg`);
 }
+
+/** Pedidos que no son de este script: id -> actualizado_en (para comprobar al final que nadie los tocó). */
+async function otrosPedidos() {
+  const { data, error } = await servicio.from("pedidos").select("id, actualizado_en");
+  if (error) throw new Error(`no se pudieron leer los pedidos: ${error.message}`);
+  return new Map(data.filter((x) => !creados.includes(x.id)).map((x) => [x.id, x.actualizado_en]));
+}
+const antes = await otrosPedidos();
 
 try {
   // Datos de ejemplo (nombres inventados)
@@ -85,6 +96,15 @@ try {
   if (conFotos.error) throw new Error(`pedido con fotos de ejemplo: ${conFotos.error.message}`);
   creados.push(conFotos.data.id);
   const { data: zona } = await servicio.from("zonas_entrega").insert({ nombre: "Centro (ejemplo)", costo: 30, activa: true, orden: -1 }).select("id").single();
+
+  // El panel solo ve (y solo puede cambiar) los pedidos de ejemplo
+  const soloEjemplos = (route) => {
+    const u = new URL(route.request().url());
+    u.searchParams.append("id", `in.(${creados.join(",")})`);
+    return route.continue({ url: u.toString() });
+  };
+  const origenSb = new URL(dev.url).origin;
+  await ctx.route((u) => u.origin === origenSb && u.pathname === "/rest/v1/pedidos", soloEjemplos);
 
   // Entrar
   await p.goto(`${B}/admin/`);
@@ -216,7 +236,7 @@ try {
   const bufI = await pi.screenshot();
   await sharp(bufI).resize({ width: 390 * 2 }).jpeg({ quality: 78, mozjpeg: true }).toFile(path.join(SALIDA, "23-avisos-iphone.jpg"));
   console.log("  23-avisos-iphone.jpg");
-  await ctxI.close();
+  await ctxI.close(); // (esta captura no muestra pedidos)
   await servicio.from("zonas_entrega").delete().eq("id", zona.id);
 } finally {
   await servicio.from("zonas_entrega").delete().eq("nombre", "Centro (ejemplo)");
@@ -231,4 +251,8 @@ try {
   await br.close();
   srv.close();
 }
-console.log(`Capturas en ${SALIDA}/`);
+// Ningún pedido que ya existía se modificó ni se borró
+const despues = await otrosPedidos();
+const tocados = [...antes].filter(([id, t]) => despues.get(id) !== t);
+if (tocados.length) { console.error(`ATENCIÓN: cambiaron ${tocados.length} pedido(s) que no son de ejemplo.`); process.exit(1); }
+console.log(`Capturas en ${SALIDA}/ (solo con pedidos de ejemplo; ${antes.size} pedido(s) existente(s) sin tocar)`);
