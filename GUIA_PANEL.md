@@ -43,6 +43,23 @@ Cuando alguien hace un pedido en el sitio, aparece arriba en **Pedidos nuevos** 
 - **No aceptar:** escribe el motivo si quieres (va en el mensaje). Las rebanadas regresan al inventario.
 - El mensaje siempre se puede cambiar antes de enviarlo.
 
+### Avisar por correo
+
+<img src="docs/guia/26-avisar-correo.jpg" width="260" alt="Casilla Avisar por correo">
+
+Si el cliente dejó su correo al hacer el pedido (es opcional), al **Aceptar**, marcar **Anticipo recibido**, **Listo**,
+**Cancelar** o **No aceptar** verás la casilla **Avisar por correo**, ya marcada. Déjala así y el cliente recibe un
+correo con su folio y el enlace para ver su pedido:
+
+- **Aceptar** (rebanadas): el total. **Aceptar** (pastel): el total, el anticipo y tus datos de pago.
+  **Anticipo recibido**: el anticipo y lo que falta por pagar.
+- **Listo:** “ya puedes pasar por él” o, si es a domicilio, “va en camino”.
+- **Cancelar** o **No aceptar:** el motivo, si lo escribiste.
+
+Si no quieres mandarlo, quítale la palomita. El correo nunca lleva fotos. Si el correo no se pudo mandar, el cambio
+de estado **sí se guarda** y el panel te avisa: en ese caso, avísale por WhatsApp. Al hacer un pedido el cliente
+también recibe un correo de **“Recibimos tu pedido”**.
+
 ### Pasteles con diseño del catálogo o fotos del cliente
 
 <img src="docs/guia/24-fotos-cliente.jpg" width="260" alt="Pedido con diseño del catálogo y fotos del cliente"> <img src="docs/guia/25-visor-foto.jpg" width="260" alt="Ver una foto en grande y descargarla">
@@ -92,13 +109,14 @@ su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
 - **Nuevo pedido:** toca el botón rosa *Nuevo pedido*.
   1. Elige **Pastel u otro** o **Rebanadas** (con − y + eliges las piezas; se descuentan del inventario).
      Escribe el nombre del cliente (obligatorio, solo letras) y su WhatsApp (10 dígitos; puedes escribirlo con
-     espacios o +52). Si algo no está bien, el panel te dice qué corregir debajo de ese campo, sin borrar lo escrito.
+     espacios o +52). Si te lo da, escribe también su correo (opcional). Si algo no está bien, el panel te dice qué corregir debajo de ese campo, sin borrar lo escrito.
   2. Elige la fecha (obligatoria) y, si quieres, la hora.
   3. Elige **Recoge en tienda** o **A domicilio** (te pide la dirección).
   4. Escribe el total y el anticipo: el panel te dice cuánto falta por cobrar.
   5. Toca **Guardar**.
 - Si ese día ya tienes muchos pedidos o está bloqueado, el panel te avisa (puedes guardarlo de todos modos).
 - Si un cliente cancela, cambia el **Estado** a *Cancelado* en vez de borrar el pedido: así queda en tu historial.
+  Si el pedido tiene correo, al cambiar el estado aparece **Avisar por correo** (ya marcada).
 - Si al cambiar un pedido antiguo te sale *“Si es un pedido anterior, ábrelo, corrige ese dato y guarda”*, abre el
   pedido, corrige el nombre, teléfono o dirección que te indica y toca **Guardar**.
 
@@ -221,7 +239,8 @@ En **Más → Respaldos y fotos**:
   para hoy y el porcentaje de anticipo de los pasteles.
 - **Más → Zonas de entrega:** las colonias a las que llevas pedidos y su costo de envío. Apaga una para que no
   aparezca en el sitio. Si el cliente elige “Mi colonia no está”, el envío queda por confirmar.
-- **Más → Mensajes y pagos:** tus datos para el anticipo (solo se mandan por WhatsApp, nunca aparecen en el sitio) y
+- **Más → Mensajes y pagos:** tus datos para el anticipo (se mandan por WhatsApp y, si el cliente dejó su correo, en el
+  correo de pastel aceptado; nunca aparecen en el sitio) y
   los mensajes de cada paso. Las palabras entre llaves, como {nombre} o {folio}, se llenan solas.
 - **Más → Avisos en este teléfono:** recibe una notificación cuando llega un pedido y un recordatorio si pasan
   2 horas sin revisarlo. En el iPhone primero agrega el panel a la pantalla de inicio (Safari → **Compartir** →
