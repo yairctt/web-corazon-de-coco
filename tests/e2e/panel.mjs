@@ -80,7 +80,7 @@ try {
   // ---------------------------------------------------------------- Pedido nuevo (hoy) + borrador + entregado
   await p.goto(B + "/admin/#/pedidos/nuevo");
   await p.locator("#form-pedido").waitFor();
-  await p.click('#form-pedido button[type="submit"]');
+  await p.click('#form-pedido button[type="submit"]', { force: true }); // apagado (aria-disabled): marca los errores
   ok(await p.locator('[name="cliente"][aria-invalid="true"]').count() === 1, "valida cliente obligatorio");
   await p.fill('[name="cliente"]', MARCA);
   await p.fill('[name="telefono"]', "2881234567");
@@ -245,7 +245,7 @@ try {
   await p.fill('[name="texto"]', "Texto de la promo");
   await p.fill('[name="boton_texto"]', "Pedir");
   await p.fill('[name="boton_url"]', "javascript:alert(1)");
-  await p.click('#form-promo button[type="submit"]');
+  await p.click('#form-promo button[type="submit"]', { force: true }); // apagado (aria-disabled): marca el error
   ok(await p.locator('[name="boton_url"][aria-invalid="true"]').count() === 1, "rechaza enlaces que no son / ni https://");
   await p.fill('[name="boton_url"]', "/disenar");
   ok((await p.textContent("#vista-promo")).includes(MARCA), "vista previa con el texto escrito");

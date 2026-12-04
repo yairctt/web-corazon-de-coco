@@ -82,7 +82,7 @@ try {
   await p.fill('input[name="nombre"]', "Ana 123");
   await p.fill('input[name="correo"]', "ana lopez@correo");
   const antes = envios.length;
-  await p.click("#pedidoEnviar");
+  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator("#pedidoError-nombre").waitFor();
   await shot("sitio-errores");
   ok(/solo letras/.test(await texto("#pedidoError-nombre")), "nombre con números: “Usa solo letras…”");
@@ -94,7 +94,7 @@ try {
   ok((await p.inputValue('input[name="correo"]')) === "ana lopez@correo", "el correo escrito no se borra");
   ok((await enfocado()) === "zona_id", "enfoca el primer campo con error (colonia)");
   ok((await p.inputValue('input[name="nombre"]')) === "Ana 123" && (await p.inputValue('textarea[name="direccion"]')) === "C 1", "lo escrito no se borra");
-  ok(!(await p.locator("#pedidoEnviar").isDisabled()), "“Enviar pedido” no se bloquea");
+  ok(!(await p.$eval("#pedidoEnviar", (b) => b.disabled)), "“Enviar pedido” se puede tocar (aria-disabled, no disabled)");
   ok(envios.length === antes, "no se manda nada al servidor mientras haya errores");
   ok((await p.getAttribute('input[name="nombre"]', "aria-describedby")).includes("pedidoError-nombre"), "el error queda asociado al campo (aria-describedby)");
 
@@ -108,7 +108,7 @@ try {
   await p.selectOption("#pedidoZona", "otra");
   await p.fill('input[name="colonia"]', "   ");
   await p.fill('input[name="nombre"]', "    ");
-  await p.click("#pedidoEnviar");
+  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator("#pedidoError-colonia").waitFor();
   ok(/nombre de tu colonia/.test(await texto("#pedidoError-colonia")), "“Mi colonia no está” vacía: pide el nombre de la colonia");
   ok(/Escribe tu nombre/.test(await texto("#pedidoError-nombre")), "nombre solo con espacios: se rechaza");
@@ -125,7 +125,7 @@ try {
   await p.fill("#builderDedicatoria", "Te amo ❤️");
   ok((await texto("#contadorDedicatoria")).startsWith(`${"Te amo ❤️".length}/40`), "el contador de la dedicatoria cuenta lo escrito");
   await p.locator("#btnEnviarPedidoPastel").scrollIntoViewIfNeeded();
-  await p.click("#btnEnviarPedidoPastel");
+  await p.click("#btnEnviarPedidoPastel", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator("#errorDedicatoria:not([hidden])").waitFor();
   await shot("cotizador-dedicatoria");
   ok(/sin emojis/.test(await texto("#errorDedicatoria")), "dedicatoria con emoji: “sin emojis”");
@@ -140,7 +140,7 @@ try {
   ok(popups.length === 0, "tampoco abre WhatsApp");
   await p.fill("#builderDedicatoria", "Te amo, Ana!");
   ok(await p.locator("#errorDedicatoria").isHidden(), "al corregirla se quita el error");
-  await p.click("#btnEnviarPedidoPastel");
+  await p.click("#btnEnviarPedidoPastel", { force: true }); // puede estar apagado (aria-disabled)
   await p.locator('#pedidoFranjas input[name="franja"]').first().waitFor({ timeout: 15000 });
   ok((await texto('label:has(textarea[name="notas"]) .pedido-etiqueta')).startsWith("Indicaciones de entrega"), "pastel: “Indicaciones de entrega (opcional)”");
   ok((await attr('textarea[name="notas"]', "placeholder")).startsWith("Ej."), "con un ejemplo en el placeholder");
@@ -163,7 +163,7 @@ try {
   await p.fill('[name="direccion"]', "C 1");
   await p.fill('[name="fecha"]', "2030-01-07");
   await p.fill('[name="correo"]', "cliente@");
-  await p.click('#form-pedido button[type="submit"]');
+  await p.click('#form-pedido button[type="submit"]', { force: true }); // apagado (aria-disabled): marca los errores
   await p.locator("#error-cliente").waitFor();
   await shot("panel-errores");
   ok(/solo letras/.test(await texto("#error-cliente")), "panel: nombre con números");
