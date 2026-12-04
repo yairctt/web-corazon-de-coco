@@ -67,11 +67,14 @@ describe("plantillas", () => {
     assert.match(c.texto, /Ver mi pedido: https:\/\/www\.corazondcoco\.com\/pedido\//);
     assert.match(c.html, /aviso-de-privacidad/);
   });
-  test("ningún correo lleva imágenes (ni fotos del cliente ni del catálogo)", () => {
+  test("solo el logo de la marca: ninguna otra imagen (ni fotos del cliente ni del catálogo), sin SVG ni emoji", () => {
     const p = { ...pedidoBase, tipo: "pastel", descripcion: "Pastel de chocolate", diseno: { foto: "https://x/foto.webp" }, fotos_cliente: ["a/b.jpg"], motivo_rechazo: "Agenda llena" };
     for (const clave of ["recibido", "aceptado", "confirmado", "listo", "cancelado", "rechazado"]) {
       const c = correos.armarCorreo(clave, p, cfg);
-      assert.ok(!/<img|background-image|\.webp|\.jpg/i.test(c.html), clave);
+      const imgs = c.html.match(/<img [^>]*>/g) || [];
+      assert.equal(imgs.length, 1, clave);
+      assert.match(imgs[0], /src="https:\/\/www\.corazondcoco\.com\/images\/logo-correo\.png" width="120" height="120" alt="Corazón de Coco"/, clave);
+      assert.ok(!/background-image|\.webp|\.jpg|<svg|&#9829;|♥/i.test(c.html), clave);
     }
   });
   test("pastel aceptado: total, anticipo (porcentaje) y datos de pago con saltos de línea", () => {
@@ -229,5 +232,32 @@ describe("POST /api/correo", () => {
     } finally { api.avisar = avisarReal; console.error = errorOriginal; }
     const { data } = await servicio.from("pedidos").select("estado").eq("id", p.id).single();
     assert.equal(data.estado, "cancelado");
+  });
+});
+
+describe("logo de los correos", () => {
+  const { LOGO_CORREO, logoHtml } = require("../api/_lib/logo-correo.js");
+  test("PNG 2x con URL absoluta fija, tamaño y alt", () => {
+    assert.equal(LOGO_CORREO.url, "https://www.corazondcoco.com/images/logo-correo.png");
+    assert.equal(LOGO_CORREO.pixeles, LOGO_CORREO.ancho * 2);
+    assert.match(logoHtml(), /^<img src="https:\/\/www\.corazondcoco\.com\/images\/logo-correo\.png" width="120" height="120" alt="Corazón de Coco" style="display:block;/);
+  });
+  test("el aviso a la dueña y la plantilla de Supabase usan el mismo logo", async () => {
+    const avisos = require("../api/_lib/avisos.js");
+    const enviados = [];
+    process.env.RESEND_API_KEY = "re_prueba_no_real"; process.env.AVISOS_EMAIL = "avisos@example.com";
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async (url, init) => { enviados.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); };
+    try { await avisos.enviarCorreo({ asunto: "x", html: "x", texto: "x" }); } finally { globalThis.fetch = fetchOriginal; delete process.env.RESEND_API_KEY; delete process.env.AVISOS_EMAIL; }
+    const { readFileSync } = await import("node:fs");
+    const plantilla = readFileSync("supabase/templates/recuperar-contrasena.html", "utf8");
+    assert.ok(plantilla.includes(logoHtml()), "recuperar-contrasena.html tiene el mismo <img> del logo");
+    assert.ok(!/&#9829;/.test(plantilla), "sin el corazón de texto");
+    const html = await new Promise((resolver) => {
+      avisos.avisarPedidoNuevo({ id: "x", folio: "CC-1", tipo: "pastel", fecha: "2026-12-24", entrega: "recoger" }, {
+        enviarPush: async () => ({}), enviarCorreo: async (c) => { resolver(c.html); return {}; },
+      });
+    });
+    assert.ok(html.includes(logoHtml()), "el aviso a la dueña lleva el logo");
   });
 });

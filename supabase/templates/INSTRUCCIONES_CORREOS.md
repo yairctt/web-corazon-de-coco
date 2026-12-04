@@ -16,6 +16,8 @@ Se configura **a mano, en los dos proyectos**: `corazon-de-coco-dev` y el de pro
 5. En **Message body** (cuerpo) borra todo y pega el contenido completo de
    [`recuperar-contrasena.html`](recuperar-contrasena.html) (ábrelo en VS Code, `Ctrl+A`, `Ctrl+C`).
    No cambies lo que está entre llaves dobles: `{{ .ConfirmationURL }}` y `{{ .Email }}` los llena Supabase.
+   El logo es una imagen del sitio (`https://www.corazondcoco.com/images/logo-correo.png`): en *Preview* se ve solo
+   cuando el sitio ya está publicado con esa imagen.
 6. Pulsa **Save**. La pestaña *Preview* muestra cómo se verá.
 7. Repite en el otro proyecto.
 

@@ -7,12 +7,13 @@
 //   listo      — "ya puedes pasar por él" o "va en camino"
 //   cancelado  — cancelado o no aceptado, con el motivo si la dueña lo escribió
 //
-// - Nunca llevan fotos (ni las del cliente ni las del catálogo): solo texto.
+// - Nunca llevan fotos (ni las del cliente ni las del catálogo): solo texto y el logo de la marca (PNG, _lib/logo-correo.js).
 // - Todo lo que viene del pedido se escapa antes de ponerlo en el HTML.
 // - Solo Production manda correos de verdad. En Preview y en local (dev) es modo prueba: se registra en el log
 //   el tipo de correo y el folio, sin el correo, el nombre ni otros datos del cliente.
 // - Nunca se registran datos personales: en los errores solo va el código de estado.
 const { sb } = require("./supabase");
+const { logoHtml } = require("./logo-correo");
 
 const REMITENTE = "Corazón de Coco <no-reply@corazondcoco.com>";
 const LIMITE_MS = 8000;
@@ -92,9 +93,8 @@ function html(c, cfg) {
       <td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px; background-color:#ffffff; border:1px solid #f0dbcf; border-radius:20px;">
           <tr>
-            <td align="center" style="padding:32px 28px 8px 28px;">
-              <div style="font-size:40px; line-height:1; color:#e8c4b0;">&#9829;</div>
-              <div style="margin-top:6px; font-family:'Dancing Script','Brush Script MT',Georgia,'Times New Roman',serif; font-style:italic; font-size:30px; font-weight:700; color:#2E4057;">Corazón de Coco</div>
+            <td align="center" style="padding:28px 28px 4px 28px;">
+              ${logoHtml()}
             </td>
           </tr>
           <tr>

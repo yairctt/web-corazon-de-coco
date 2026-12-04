@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { createRequire } from "node:module";
 import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
@@ -92,6 +93,17 @@ function borrarSobrantes() {
 fs.mkdirSync(DIST, { recursive: true });
 copiarDir(path.join(ROOT, "public"), DIST);
 
+// Logo de los correos: PNG 2x en ruta fija (los correos enviados lo siguen pidiendo aunque cambie el build)
+{
+  const { LOGO_CORREO } = createRequire(import.meta.url)("../api/_lib/logo-correo.js");
+  const png = await sharp(path.join(ROOT, "images", "Logo.png"))
+    .resize(LOGO_CORREO.pixeles, LOGO_CORREO.pixeles, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+  const m = await sharp(png).metadata();
+  if (m.width !== LOGO_CORREO.pixeles || m.height !== LOGO_CORREO.pixeles || m.format !== "png") throw new Error("El logo de los correos no salió de 240×240 en PNG");
+  escribir(path.join(DIST, LOGO_CORREO.archivo), png);
+}
+
 // ---------------------------------------------------------------- Datos (Supabase)
 // productos.json y data/antojos.json quedan en el repo solo como semilla de respaldo; el build ya no los lee.
 const fuente = fuenteDatos();
@@ -173,13 +185,16 @@ for (const p of catalogo) {
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
 const iconos = crearIconos(path.join(SRC, "iconos", "fontawesome-webfont.ttf"), path.join(SRC, "iconos", "font-awesome.min.css"));
 const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...JS_BAJO_DEMANDA])];
-const textosConIconos = [
-  ...fs.readdirSync(path.join(SRC, "pages")).map((f) => leer(path.join(SRC, "pages", f))),
-  ...fs.readdirSync(path.join(SRC, "partials")).map((f) => leer(path.join(SRC, "partials", f))),
-  ...archivosJs.map((f) => leer(path.join(SRC, "js", f))),
-  ...fs.readdirSync(path.join(SRC, "js", "comun")).map((f) => leer(path.join(SRC, "js", "comun", f))),
-  leer(path.join(ROOT, "scripts", "lib", "contenido.mjs")),
+const archivosConIconos = [
+  ...fs.readdirSync(path.join(SRC, "pages")).map((f) => path.join(SRC, "pages", f)),
+  ...fs.readdirSync(path.join(SRC, "partials")).map((f) => path.join(SRC, "partials", f)),
+  ...archivosJs.map((f) => path.join(SRC, "js", f)),
+  ...fs.readdirSync(path.join(SRC, "js", "comun")).map((f) => path.join(SRC, "js", "comun", f)),
+  path.join(ROOT, "scripts", "lib", "contenido.mjs"),
 ];
+const textosConIconos = archivosConIconos.map(leer);
+// El build falla si un ícono no existe en Font Awesome 4.7 o no se puede convertir al sprite (se vería vacío)
+iconos.exigirIconos(archivosConIconos.map((f, i) => ({ archivo: path.relative(ROOT, f), texto: textosConIconos[i] })));
 const iconosUsados = iconos.usados(textosConIconos);
 const spriteUrl = emitirAsset("img", "iconos", "svg", Buffer.from(iconos.sprite(iconosUsados)));
 
