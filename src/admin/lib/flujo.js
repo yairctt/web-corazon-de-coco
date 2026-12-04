@@ -228,7 +228,7 @@ export async function ejecutarAccion(p, accion) {
       // Segundo paso: el mensaje se manda con un toque (enlace), así el iPhone no lo bloquea
       hoja.innerHTML = `
         <h2>Listo · ${esc(p.folio || "")}</h2>
-        ${correo ? `<div class="aviso ${correo.ok ? "verde" : "ambar"}" role="status" data-correo="${correo.ok ? "ok" : "fallo"}"><i class="fa fa-${correo.ok ? "envelope" : "exclamation-triangle"}"></i><span>${esc(textoCorreo(correo))}</span></div>` : ""}
+        ${correo ? `<div class="aviso ${correo.ok ? "verde" : "ambar"}" role="status" data-correo="${correo.ok ? "ok" : "fallo"}">${correo.ok ? '<i class="fa fa-envelope"></i>' : '<i class="fa fa-exclamation-triangle"></i>'}<span>${esc(textoCorreo(correo))}</span></div>` : ""}
         <p>Ahora avísale a ${esc(p.cliente.split(" ")[0])} por WhatsApp.</p>
         <div style="display:grid;gap:10px">
           <a class="btn verde" href="${esc(wa)}" target="_blank" rel="noopener" data-r="wa"><i class="fa fa-whatsapp"></i> Enviar por WhatsApp</a>

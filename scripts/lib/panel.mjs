@@ -17,6 +17,8 @@ export async function construirPanel({ SRC, DIST, leer, escribir, emitirAsset, c
   const dirPanel = path.join(SRC, "admin");
   const fuentesJs = [...listar(dirPanel), ...listar(path.join(SRC, "js", "comun"))].filter((f) => /\.m?js$/.test(f));
 
+  // Íconos: el build falla si alguno no existe o no se puede convertir al sprite (se vería vacío)
+  iconos.exigirIconos([...fuentesJs, path.join(dirPanel, "panel.html")].map((f) => ({ archivo: path.relative(path.dirname(SRC), f), texto: leer(f) })));
   // Íconos: sprite propio con los que usa el panel (el del sitio no cambia)
   const usados = iconos.usados(fuentesJs.map(leer));
   const spriteUrl = emitirAsset("img", "iconos-panel", "svg", Buffer.from(iconos.sprite(usados)));
