@@ -28,7 +28,7 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 | `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
 | `npm run check:vercel` | Valida `vercel.mjs` igual que Vercel: lo empaqueta y ejecuta como Vercel (límite de 10 s) y revisa el resultado contra el esquema oficial de `vercel.json` (`scripts/vercel.schema.json`; `-- --actualizar-esquema` lo descarga de nuevo). También corre al inicio de `npm run build`. |
 | `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
-| `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. |
+| `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. Para el flujo de fotos en WebKit con perfil de iPhone: `npx playwright-core install webkit` (una vez) y `node tests/e2e/referencias.mjs dist --webkit`. |
 | `node scripts/capturas-guia.mjs` | Vuelve a generar las capturas de `GUIA_PANEL.md` (`docs/guia/`) con datos de ejemplo en dev, que se borran al final. |
 
 > No abras los `.html` de `src/` directamente en el navegador ni con Live Server: son plantillas.
@@ -196,6 +196,8 @@ Reglas de la base de datos:
 
 | `POST /api/avisos-prueba` | Botón “Probar aviso” del panel: verifica que sea administradora y manda una notificación solo a sus teléfonos. | `SUPABASE_*`, `VAPID_*` |
 | `POST /api/recordatorios` | Lo llama **pg_cron** cada 15 min (`llamar_recordatorios()` con `pg_net`): recuerda una sola vez los pedidos “Nuevo” sin abrir de hace más de 2 h. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VAPID_*`, `RESEND_API_KEY`, `AVISOS_EMAIL` |
+| `POST /api/referencias` | La llama el formulario de pedido (pastel con fotos): origen, Turnstile, máx. 3 fotos JPEG/WebP de 3 MB y límites (`registrar_subida_referencias()`); devuelve una URL firmada de subida por foto al bucket privado `referencias` y un “pase” para `/api/pedido`. | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `TURNSTILE_SECRET_KEY`, `HASH_SALT` |
+| `POST /api/limpiar-referencias` | Lo llama **pg_cron** cada hora (`llamar_limpieza_referencias()` con `pg_net`, misma URL base y secreto que los recordatorios): borra con la API de Storage las fotos sin pedido de más de 24 h y las de pedidos anonimizados. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 
 Los crons están en `vercel.mjs` y Vercel los ejecuta solo en producción, con `Authorization: Bearer <CRON_SECRET>`.
 Las administradoras pueden listar y descargar los respaldos desde el panel (Más → Respaldos y fotos), pero no
@@ -222,6 +224,19 @@ subirlos ni borrarlos.
   `RESEND_API_KEY`, `AVISOS_EMAIL`, `RECORDATORIOS_SECRET`.
 - **Recordatorios:** el cron `recordatorios-pedidos` de pg_cron lee de Vault `cdc_recordatorios_url` y
   `cdc_recordatorios_secret` (si faltan, no hace nada) y llama a `/api/recordatorios`. En dev no se configuran.
+- **Diseño del catálogo y fotos del cliente** (solo pasteles; categorías en `CATEGORIAS_PEDIR_DISENO` de
+  `scripts/lib/contenido.mjs`):
+  - “Pedir este diseño” (modal y página de producto) lleva a `/disenar?diseno=<categoria>/<slug>`; `/disenar` toma
+    nombre e imagen de `/datos/disenos.json` (lo genera el build). “Cargar este estilo” hace lo mismo y además elige
+    tamaño, sabor y relleno.
+  - Fotos: hasta 3, comprimidas en el navegador (`src/js/comun/comprimir.mjs`: máx. 1600 px y ~1 MB; WebP o JPEG en
+    Safari). Se suben al enviar: `/api/referencias` → subida firmada → `/api/pedido` con el pase, que llama a
+    `crear_pedido_con_referencias()` (envuelve a `crear_pedido_web()`; comprueba que las fotos existan en Storage, sean
+    de esa subida y no estén usadas). El pedido guarda `diseno` (copia) y `fotos_cliente` (rutas).
+  - Bucket `referencias` **privado**: el público no lee, lista ni sube; las administradoras ven las fotos con URLs
+    firmadas de 10 min (`src/admin/lib/referencias.js`). El seguimiento muestra el diseño pero nunca las fotos.
+  - Limpieza: Storage no permite borrar archivos desde SQL, así que el cron `limpiar-referencias` llama a
+    `/api/limpiar-referencias`. `anonimizar_pedidos_viejos()` (12 meses) marca las fotos del pedido para borrar.
 - **En local:** `npm run dev` ejecuta `/api/*` contra Supabase **dev** (nunca producción).
 - **Aviso de privacidad:** `src/pages/aviso-de-privacidad.html`. Mientras tenga la marca `TODO-CONTADOR`, el build
   recuerda revisarlo con el contador.

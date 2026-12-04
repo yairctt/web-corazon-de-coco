@@ -43,6 +43,22 @@ Cuando alguien hace un pedido en el sitio, aparece arriba en **Pedidos nuevos** 
 - **No aceptar:** escribe el motivo si quieres (va en el mensaje). Las rebanadas regresan al inventario.
 - El mensaje siempre se puede cambiar antes de enviarlo.
 
+### Pasteles con diseño del catálogo o fotos del cliente
+
+<img src="docs/guia/24-fotos-cliente.jpg" width="260" alt="Pedido con diseño del catálogo y fotos del cliente"> <img src="docs/guia/25-visor-foto.jpg" width="260" alt="Ver una foto en grande y descargarla">
+
+En el sitio, los pasteles del catálogo tienen el botón **Pedir este diseño**, y en **Diseñar** el cliente puede subir
+hasta **3 fotos** del pastel que le gustó y escribir **qué cambios quiere**.
+
+- La tarjeta del pedido dice **Basado en el diseño …** (tócalo para ver ese diseño en el catálogo) y muestra las
+  **fotos que mandó el cliente** en grande. En **Cambios** ves lo que pidió diferente.
+- **Toca una foto** para verla completa. Con las flechas pasas a la siguiente y con **Descargar** la guardas en tu
+  teléfono (en el iPhone elige **Guardar imagen**).
+- Las fotos son **privadas**: solo se ven aquí, con tu sesión. El cliente no las ve en su enlace de seguimiento (solo
+  ve el diseño del catálogo). Si la foto ya no carga, sal del pedido y vuelve a entrar.
+- Si el cliente sube fotos pero no termina su pedido, se borran solas en 24 horas. Las de los pedidos se borran junto
+  con sus datos a los 12 meses.
+
 Después, desde el pedido (toca el nombre del cliente) avanzas con un toque: **Anticipo recibido**, **En preparación**,
 **Listo** y **Entregado**. Cada paso te ofrece el mensaje para avisarle al cliente. El cliente ve los mismos pasos en
 su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).

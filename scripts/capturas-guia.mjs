@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import crypto from "node:crypto";
 import sharp from "sharp";
 import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
@@ -63,6 +64,26 @@ try {
     if (r.error) throw new Error(`pedido de ejemplo: ${r.error.message}`);
     creados.push(r.data.id);
   }
+  // Pastel basado en un diseño del catálogo con 2 fotos de referencia (bucket privado "referencias")
+  const { data: disenoEj } = await servicio.from("productos").select("slug, categoria:categorias!inner(slug)").eq("visible", true).eq("categoria.slug", "pasteles").limit(1);
+  const subida = crypto.randomUUID();
+  const rutas = [`${subida}/1.jpg`, `${subida}/2.jpg`];
+  const { error: eSub } = await servicio.rpc("registrar_subida_referencias", { p_subida: subida, p_rutas: rutas, p_ip_hash: `guia-${subida}` });
+  if (eSub) throw new Error(`fotos de ejemplo: ${eSub.message}`);
+  const fuentes = fs.readdirSync(path.join("images", "fuentes")).filter((f) => /pastel/i.test(f)).slice(0, 2);
+  for (const [i, ruta] of rutas.entries()) {
+    const buf = await sharp(path.join("images", "fuentes", fuentes[i % fuentes.length])).flatten({ background: "#ffffff" }).resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
+    const { error } = await servicio.storage.from("referencias").upload(ruta, buf, { contentType: "image/jpeg" });
+    if (error) throw new Error(`foto de ejemplo: ${error.message}`);
+  }
+  const conFotos = await servicio.rpc("crear_pedido_con_referencias", {
+    p: { tipo: "pastel", nombre: "Valeria Torres", ...(await primerDia("pastel", hoy)), telefono: "2881000005", entrega: "recoger", aviso_privacidad: true, notas: EJEMPLO,
+      cotizacion: { resumen: "Pastel Mediano (15 personas) · Pan: Red Velvet · Relleno: Queso crema con zarzamora · Cambios: en tonos lila y con el nombre Valeria", tamano: "Mediano", cambios: "En tonos lila y con el nombre Valeria" },
+      diseno: disenoEj[0] ? `pasteles/${disenoEj[0].slug}` : undefined, referencias: { subida, rutas } },
+    p_ip_hash: `guia-${Date.now()}-fotos`, p_telefono_hash: "guia-fotos",
+  });
+  if (conFotos.error) throw new Error(`pedido con fotos de ejemplo: ${conFotos.error.message}`);
+  creados.push(conFotos.data.id);
   const { data: zona } = await servicio.from("zonas_entrega").insert({ nombre: "Centro (ejemplo)", costo: 30, activa: true, orden: -1 }).select("id").single();
 
   // Entrar
@@ -75,6 +96,18 @@ try {
   await p.locator("#rebanadas-hoy .lista").waitFor({ timeout: 20000 });
   await capturar("02-hoy");
   await capturar("18-pedidos-nuevos", { selector: "#nuevos" });
+  // Pedido con diseño del catálogo y fotos del cliente, y el visor con "Descargar"
+  const conFotosTarjeta = p.locator("#lista-nuevos .pedido", { hasText: "Valeria Torres" });
+  await conFotosTarjeta.locator(".foto-cliente img[src]").nth(1).waitFor({ timeout: 15000 });
+  await conFotosTarjeta.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(800);
+  await capturar("24-fotos-cliente", { selector: '#lista-nuevos .pedido:has-text("Valeria Torres")' });
+  await conFotosTarjeta.locator(".foto-cliente").first().click();
+  await p.locator('.hoja-visor [data-visor="img"][src]').waitFor({ timeout: 10000 });
+  await p.waitForTimeout(600);
+  await capturar("25-visor-foto");
+  await p.click('.hoja-visor [data-visor="cerrar"]');
+  await p.evaluate(() => window.scrollTo(0, 0));
   await p.locator('#lista-nuevos [data-flujo="confirmado"]').first().click();
   await p.locator(".hoja textarea[name=mensaje]").waitFor();
   await capturar("19-aceptar-pedido");
@@ -188,6 +221,11 @@ try {
 } finally {
   await servicio.from("zonas_entrega").delete().eq("nombre", "Centro (ejemplo)");
   await servicio.from("intentos_pedido").delete().like("ip_hash", "guia-%");
+  const { data: fotosEj } = await servicio.from("fotos_referencia").select("ruta").like("ip_hash", "guia-%");
+  if (fotosEj && fotosEj.length) {
+    await servicio.storage.from("referencias").remove(fotosEj.map((f) => f.ruta));
+    await servicio.from("fotos_referencia").delete().in("ruta", fotosEj.map((f) => f.ruta));
+  }
   if (creados.length) await servicio.from("pedidos").delete().in("id", creados);
   await servicio.from("pedidos").delete().eq("notas", EJEMPLO);
   await br.close();
