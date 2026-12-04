@@ -5,10 +5,13 @@ import {
   esqueletos, errorConReintento, leerFormulario, marcarErrores,
 } from "../lib/ui.js";
 import { vincularBorrador } from "../lib/borradores.js";
-import { botonesAcciones, activarFlujo, acciones, ejecutarAccion, urlSeguimiento, marcarVistos } from "../lib/flujo.js";
+import {
+  botonesAcciones, activarFlujo, acciones, ejecutarAccion, urlSeguimiento, marcarVistos,
+  ESTADOS_CON_CORREO, casillaCorreo, enviarCorreoEstado, textoCorreo,
+} from "../lib/flujo.js";
 import { htmlReferencias, chipsReferencia, firmarFotos, activarReferencias } from "../lib/referencias.js";
 import { hoyMx, sumarDias, sumarMeses, semanasDelMes, partes, MESES, etiquetaLarga } from "../../js/comun/fechas.mjs";
-import { LIMITES, validarNombre, validarTelefono, validarDireccion, filtrarTelefono, limpiarTexto } from "../../js/comun/validacion.mjs";
+import { LIMITES, validarNombre, validarTelefono, validarCorreo, validarDireccion, filtrarTelefono, limpiarTexto } from "../../js/comun/validacion.mjs";
 
 export const ESTADOS = {
   nuevo: { texto: "Nuevo", chip: "ambar" },
@@ -22,7 +25,7 @@ export const ESTADOS = {
 };
 // Cancelados y rechazados no cuentan en totales ni en el calendario
 const INACTIVOS = ["cancelado", "rechazado"];
-export const SELECT_PEDIDO = "id, folio, tipo, origen, cliente, telefono, descripcion, fecha, hora, franja, entrega, direccion, colonia, costo_envio, envio_por_cotizar, " +
+export const SELECT_PEDIDO = "id, folio, tipo, origen, cliente, telefono, correo, descripcion, fecha, hora, franja, entrega, direccion, colonia, costo_envio, envio_por_cotizar, " +
   "total, anticipo, precio_referencia, estado, notas, producto_id, token_seguimiento, aparta_hasta, visto_en, creado_en, motivo_rechazo, diseno, fotos_cliente, " +
   "producto:productos(nombre), items:pedido_items(nombre, cantidad, precio)";
 const primerDiaMes = (iso) => iso.slice(0, 8) + "01";
@@ -421,6 +424,9 @@ export async function formulario(ctx) {
         <input class="entrada" name="cliente" autocomplete="off" required maxlength="${LIMITES.nombre.max}" value="${esc(p.cliente || "")}"></label>
       <label class="campo"><span class="etiqueta">Teléfono (WhatsApp)</span>
         <input class="entrada" name="telefono" type="tel" inputmode="numeric" autocomplete="off" maxlength="${LIMITES.telefonoEscrito}" placeholder="10 dígitos" value="${esc(p.telefono || "")}"></label>
+      <label class="campo"><span class="etiqueta">Correo (opcional)</span>
+        <input class="entrada" name="correo" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${LIMITES.correo}" placeholder="nombre@ejemplo.com" value="${esc(p.correo || "")}">
+        <span class="ayuda">Para avisarle por correo cuando cambie el estado.</span></label>
       <div id="campos-pastel">
         <label class="campo"><span class="etiqueta">Producto del catálogo (opcional)</span>
           <select class="entrada" name="producto_id"><option value="">— Ninguno / personalizado —</option>${opcionesProducto}</select></label>
@@ -459,6 +465,7 @@ export async function formulario(ctx) {
       <label class="campo"><span class="etiqueta">Estado</span>
         <select class="entrada" name="estado">${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${k === p.estado ? "selected" : ""}>${v.texto}</option>`).join("")}</select>
         ${id ? '<span class="ayuda">Para avisarle al cliente, mejor usa los botones de arriba.</span>' : ""}</label>
+      <div id="correo-estado"></div>
       <label class="campo"><span class="etiqueta">Notas (solo para ti)</span>
         <textarea class="entrada" name="notas" maxlength="1000" style="min-height:72px">${esc(p.notas || "")}</textarea></label>
       ${id ? `<div class="botones" style="margin-bottom:8px">
@@ -495,6 +502,12 @@ export async function formulario(ctx) {
     pintarPiezas();
     const total = Number(d.total || 0), anticipo = Number(d.anticipo || 0);
     $("#resta", form).textContent = d.total ? (total - anticipo > 0 ? `Resta por cobrar: ${dinero(total - anticipo)}` : "Pagado completo") : "";
+    // Al cambiar el estado de un pedido con correo: casilla "Avisar por correo" (marcada)
+    const correo = validarCorreo(d.correo);
+    const conCasilla = !!id && d.estado !== p.estado && ESTADOS_CON_CORREO.includes(d.estado) && !!correo.valor && !correo.error;
+    const caja = $("#correo-estado", form);
+    if (!conCasilla) caja.innerHTML = "";
+    else if (!caja.innerHTML || caja.dataset.correo !== correo.valor) { caja.innerHTML = casillaCorreo({ correo: correo.valor }); caja.dataset.correo = correo.valor; }
   };
   form.addEventListener("click", (e) => {
     const b = e.target.closest("[data-pieza]");
@@ -555,9 +568,11 @@ export async function formulario(ctx) {
     // Mismas reglas que el formulario del sitio (src/js/comun/validacion.mjs); el teléfono es opcional aquí
     const nombre = validarNombre(d.cliente, { quien: "cliente" });
     const tel = validarTelefono(d.telefono, { opcional: true });
+    const correo = validarCorreo(d.correo);
     const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { valor: "", error: null };
     if (nombre.error) errores.cliente = nombre.error;
     if (tel.error) errores.telefono = tel.error;
+    if (correo.error) errores.correo = correo.error;
     if (!d.fecha) errores.fecha = "Elige la fecha de entrega.";
     if (dir.error) errores.direccion = dir.error;
     if (d.total !== "" && Number(d.total) < 0) errores.total = "El total no puede ser negativo.";
@@ -566,7 +581,7 @@ export async function formulario(ctx) {
     if (conPiezas && !Object.keys(sel).length) { toast("Elige al menos una rebanada con +.", { error: true }); return; }
     const sumaPiezas = conPiezas ? listaRebanadas.reduce((s, r) => s + (sel[r.id] || 0) * Number(r.precio), 0) : 0;
     const fila = {
-      tipo: d.tipo, cliente: nombre.valor, telefono: tel.valor || null, producto_id: conPiezas ? null : d.producto_id || null,
+      tipo: d.tipo, cliente: nombre.valor, telefono: tel.valor || null, correo: correo.valor || null, producto_id: conPiezas ? null : d.producto_id || null,
       descripcion: limpiarTexto(d.descripcion, { lineas: true }), fecha: d.fecha, hora: d.hora || null, entrega: d.entrega,
       direccion: d.entrega === "domicilio" ? dir.valor || null : null,
       total: d.total === "" ? (conPiezas ? sumaPiezas : null) : Number(d.total), anticipo: d.anticipo === "" ? null : Number(d.anticipo),
@@ -575,6 +590,8 @@ export async function formulario(ctx) {
     if (esWeb) delete fila.tipo;
     const boton = form.querySelector("button[type=submit]");
     const cambiaronPiezas = conPiezas && JSON.stringify(sel) !== JSON.stringify(piezasIniciales);
+    const avisarCorreo = !!(form.avisar_correo && form.avisar_correo.checked);
+    let resultadoCorreo = null;
     try {
       await ocupado(boton, async () => {
         const [guardado] = await q(() => (id ? sb.from("pedidos").update(fila).eq("id", id).select("id") : sb.from("pedidos").insert(fila).select("id")));
@@ -592,9 +609,12 @@ export async function formulario(ctx) {
         } else if (!conPiezas && id && !esWeb && (p.piezas || []).length) {
           await q(() => sb.from("pedido_items").delete().eq("pedido_id", id)); // dejó de ser de rebanadas
         }
+        // El pedido ya quedó guardado; si el correo falla, solo se avisa
+        if (avisarCorreo) resultadoCorreo = await enviarCorreoEstado(id, fila.estado);
       });
       borrador.limpiar();
-      toast(id ? "Pedido guardado" : "Pedido agregado");
+      if (resultadoCorreo && !resultadoCorreo.ok) toast(`Pedido guardado. ${resultadoCorreo.texto}`, { error: true, duracion: 8000 });
+      else toast(`${id ? "Pedido guardado" : "Pedido agregado"}${resultadoCorreo ? `. ${textoCorreo(resultadoCorreo)}` : ""}`);
       location.hash = `#/pedidos/calendario?mes=${fila.fecha.slice(0, 7)}&dia=${fila.fecha}`;
     } catch (err) { toast(err.message, { error: true }); }
   });
@@ -608,7 +628,9 @@ export async function formulario(ctx) {
     const f = e.target.closest("[data-flujo]");
     if (f) {
       const accion = acciones(p).find((x) => x.a === f.dataset.flujo);
-      if (accion && (await ejecutarAccion(p, accion))) formulario(ctx);
+      // Se vuelve a abrir la pantalla con el enrutador (contenedor nuevo): si se pintara aquí encima, quedarían
+      // dos escuchas de clic y la siguiente acción abriría dos hojas
+      if (accion && (await ejecutarAccion(p, accion)) && ctx.vigente()) window.dispatchEvent(new HashChangeEvent("hashchange"));
       return;
     }
     if (!e.target.closest('[data-accion="borrar"]')) return;
