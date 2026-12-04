@@ -29,7 +29,18 @@
        ========================================================================== -->
   <section id="pastel-builder" class="seccion-builder" style="background: #ffffff; padding: 25px 0 60px 0;">
     <div class="container">
-      <div id="builderDisenoSeleccionadoAviso" style="display: none; margin-bottom: 25px;"></div>
+      <!-- Diseño de referencia del catálogo (/disenar?diseno=<categoria>/<slug> o "Cargar este estilo") -->
+      <div id="referenciaDiseno" class="ref-diseno" role="status" hidden>
+        <div class="ref-diseno-foto"><img id="referenciaDisenoImg" alt="" width="76" height="76" decoding="async"></div>
+        <div class="ref-diseno-texto">
+          <span class="ref-diseno-kicker">Diseño de referencia</span>
+          <p class="ref-diseno-aviso">Estás pidiendo un pastel basado en: <strong id="referenciaDisenoNombre"></strong></p>
+          <a id="referenciaDisenoVer" class="ref-diseno-ver" href="/catalogo/pasteles">Ver en el catálogo</a>
+        </div>
+        <button type="button" class="ref-diseno-quitar" data-builder="quitar-diseno" aria-label="Quitar el diseño de referencia">
+          <i class="fa fa-times"></i> Quitar
+        </button>
+      </div>
       
       <div class="row">
         <h2 class="sr-only">Configura tu pastel</h2>
@@ -37,10 +48,30 @@
         <div class="col-lg-8">
           <div class="builder-card-container">
             
-            <!-- Paso 1: Tamaño y Porciones con ICONOS VECTORIALES -->
-            <div class="mb-5">
+            <!-- Paso 1: Diseño de referencia (fotos del cliente y cambios) -->
+            <div class="mb-5" id="pasoReferencias">
               <div class="builder-step-header">
                 <span class="builder-step-num">1</span>
+                <h3 class="builder-step-title">¿Tienes un diseño en mente?</h3>
+              </div>
+              <p class="ref-ayuda">Elige uno del <a href="/catalogo/pasteles">catálogo de pasteles</a> o sube hasta 3 fotos del pastel que te gustó. Es opcional.</p>
+              <div class="ref-fotos" id="refFotos">
+                <label class="ref-foto-agregar" id="refAgregar">
+                  <input type="file" id="refInput" class="sr-only" accept="image/*" multiple>
+                  <i class="fa fa-camera" aria-hidden="true"></i>
+                  <span>Sube tu foto</span>
+                  <small>Galería o cámara</small>
+                </label>
+              </div>
+              <p class="ref-estado" id="refEstado" role="status" aria-live="polite"></p>
+              <label for="builderCambios" class="ref-cambios-label">¿Qué cambios o detalles quieres?</label>
+              <textarea id="builderCambios" class="form-control" rows="3" maxlength="400" placeholder="Ej. el mismo diseño en tonos azules, con el nombre Sofía y 5 velitas" style="border-radius: 12px;"></textarea>
+            </div>
+
+            <!-- Paso 2: Tamaño y Porciones con ICONOS VECTORIALES -->
+            <div class="mb-5">
+              <div class="builder-step-header">
+                <span class="builder-step-num">2</span>
                 <h3 class="builder-step-title">Selecciona el Tamaño & Porciones</h3>
               </div>
               <div class="builder-tamano-grid">
@@ -149,10 +180,10 @@
               </div>
             </div>
 
-            <!-- Paso 2: Sabor de Pan -->
+            <!-- Paso 3: Sabor de Pan -->
             <div class="mb-5">
               <div class="builder-step-header">
-                <span class="builder-step-num">2</span>
+                <span class="builder-step-num">3</span>
                 <h3 class="builder-step-title">Elige el Sabor del Bizcocho</h3>
               </div>
               <div class="builder-pills-grid">
@@ -171,10 +202,10 @@
               </div>
             </div>
 
-            <!-- Paso 3: Relleno Especial -->
+            <!-- Paso 4: Relleno Especial -->
             <div class="mb-5">
               <div class="builder-step-header">
-                <span class="builder-step-num">3</span>
+                <span class="builder-step-num">4</span>
                 <h3 class="builder-step-title">Selecciona el Relleno Especial</h3>
               </div>
               <div class="builder-pills-grid">
@@ -205,10 +236,10 @@
               </div>
             </div>
 
-            <!-- Paso 4: Ocasión y Dedicatoria -->
+            <!-- Paso 5: Ocasión y Dedicatoria -->
             <div class="mb-5">
               <div class="builder-step-header">
-                <span class="builder-step-num">4</span>
+                <span class="builder-step-num">5</span>
                 <h3 class="builder-step-title">Temática y Dedicatoria en Placa</h3>
               </div>
               <div class="row">
@@ -230,10 +261,10 @@
               </div>
             </div>
 
-            <!-- Paso 5: Fecha de Entrega (calendario: anticipación, fechas bloqueadas y capacidad por día) -->
+            <!-- Paso 6: Fecha de Entrega (calendario: anticipación, fechas bloqueadas y capacidad por día) -->
             <div id="pasoFecha">
               <div class="builder-step-header">
-                <span class="builder-step-num">5</span>
+                <span class="builder-step-num">6</span>
                 <h3 class="builder-step-title" data-cdc="titulo-fecha">Fecha de tu Evento (Mínimo 3 días de anticipación)</h3>
               </div>
               <p id="avisoCerrado" class="cdc-aviso-cerrado" role="status" hidden></p>
@@ -288,6 +319,16 @@
               <span id="resumenRelleno" class="builder-summary-val">Crema de Avellana</span>
             </div>
 
+            <div class="builder-summary-row" id="resumenDisenoFila" hidden>
+              <span class="builder-summary-label">Diseño:</span>
+              <span id="resumenDiseno" class="builder-summary-val"></span>
+            </div>
+
+            <div class="builder-summary-row" id="resumenFotosFila" hidden>
+              <span class="builder-summary-label">Tus fotos:</span>
+              <span id="resumenFotos" class="builder-summary-val"></span>
+            </div>
+
             <div class="builder-summary-row">
               <span class="builder-summary-label">Fecha:</span>
               <span id="resumenFecha" class="builder-summary-val">Por definir</span>
@@ -328,7 +369,7 @@
       <div class="heading_container heading_center mb-5 text-center">
         <h2 class="featured-title">Inspiración de Diseños</h2>
         <p style="color: #555; font-size: 1.05rem; margin-top: 10px;">
-          ¿Te gusta algún estilo? Haz clic en <strong>"Cargar este estilo"</strong> para integrarlo a tu solicitud.
+          ¿Te gusta algún estilo? Toca <strong>"Cargar este estilo"</strong> y lo usamos como diseño de referencia de tu pedido.
         </p>
       </div>
 
@@ -340,7 +381,7 @@
               <img src="images/pastel_stich.webp" alt="Pastel Stitch" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Stitch Infantil</h3>
-            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Temático Stitch">
+            <button type="button" class="boutique-btn" data-accion="precargar-diseno" data-ref="pasteles/pastel-stitch" data-diseno="Pastel Stitch" data-tamano="grande" data-pan="Vainilla humedecida en 3 leches" data-relleno="Fresas frescas con crema" data-ocasion="Infantil / Temático">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>
@@ -353,7 +394,7 @@
               <img src="images/pastel_c_rosas.webp" alt="Pastel con Rosas" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Floral con Rosas</h3>
-            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Floral con Rosas Naturales">
+            <button type="button" class="boutique-btn" data-accion="precargar-diseno" data-ref="pasteles/pastel-con-rosas" data-diseno="Pastel con Rosas" data-tamano="mediano" data-pan="Red Velvet clásico" data-relleno="Queso crema con zarzamora" data-ocasion="Aniversario">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>
@@ -366,7 +407,7 @@
               <img src="images/pastel_dragon_ball.webp" alt="Pastel Dragon Ball" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Dragon Ball</h3>
-            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Dragon Ball 3 Leches">
+            <button type="button" class="boutique-btn" data-accion="precargar-diseno" data-ref="pasteles/pastel-dragon-ball" data-diseno="Pastel Dragon Ball" data-tamano="grande" data-pan="Chocolate húmedo fudge" data-relleno="Cookies & Cream (Oreo)" data-ocasion="Infantil / Temático">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>
@@ -379,7 +420,7 @@
               <img src="images/pastel_vin_bco.webp" alt="Pastel Vintage Blanco" sizes="(max-width: 767.98px) 175px, 220px" loading="lazy">
             </div>
             <h3 class="h6 boutique-item-title">Pastel Vintage Blanco</h3>
-            <button class="boutique-btn" data-accion="precargar-diseno" data-diseno="Pastel Vintage Blanco Elegante">
+            <button type="button" class="boutique-btn" data-accion="precargar-diseno" data-ref="pasteles/pastel-vintage-blanco" data-diseno="Pastel Vintage Blanco" data-tamano="mediano" data-pan="Vainilla humedecida en 3 leches" data-relleno="Coco con piña colada" data-ocasion="Vintage / Elegante">
               <i class="fa fa-magic"></i> Cargar este estilo
             </button>
           </div>

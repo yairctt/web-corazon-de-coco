@@ -5,6 +5,10 @@
  *
  * Flujo: día y horario (reglas de Supabase: evaluar_fecha) → recoger o domicilio → datos → aviso de privacidad →
  * Turnstile → POST /api/pedido → confirmación con folio, enlace de seguimiento y "Confirmar ahora por WhatsApp".
+ *
+ * Pastel con fotos de referencia: al enviar, POST /api/referencias (con el token de Turnstile) entrega una URL
+ * firmada por foto y un "pase"; el navegador sube las fotos al bucket privado y luego manda el pedido con el pase
+ * (el token de Turnstile solo sirve una vez). Si el pedido falla, el reintento reutiliza las fotos ya subidas.
  */
 import { esc } from "./comun/sitio.mjs";
 import { rest } from "./comun/supabase.mjs";
@@ -60,6 +64,13 @@ function cargarEstilos() {
   return estilosListos;
 }
 
+/** URL pública (la de la etiqueta canonical: en pruebas también apunta al sitio real). */
+function urlPublica(ruta) {
+  const canonical = document.querySelector('link[rel="canonical"]');
+  const base = canonical ? new URL(canonical.href).origin : location.origin;
+  return new URL(ruta, base).href;
+}
+
 // ---------------------------------------------------------------------------- Formulario
 let abierto = null;
 
@@ -80,7 +91,13 @@ function resumenHtml(o) {
     return `<ul class="pedido-lista">${o.items.map((i) => `<li><span>${i.cantidad}× ${esc(i.nombre)}</span><strong>${dinero(i.precio * i.cantidad)}</strong></li>`).join("")}</ul>
       <p class="pedido-total"><span>Total</span><strong data-total-base="${total}">${dinero(total)}</strong></p>`;
   }
+  const n = (o.fotos || []).length;
+  const referencia = o.diseno || n ? `<div class="pedido-referencias">
+      ${o.diseno ? `<p class="pedido-referencia">${o.diseno.imagen ? `<img src="${esc(o.diseno.imagen)}" alt="" width="48" height="48">` : ""}<span>Basado en: <strong>${esc(o.diseno.nombre)}</strong></span></p>` : ""}
+      ${n ? `<div class="pedido-fotos">${o.fotos.map((f, i) => `<img src="${esc(f.url)}" alt="Tu foto ${i + 1}" width="48" height="48">`).join("")}<span>${n} foto${n === 1 ? "" : "s"} de referencia</span></div>` : ""}
+    </div>` : "";
   return `<p class="pedido-resumen-pastel">${esc(o.cotizacion.resumen)}</p>
+    ${referencia}
     ${o.precioReferencia ? `<p class="pedido-nota">Precio desde <strong>${dinero(o.precioReferencia)}</strong> como referencia. El total se confirma por WhatsApp según la decoración.</p>` : `<p class="pedido-nota">El precio se confirma por WhatsApp según el tamaño y la decoración.</p>`}`;
 }
 
@@ -287,15 +304,58 @@ function validar(form) {
   return null;
 }
 
+/** Pide las URLs firmadas (/api/referencias) y sube las fotos. Devuelve { subida, rutas, pase, vence }. */
+async function subirFotos(fotos, token, progreso) {
+  const fallo = "No pudimos subir tus fotos. Revisa tu conexión e intenta de nuevo, o mándalas por WhatsApp.";
+  let r, d;
+  try {
+    r = await fetch("/api/referencias", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ turnstile: token, archivos: fotos.map((f) => ({ tipo: f.tipo, tamano: f.blob.size })) }),
+    });
+    d = await r.json();
+  } catch (e) { throw new Error(fallo); }
+  if (!r.ok || !d || !d.ok) throw new Error((d && d.mensaje) || fallo);
+  for (let i = 0; i < fotos.length; i++) {
+    progreso(i + 1, fotos.length);
+    let s;
+    try {
+      s = await fetch(d.fotos[i].url, { method: "PUT", headers: { "Content-Type": fotos[i].tipo, "x-upsert": "false" }, body: fotos[i].blob, signal: AbortSignal.timeout(90000) });
+    } catch (e) { throw new Error(fallo); }
+    if (!s.ok) throw new Error(fallo);
+  }
+  return { subida: d.subida, rutas: d.fotos.map((f) => f.ruta), pase: d.pase, vence: Date.now() + 18 * 60 * 1000 };
+}
+
 async function enviar(form, estado) {
   const { o } = estado;
   const error = validar(form);
   if (error) return mostrarError(form, error[0], error[1]);
-  if (!estado.token) return mostrarError(form, "Espera un momento a que termine la verificación de seguridad (abajo) y vuelve a tocar “Enviar pedido”.");
+  const conFotos = o.tipo === "pastel" && !!(o.fotos && o.fotos.length);
+  const fotosListas = conFotos && estado.subida && Date.now() < estado.subida.vence;
+  if (!estado.token && !fotosListas) return mostrarError(form, "Espera un momento a que termine la verificación de seguridad (abajo) y vuelve a tocar “Enviar pedido”.");
   mostrarError(form, "");
   const boton = form.querySelector("#pedidoEnviar");
   boton.disabled = true;
   boton.textContent = "Enviando…";
+  const reintentar = (texto, campo) => {
+    boton.disabled = false;
+    boton.textContent = "Enviar pedido";
+    // El token de Turnstile solo sirve una vez
+    estado.token = null;
+    if (window.turnstile && abierto && abierto.widget !== null) window.turnstile.reset(abierto.widget);
+    return mostrarError(form, texto, campo);
+  };
+  if (conFotos && !fotosListas) {
+    try {
+      estado.subida = await subirFotos(o.fotos, estado.token, (i, n) => { boton.textContent = n > 1 ? `Subiendo foto ${i} de ${n}…` : "Subiendo tu foto…"; });
+    } catch (e) {
+      estado.subida = null;
+      return reintentar(e.message);
+    }
+    estado.token = null; // ya se usó; el pedido va con el pase
+    boton.textContent = "Enviando…";
+  }
   const zona = form.zona_id.value;
   const cuerpo = {
     tipo: o.tipo, fecha: estado.fecha, franja: form.querySelector('input[name="franja"]:checked').value,
@@ -307,7 +367,11 @@ async function enviar(form, estado) {
     items: o.tipo === "rebanadas" ? o.items.map((i) => ({ clave: i.clave, cantidad: i.cantidad })) : undefined,
     cotizacion: o.tipo === "pastel" ? o.cotizacion : undefined,
     precio_referencia: o.tipo === "pastel" ? o.precioReferencia || undefined : undefined,
+    diseno: o.tipo === "pastel" && o.diseno ? o.diseno.ref : undefined,
+    referencias: conFotos && estado.subida ? { subida: estado.subida.subida, rutas: estado.subida.rutas } : undefined,
+    pase: conFotos && estado.subida ? estado.subida.pase : undefined,
   };
+  if (cuerpo.referencias) delete cuerpo.turnstile;
   let r, d;
   try {
     r = await fetch("/api/pedido", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
@@ -316,17 +380,13 @@ async function enviar(form, estado) {
     d = { ok: false, mensaje: "No pudimos enviar tu pedido. Revisa tu conexión e intenta de nuevo." };
   }
   if (!d || !d.ok) {
-    boton.disabled = false;
-    boton.textContent = "Enviar pedido";
-    // El token de Turnstile solo sirve una vez
-    estado.token = null;
-    if (window.turnstile && abierto && abierto.widget !== null) window.turnstile.reset(abierto.widget);
+    if (d && d.codigo === "fotos_invalidas") estado.subida = null; // en el reintento se vuelven a subir
     let texto = (d && d.mensaje) || "No pudimos enviar tu pedido. Intenta de nuevo.";
     if (d && d.clave && o.items) {
       const it = o.items.find((i) => i.clave === d.clave);
       if (it) texto = `Ya no nos alcanzan las piezas de ${it.nombre}. Quita algunas de tu bandeja e intenta de nuevo.`;
     }
-    return mostrarError(form, texto, d && d.campo);
+    return reintentar(texto, d && d.campo);
   }
   if (typeof window.gtag === "function") window.gtag("event", "pedido_web", { tipo: o.tipo });
   if (o.alTerminar) o.alTerminar(d);
@@ -338,7 +398,12 @@ function confirmar(estado, cuerpo, d) {
   const dia = etiquetaLarga(cuerpo.fecha).replace(/ de \d{4}$/, "");
   const horario = cuerpo.franja.replace("-", " a ");
   const que = o.tipo === "rebanadas" ? o.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(", ") : o.cotizacion.resumen;
-  const mensaje = `Hola Corazón de Coco, acabo de hacer el pedido ${d.folio} en la web: ${que}. ` +
+  const fotos = Number(d.fotos) || 0;
+  const extras = [
+    o.tipo === "pastel" && o.diseno ? `Diseño del catálogo: ${urlPublica(o.diseno.url)}` : "",
+    fotos ? `Envié ${fotos} foto${fotos === 1 ? "" : "s"} de referencia.` : "",
+  ].filter(Boolean).join(" ");
+  const mensaje = `Hola Corazón de Coco, acabo de hacer el pedido ${d.folio} en la web: ${que}. ${extras ? `${extras} ` : ""}` +
     `Para el ${dia}, de ${horario}, ${cuerpo.entrega === "domicilio" ? "a domicilio" : "paso a recogerlo"}. ¿Me lo confirman? (folio ${d.folio})`;
   const wa = `https://wa.me/${estado.whatsapp}?text=${encodeURIComponent(mensaje)}`;
   const cuerpoHtml = abierto && abierto.capa.querySelector("#pedidoCuerpo");
@@ -352,6 +417,7 @@ function confirmar(estado, cuerpo, d) {
       <p>${o.tipo === "rebanadas"
         ? `Revisamos que tengamos todo y <strong>te confirmamos por WhatsApp</strong>. Pedido para el ${esc(dia)}, de ${esc(horario)}.`
         : `Te apartamos el <strong>${esc(dia)}</strong> por 24 horas. Confírmalo por WhatsApp para enviarte el precio final y los datos del anticipo.`}</p>
+      ${fotos ? `<p class="pedido-nota"><i class="fa fa-camera"></i> Recibimos ${fotos === 1 ? "tu foto" : `tus ${fotos} fotos`} de referencia.</p>` : ""}
       ${d.envio_por_cotizar ? "<p class=\"pedido-nota\">El costo del envío te lo decimos por WhatsApp.</p>" : ""}
       <a class="pedido-enviar pedido-wa" href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="pedido-web"><i class="fa fa-whatsapp"></i> Confirmar ahora por WhatsApp</a>
       <a class="pedido-alterno" href="${esc(d.seguimiento)}">Ver el estado de mi pedido</a>

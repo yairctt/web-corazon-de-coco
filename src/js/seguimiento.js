@@ -2,9 +2,10 @@
  * seguimiento.js - Página /pedido/<token>: muestra el estado de un pedido hecho en la web.
  * El token (no adivinable) viene en la URL; se consulta con la función pública seguimiento_pedido,
  * que no devuelve teléfono, dirección ni notas. La página no carga Analytics y no envía referer.
+ * Muestra el diseño del catálogo en el que se basa el pastel, pero nunca las fotos que subió el cliente.
  */
 import { esc } from "./comun/sitio.mjs";
-import { URL_SB, supabaseDisponible } from "./comun/supabase.mjs";
+import { URL_SB, supabaseDisponible, urlFoto } from "./comun/supabase.mjs";
 import { etiquetaLarga } from "./comun/fechas.mjs";
 
 const caja = document.getElementById("seguimiento");
@@ -76,6 +77,7 @@ function detallesHtml(p) {
   return `<dl class="seguimiento-detalles">
       ${filas.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}
       <div><dt>${p.tipo === "pastel" ? "Tu pastel" : "Tu pedido"}</dt><dd>${productos}</dd></div>
+      ${p.diseno && p.diseno.nombre ? `<div><dt>Diseño de referencia</dt><dd><a class="seguimiento-diseno" href="${esc(p.diseno.url || "/catalogo")}">${p.diseno.foto ? `<img src="${esc(urlFoto(p.diseno.foto))}" alt="" width="56" height="56" loading="lazy">` : ""}<span>${esc(p.diseno.nombre)}</span></a></dd></div>` : ""}
       ${total ? `<div><dt>Total</dt><dd>${esc(total)}</dd></div>` : ""}
       ${p.anticipo ? `<div><dt>Anticipo recibido</dt><dd>${dinero(p.anticipo)}</dd></div>` : ""}
     </dl>`;

@@ -41,6 +41,19 @@
     if (linkWa) {
       linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
     }
+    // Pasteles: "Pedir este diseño" (lleva a /disenar con el diseño precargado) y WhatsApp pasa a secundario.
+    // Las demás categorías siguen con "Pedir por WhatsApp" como acción principal.
+    const linkPedir = document.getElementById('modalPedirDiseno');
+    const pedir = card.dataset.pedir || '';
+    if (linkPedir) {
+      linkPedir.hidden = !pedir;
+      if (pedir) linkPedir.href = pedir;
+    }
+    if (linkWa) {
+      linkWa.classList.toggle('btn-primary-custom', !pedir);
+      linkWa.classList.toggle('btn-outline-custom', !!pedir);
+      linkWa.classList.toggle('btn-sobre-blanco', !!pedir);
+    }
     if (linkDetalles) linkDetalles.href = url;
     const btnCompartir = document.getElementById('modalCompartir');
     if (btnCompartir) { btnCompartir.dataset.url = url; btnCompartir.dataset.titulo = nombre; }

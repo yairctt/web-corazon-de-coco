@@ -140,3 +140,9 @@
 .pedido-folio-etiqueta { margin: 4px 0 0; color: #5f6b7a; font-size: 0.9rem; }
 .pedido-folio { font-size: 2rem; font-weight: 800; letter-spacing: 1px; margin: 0 0 12px; }
 .pedido-confirmacion .pedido-alterno { color: var(--c-brand-dark); }
+/* Pastel con diseño del catálogo y/o fotos del cliente */
+.pedido-referencias { display: grid; gap: 8px; margin-top: 10px; }
+.pedido-referencia, .pedido-fotos { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9rem; flex-wrap: wrap; }
+.pedido-referencia img, .pedido-fotos img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--c-brand-border); background: var(--c-brand-white); }
+.pedido-referencia img { border-radius: 50%; }
+.pedido-fotos span { color: #5f6b7a; font-weight: 600; }

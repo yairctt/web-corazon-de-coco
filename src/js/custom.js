@@ -185,7 +185,7 @@ document.addEventListener('click', function(e) {
         case 'agregar-tarjeta': llamar('agregarAlCarritoCard', d.id); break;
         case 'cantidad-bandeja': llamar('modificarItemBandeja', d.id, Number(d.delta)); break;
         case 'quitar-bandeja': llamar('eliminarItemBandeja', d.id); break;
-        case 'precargar-diseno': llamar('precargarDisenoEnBuilder', d.diseno); break;
+        case 'precargar-diseno': llamar('precargarDisenoEnBuilder', d, el); break;
         case 'compartir': compartir(el); break;
         case 'hacer-pedido-rebanadas': llamar('cdcPedirRebanadas'); break;
     }
