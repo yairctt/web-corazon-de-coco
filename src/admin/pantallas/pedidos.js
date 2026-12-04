@@ -6,6 +6,7 @@ import {
 } from "../lib/ui.js";
 import { vincularBorrador } from "../lib/borradores.js";
 import { botonesAcciones, activarFlujo, acciones, ejecutarAccion, urlSeguimiento, marcarVistos } from "../lib/flujo.js";
+import { htmlReferencias, chipsReferencia, firmarFotos, activarReferencias } from "../lib/referencias.js";
 import { hoyMx, sumarDias, sumarMeses, semanasDelMes, partes, MESES, etiquetaLarga } from "../../js/comun/fechas.mjs";
 
 export const ESTADOS = {
@@ -21,7 +22,7 @@ export const ESTADOS = {
 // Cancelados y rechazados no cuentan en totales ni en el calendario
 const INACTIVOS = ["cancelado", "rechazado"];
 export const SELECT_PEDIDO = "id, folio, tipo, origen, cliente, telefono, descripcion, fecha, hora, franja, entrega, direccion, colonia, costo_envio, envio_por_cotizar, " +
-  "total, anticipo, precio_referencia, estado, notas, producto_id, token_seguimiento, aparta_hasta, visto_en, creado_en, motivo_rechazo, " +
+  "total, anticipo, precio_referencia, estado, notas, producto_id, token_seguimiento, aparta_hasta, visto_en, creado_en, motivo_rechazo, diseno, fotos_cliente, " +
   "producto:productos(nombre), items:pedido_items(nombre, cantidad, precio)";
 const primerDiaMes = (iso) => iso.slice(0, 8) + "01";
 const ultimoDiaMes = (iso) => { const { anio, mes } = partes(iso); const [a, m] = sumarMeses(anio, mes, 1); return sumarDias(`${a}-${String(m + 1).padStart(2, "0")}-01`, -1); };
@@ -37,14 +38,17 @@ export function enlaceWhatsApp(p) {
 /** Qué se pidió, en una línea: rebanadas ("2× Brownie"), producto del catálogo o descripción. */
 export function quePidio(p) {
   if (p.items && p.items.length) return p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(", ");
-  return [p.producto && p.producto.nombre, p.descripcion].filter(Boolean).join(" · ") || "Sin descripción";
+  // Pedido web basado en un diseño: la descripción ya dice "Basado en: …" (no se repite el producto)
+  return [!p.diseno && p.producto && p.producto.nombre, p.descripcion].filter(Boolean).join(" · ") || "Sin descripción";
 }
 
 const horaCorta = (p) => (p.franja ? esc(p.franja.split("-")[0]) + `<small>a ${esc(p.franja.split("-")[1])}</small>`
   : p.hora ? esc(hora(p.hora)).replace(" ", "<small>") + "</small>" : "<small>Sin hora</small>");
 
-/** Tarjeta de un pedido. conEntregar: botón "Entregado" de un toque. Los "Nuevo" muestran Aceptar / No aceptar. */
-export function tarjetaPedido(p, { conEntregar = false, conFecha = false } = {}) {
+/** Tarjeta de un pedido. conEntregar: botón "Entregado" de un toque. Los "Nuevo" muestran Aceptar / No aceptar.
+ *  conFotos: muestra en grande el diseño del catálogo y las fotos del cliente (bandeja de nuevos); si no, solo chips.
+ *  Después de pintar, firmarFotos(contenedor) completa las fotos y activarReferencias() abre el visor. */
+export function tarjetaPedido(p, { conEntregar = false, conFecha = false, conFotos = false } = {}) {
   const e = ESTADOS[p.estado] || ESTADOS.nuevo;
   const resta = p.total != null ? Number(p.total) - Number(p.anticipo || 0) : null;
   const wa = enlaceWhatsApp(p);
@@ -64,7 +68,9 @@ export function tarjetaPedido(p, { conEntregar = false, conFecha = false } = {})
           ${p.total != null ? `<span class="chip ${resta > 0 && !terminado ? "rojo" : "verde"}">${resta > 0 ? `Resta ${dinero(resta)}` : `Pagado ${dinero(p.total)}`}</span>`
             : p.precio_referencia ? `<span class="chip gris">Desde ${dinero(p.precio_referencia)}</span>` : ""}
           ${vence !== null ? `<span class="chip ${vence <= 6 ? "rojo" : "ambar"}">${vence > 0 ? `Apartado ${vence} h más` : "Apartado vencido"}</span>` : ""}
+          ${conFotos ? "" : chipsReferencia(p)}
         </div>
+        ${conFotos ? htmlReferencias(p) : ""}
         ${p.entrega === "domicilio" && p.direccion ? `<p class="que" style="margin-top:6px"><i class="fa fa-map-marker"></i> ${esc(p.direccion)}</p>` : ""}
         <div class="botones" style="margin-top:10px">
           ${p.estado === "nuevo" ? botonesAcciones(p) : ""}
@@ -146,17 +152,19 @@ export async function lista(ctx) {
       visibles = filas;
       if (filtro === "nuevos") marcarVistos(filas);
       let html = "", dia = null;
-      if (filtro === "nuevos") html = filas.map((p) => tarjetaPedido(p, { conFecha: true })).join("");
+      if (filtro === "nuevos") html = filas.map((p) => tarjetaPedido(p, { conFecha: true, conFotos: true })).join("");
       else for (const p of filas) {
         if (p.fecha !== dia) { dia = p.fecha; html += `<h2 class="grupo-dia">${esc(fechaAmigable(dia))}</h2>`; }
         html += tarjetaPedido(p, { conEntregar: p.fecha <= sumarDias(hoy, 1) });
       }
       contenedor.innerHTML = html;
+      firmarFotos(contenedor);
     } catch (e) {
       if (ctx.vigente()) errorConReintento(contenedor, e, cargar);
     }
   };
   let visibles = [];
+  activarReferencias(contenedor, (id) => visibles.find((p) => p.id === id));
   activarEntregar(contenedor, cargar);
   activarFlujo(contenedor, (id) => visibles.find((p) => p.id === id), cargar);
   await cargar();
@@ -314,7 +322,7 @@ function pedirMotivo(iso, tipo = "todo") {
 }
 
 // ----------------------------------------------------------------------------- Alta y edición
-const ETIQUETAS_COTIZACION = { tamano: "Tamaño", porciones: "Porciones", pan: "Pan", relleno: "Relleno", ocasion: "Ocasión", dedicatoria: "Dedicatoria", referencia: "Estilo" };
+const ETIQUETAS_COTIZACION = { tamano: "Tamaño", porciones: "Porciones", pan: "Pan", relleno: "Relleno", ocasion: "Ocasión", dedicatoria: "Dedicatoria", referencia: "Diseño", cambios: "Cambios" };
 
 /** Resumen de un pedido web (lo que pidió el cliente): solo lectura. */
 function resumenWeb(p) {
@@ -327,6 +335,7 @@ function resumenWeb(p) {
       .map(([k, t]) => `<div><dt>${t}</dt><dd>${esc(p.cotizacion[k])}</dd></div>`).join("")}</dl>`);
     if (p.precio_referencia) filas.push(`<p class="nota">Precio “desde” que vio el cliente: ${dinero(p.precio_referencia)}</p>`);
   }
+  filas.push(htmlReferencias(p));
   if (p.franja) filas.push(`<p class="nota"><i class="fa fa-clock-o"></i> Horario: de ${esc(p.franja.replace("-", " a "))}</p>`);
   if (p.entrega === "domicilio") filas.push(`<p class="nota"><i class="fa fa-truck"></i> ${esc(p.colonia || "Domicilio")} · ${p.envio_por_cotizar ? "envío por cotizar (su colonia no estaba en la lista)" : p.costo_envio != null ? `envío ${dinero(p.costo_envio)}` : ""}</p>`);
   return filas.join("");
@@ -459,6 +468,7 @@ export async function formulario(ctx) {
     </form>`;
 
   const form = $("#form-pedido", ctx.main);
+  if (id) { firmarFotos(ctx.main); activarReferencias(ctx.main, () => p); }
   const borrador = vincularBorrador(form, `pedido:${id || "nuevo"}`);
   const piezas = () => { try { return JSON.parse(form.piezas_json ? form.piezas_json.value : "{}") || {}; } catch { return {}; } };
   const pintarPiezas = () => {
