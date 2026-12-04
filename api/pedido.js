@@ -3,45 +3,17 @@
 // 1. Solo POST con JSON pequeño y desde el propio sitio (cabecera Origin).
 // 2. Cloudflare Turnstile (anti-robots) con TURNSTILE_SECRET_KEY.
 // 3. Huellas HMAC (HASH_SALT) de la conexión y del teléfono para los límites: nunca se guardan en claro.
-// 4. crear_pedido_web() en Supabase con la clave secreta: valida fecha, franja, capacidad, entrega e inventario
-//    en una sola transacción y devuelve folio y token de seguimiento.
+// 4. crear_pedido_con_referencias() (envuelve a crear_pedido_web()) en Supabase con la clave secreta: valida fecha, franja, capacidad, entrega e inventario
+//    en una sola transacción, adjunta diseño del catálogo y fotos, y devuelve folio y token de seguimiento.
+//    Con fotos, el "pase" de /api/referencias reemplaza a la segunda verificación de Turnstile.
 // Nunca registra datos personales: solo códigos de error.
-const crypto = require("crypto");
 const { sb, URL_SB, SECRETA } = require("./_lib/supabase");
 const { mensajePedido } = require("./_lib/mensajes-pedido");
 const { avisarPedidoNuevo } = require("./_lib/avisos");
+const { origenPermitido, huella, ipDe, verificarTurnstile, paseValido } = require("./_lib/web");
 
 const MAX_BYTES = 8000;
-const ORIGENES_FIJOS = ["https://www.corazondcoco.com", "https://corazondcoco.com"];
-
-function origenPermitido(origen) {
-  if (!origen) return false;
-  if (ORIGENES_FIJOS.includes(origen)) return true;
-  // Previews de Vercel de este proyecto y desarrollo local (nunca en producción)
-  if (process.env.VERCEL_ENV !== "production") {
-    const propios = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`);
-    if (propios.includes(origen)) return true;
-    if (!process.env.VERCEL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origen)) return true;
-  }
-  return false;
-}
-
-const huella = (tipo, valor) => crypto.createHmac("sha256", process.env.HASH_SALT).update(`${tipo}:${valor}`).digest("base64url");
-const ipDe = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || (req.socket && req.socket.remoteAddress) || "desconocida";
 const telefonoNormal = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.length > 10) d = d.slice(-10); return d; };
-
-async function verificarTurnstile(token, ip) {
-  if (!token || typeof token !== "string" || token.length > 2048) return false;
-  const cuerpo = new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY, response: token, remoteip: ip });
-  try {
-    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: cuerpo, signal: AbortSignal.timeout(8000) });
-    const d = await r.json();
-    return d.success === true;
-  } catch (e) {
-    console.error("pedido: Turnstile no respondió:", e.message);
-    return false;
-  }
-}
 
 /** Solo los campos que espera crear_pedido_web (lo demás se ignora). */
 function limpiar(b) {
@@ -58,6 +30,12 @@ function limpiar(b) {
   if (p.tipo === "pastel" && b.cotizacion && typeof b.cotizacion === "object" && !Array.isArray(b.cotizacion)) {
     p.cotizacion = Object.fromEntries(Object.entries(b.cotizacion).slice(0, 15).map(([k, v]) => [String(k).slice(0, 30), typeof v === "string" ? v.slice(0, 500) : v === null || typeof v === "number" ? v : String(v).slice(0, 200)]));
     if (Number.isFinite(Number(b.precio_referencia)) && b.precio_referencia !== null && b.precio_referencia !== "") p.precio_referencia = Number(b.precio_referencia);
+    // Diseño del catálogo ("<categoria>/<slug>") y fotos del cliente ya subidas con /api/referencias
+    if (typeof b.diseno === "string" && /^[a-z0-9-]{1,80}\/[a-z0-9-]{1,120}$/.test(b.diseno)) p.diseno = b.diseno;
+    const r = b.referencias;
+    if (r && typeof r === "object" && !Array.isArray(r)) {
+      p.referencias = { subida: texto(r.subida, 36), rutas: Array.isArray(r.rutas) ? r.rutas.slice(0, 4).map((x) => texto(x, 60)) : [] };
+    }
   }
   return p;
 }
@@ -82,12 +60,14 @@ module.exports = async (req, res) => {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo) || JSON.stringify(cuerpo).length > MAX_BYTES) return responder(res, "datos_invalidos");
 
   const ip = ipDe(req);
-  if (!(await verificarTurnstile(cuerpo.turnstile, ip))) return responder(res, "verificacion");
-
   const p = limpiar(cuerpo);
+  // Con fotos, /api/referencias ya hizo la verificación y entregó un pase para esa subida
+  const conPase = !!(p.referencias && paseValido(cuerpo.pase, p.referencias.subida));
+  if (!conPase && !(await verificarTurnstile(cuerpo.turnstile, ip, "pedido"))) return responder(res, "verificacion");
+
   let r;
   try {
-    r = await sb("/rest/v1/rpc/crear_pedido_web", {
+    r = await sb("/rest/v1/rpc/crear_pedido_con_referencias", {
       metodo: "POST", clave: "secreta",
       cuerpo: { p, p_ip_hash: huella("ip", ip), p_telefono_hash: huella("tel", telefonoNormal(p.telefono)) },
     });
@@ -109,12 +89,13 @@ module.exports = async (req, res) => {
     await module.exports.avisar({
       id: d.id, folio: d.folio, tipo: p.tipo, fecha: p.fecha, franja: p.franja, entrega: p.entrega,
       nombre: (p.nombre || "").trim().split(/\s+/)[0],
-      resumen: p.tipo === "rebanadas" ? (p.items || []).map((i) => `${i.cantidad}× ${String(i.clave).replace(/-/g, " ")}`).join(", ") : (p.cotizacion && p.cotizacion.resumen) || "Pastel personalizado",
+      resumen: p.tipo === "rebanadas" ? (p.items || []).map((i) => `${i.cantidad}× ${String(i.clave).replace(/-/g, " ")}`).join(", ")
+        : [(p.cotizacion && p.cotizacion.resumen) || "Pastel personalizado", d.fotos ? `${d.fotos} foto${d.fotos === 1 ? "" : "s"} de referencia` : ""].filter(Boolean).join(" · "),
     });
   } catch (e) { console.error("pedido: aviso falló", e.message); }
   return res.status(201).json({
     ok: true, folio: d.folio, token: d.token, seguimiento: `/pedido/${d.token}`,
-    total: d.total, costo_envio: d.costo_envio, envio_por_cotizar: d.envio_por_cotizar,
+    total: d.total, costo_envio: d.costo_envio, envio_por_cotizar: d.envio_por_cotizar, fotos: d.fotos || 0, diseno: d.diseno || null,
   });
 };
 

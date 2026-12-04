@@ -35,6 +35,7 @@ const MENSAJES = {
   sin_existencias: [409, "Ya no nos alcanzan las piezas de alguna rebanada. Ajusta las cantidades de tu bandeja."],
   tipo_invalido: [400, "Algún dato del pedido no es válido. Revisa el formulario."],
   cotizacion_invalida: [422, "Faltan los datos de tu pastel. Vuelve al diseñador y elige las opciones."],
+  fotos_invalidas: [409, "No encontramos tus fotos de referencia. Vuelve a tocar “Enviar pedido” o mándalas por WhatsApp."],
 };
 
 function mensajePedido(codigo) {
