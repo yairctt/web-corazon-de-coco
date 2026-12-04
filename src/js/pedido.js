@@ -527,8 +527,8 @@ function confirmar(estado, cuerpo, d) {
     o.tipo === "pastel" && o.diseno ? `Diseño del catálogo: ${urlPublica(o.diseno.url)}` : "",
     fotos ? `Envié ${fotos} foto${fotos === 1 ? "" : "s"} de referencia.` : "",
   ].filter(Boolean).join(" ");
-  const mensaje = `Hola Corazón de Coco, acabo de hacer el pedido ${d.folio} en la web: ${que}. ${extras ? `${extras} ` : ""}` +
-    `Para el ${dia}, de ${horario}, ${cuerpo.entrega === "domicilio" ? "a domicilio" : "paso a recogerlo"}. ¿Me lo confirman? (folio ${d.folio})`;
+  const mensaje = `¡Hola, Corazón de Coco! Acabo de hacer el pedido ${d.folio} en su página: ${que}. ${extras ? `${extras} ` : ""}` +
+    `Para el ${dia}, de ${horario}, ${cuerpo.entrega === "domicilio" ? "a domicilio" : "paso a recogerlo"}. ¿Me lo confirman, por favor? ¡Gracias!`;
   const wa = `https://wa.me/${estado.whatsapp}?text=${encodeURIComponent(mensaje)}`;
   const cuerpoHtml = abierto && abierto.capa.querySelector("#pedidoCuerpo");
   if (!cuerpoHtml) return;

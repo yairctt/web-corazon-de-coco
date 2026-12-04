@@ -255,13 +255,12 @@ function renderizarCajitaModal(items, totalMonto) {
   `).join("");
 
   // Mensaje estructurado y limpio sin stickers
-  let textoWA = `Hola Corazón de Coco. Me gustaría realizar el siguiente pedido:\n\n`;
+  let textoWA = `¡Hola, Corazón de Coco! Me gustaría hacer el siguiente pedido:\n\n`;
   items.forEach(it => {
     textoWA += `• ${it.qty}x ${it.nombre} ($${it.precio * it.qty} MXN)\n`;
   });
   textoWA += `\nTotal: $${totalMonto} MXN\n`;
-  textoWA += `¿Qué día tienen disponibilidad? Gracias.`;
-  textoWA += `\n(vía web - bandeja)`;
+  textoWA += `¿Qué día lo tienen disponible? ¡Muchas gracias!`;
 
   btnWa.href = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(textoWA)}`;
 }

@@ -39,7 +39,7 @@
     }
     if (modalDesc) modalDesc.innerHTML = card.dataset.descripcion;
     if (linkWa) {
-      linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
+      linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar: " + nombre + ". ¿Me comparten el precio y la disponibilidad?");
     }
     // Pasteles: "Pedir este diseño" (lleva a /disenar con el diseño precargado) y WhatsApp pasa a secundario.
     // Las demás categorías siguen con "Pedir por WhatsApp" como acción principal.

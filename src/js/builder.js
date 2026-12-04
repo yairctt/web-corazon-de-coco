@@ -357,7 +357,7 @@ function actualizarResumenBuilder() {
   if (filaFotos) { filaFotos.hidden = !nFotos; document.getElementById("resumenFotos").textContent = `${nFotos} foto${nFotos === 1 ? "" : "s"}`; }
 
   // Construir mensaje estructurado para WhatsApp
-  let mensaje = `Hola Corazón de Coco. Me gustaría cotizar este pastel personalizado:\n\n`;
+  let mensaje = `¡Hola, Corazón de Coco! Me gustaría cotizar este pastel personalizado:\n\n`;
   if (d) mensaje += `• Basado en el diseño: ${d.nombre} (${urlPublica(d.url)})\n`;
   mensaje += `• Tamaño: ${tamData.nombre} (${tamData.porciones})\n`;
   mensaje += `• Bizcocho: ${configPastel.saborPan}\n`;
@@ -370,8 +370,6 @@ function actualizarResumenBuilder() {
   if (nFotos) mensaje += `• Te envío ${nFotos} foto${nFotos === 1 ? "" : "s"} de referencia por aquí.\n`;
   mensaje += `• Fecha del evento: ${formatearFecha(configPastel.fechaEntrega)}\n\n`;
   mensaje += `¿Me podrían compartir la cotización y disponibilidad en agenda? ¡Muchas gracias!`;
-  mensaje += `\n(vía web - cotizador)`;
-
   if (btnWa) {
     btnWa.href = `https://wa.me/5212881409816?text=${encodeURIComponent(mensaje)}`;
   }
