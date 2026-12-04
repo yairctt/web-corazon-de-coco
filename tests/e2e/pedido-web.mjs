@@ -13,7 +13,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
 const dev = proyecto("dev");
 exigirDistDev(root, new URL(dev.url).hostname.split(".")[0]);
 const servicio = createClient(dev.url, dev.secret, { auth: { persistSession: false } });
-const MARCA = `[PRUEBA] e2e ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba Web ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const telefono = () => `288${crypto.randomInt(1000000, 9999999)}`;
 
 // El límite de 3 pedidos por hora cuenta por conexión: se borran las huellas de la conexión local (solo dev)
@@ -57,8 +57,8 @@ async function llenarYEnviar({ domicilio }) {
   await p.fill('input[name="telefono"]', telefono());
   // Sin aceptar el aviso no se envía
   await p.click("#pedidoEnviar");
-  await p.locator("#pedidoError:not([hidden])").waitFor();
-  ok((await p.textContent("#pedidoError")).includes("aviso de privacidad"), "sin aceptar el aviso de privacidad no se envía");
+  await p.locator("#pedidoError-aviso_privacidad").waitFor();
+  ok((await p.textContent("#pedidoError-aviso_privacidad")).includes("aviso de privacidad"), "sin aceptar el aviso de privacidad no se envía (mensaje junto a la casilla)");
   await p.check('input[name="aviso_privacidad"]');
   // Turnstile (clave de prueba): espera a que entregue su token
   // (se sondea: la CSP del sitio no permite waitForFunction, que usa eval)

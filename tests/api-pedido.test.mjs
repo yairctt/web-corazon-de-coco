@@ -25,7 +25,7 @@ const pedido = require("../api/pedido.js");
 const avisosEnviados = [];
 pedido.avisar = async (x) => { avisosEnviados.push(x); };
 
-const MARCA = `[PRUEBA] api ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba Api ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const ORIGEN = "https://www.corazondcoco.com";
 let ajustesOriginales, reb;
 const hoyMx = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
@@ -127,5 +127,85 @@ describe("/api/pedido", () => {
     assert.equal(pedido.origenPermitido("http://localhost:3000"), false);
     assert.equal(pedido.origenPermitido("https://www.corazondcoco.com"), true);
     delete process.env.VERCEL_ENV;
+  });
+});
+
+// Datos inválidos mandados directo al API (sin pasar por el formulario): se rechazan con las mismas reglas
+// del formulario (src/js/comun/validacion.mjs), con el mensaje y el campo a corregir, y no se crea nada.
+describe("/api/pedido rechaza datos inválidos enviados directo", () => {
+  const pastel = (cot) => base({ tipo: "pastel", items: undefined, cotizacion: { resumen: "Pastel Mediano", tamano: "Mediano", ...cot } });
+  const casos = [
+    ["nombre con números", { nombre: "Ana 123" }, "nombre", /solo letras/],
+    ["nombre de una letra", { nombre: "A" }, "nombre", /al menos 2 letras/],
+    ["nombre solo con espacios", { nombre: "     " }, "nombre", /Escribe tu nombre/],
+    ["nombre de más de 60", { nombre: "A".repeat(61) }, "nombre", /60/],
+    ["nombre con emoji", { nombre: "Ana 😀" }, "nombre", /solo letras/],
+    ["nombre que solo es HTML", { nombre: "<img src=x onerror=alert(1)>" }, "nombre", /Escribe tu nombre/],
+    ["nombre que no es texto", { nombre: { $ne: null } }, "nombre", /Escribe tu nombre/],
+    ["WhatsApp con letras", { telefono: "288abc4567" }, "telefono", /solo números/],
+    ["WhatsApp de 9 dígitos", { telefono: "288123456" }, "telefono", /10 dígitos/],
+    ["WhatsApp de otro país", { telefono: "+1 212 555 0100" }, "telefono", /10 dígitos/],
+    ["WhatsApp que empieza con 0", { telefono: "0881234567" }, "telefono", /México/],
+    ["cantidad decimal", { items: [{ clave: "x", cantidad: 1.5 }] }, "items", /entero/],
+    ["cantidad negativa", { items: [{ clave: "x", cantidad: -3 }] }, "items", /desde 1/],
+    ["cantidad cero", { items: [{ clave: "x", cantidad: 0 }] }, "items", /desde 1/],
+    ["cantidad de 21", { items: [{ clave: "x", cantidad: 21 }] }, "items", /hasta 20/],
+    ["cantidad como texto", { items: [{ clave: "x", cantidad: "2" }] }, "items", /entero/],
+    ["la misma rebanada dos veces", { items: [{ clave: "x", cantidad: 1 }, { clave: "x", cantidad: 1 }] }, "items", /Revisa/],
+    ["sin rebanadas", { items: [] }, "items", /Revisa/],
+    ["fecha que no existe", { fecha: "2026-02-30" }, "fecha", /fecha/],
+    ["fecha con otro formato", { fecha: "24/12/2026" }, "fecha", /fecha/],
+    ["franja al revés", { franja: "12:00-10:00" }, "franja", /horarios/],
+    ["franja inventada", { franja: "mañana" }, "franja", /horarios/],
+    ["entrega desconocida", { entrega: "dron" }, "entrega", /recibir/],
+    ["domicilio sin colonia", { entrega: "domicilio", direccion: "Calle Hidalgo 5" }, "zona_id", /colonia/],
+    ["colonia que no es de la lista", { entrega: "domicilio", zona_id: "'; drop table zonas", direccion: "Calle Hidalgo 5" }, "zona_id", /colonia/],
+    ["\"otra\" colonia vacía", { entrega: "domicilio", zona_id: "otra", colonia: "  ", direccion: "Calle Hidalgo 5" }, "colonia", /colonia/],
+    ["\"otra\" colonia de 61", { entrega: "domicilio", zona_id: "otra", colonia: "C".repeat(61), direccion: "Calle Hidalgo 5" }, "colonia", /60/],
+    ["dirección corta", { entrega: "domicilio", zona_id: "otra", colonia: "Centro", direccion: "C 1" }, "direccion", /completa/],
+    ["dirección de 201", { entrega: "domicilio", zona_id: "otra", colonia: "Centro", direccion: "a".repeat(201) }, "direccion", /200/],
+    ["notas de 301", { notas: "a".repeat(301) }, "notas", /300/],
+    ["sin aceptar el aviso", { aviso_privacidad: "true" }, "aviso_privacidad", /aviso de privacidad/],
+    ["tipo desconocido (400: no es un campo del formulario)", { tipo: "boda" }, "tipo", /no es válido/, 400],
+  ];
+  for (const [nombre, extra, campo, mensaje, estado = 422] of casos) {
+    test(nombre, async () => {
+      const r = await llamar(base(extra));
+      assert.equal(r.status, estado, JSON.stringify(r.cuerpo));
+      assert.equal(r.cuerpo.ok, false);
+      assert.equal(r.cuerpo.campo, campo);
+      assert.match(r.cuerpo.mensaje, mensaje);
+      assert.ok(r.cuerpo.errores && r.cuerpo.errores[campo], "trae todos los errores por campo");
+    });
+  }
+  test("pastel: dedicatoria con emoji o de más de 40, cambios de más de 500, sin cotización", async () => {
+    let r = await llamar(pastel({ dedicatoria: "Te amo ❤️" }));
+    assert.equal(r.status, 422);
+    assert.equal(r.cuerpo.campo, "dedicatoria");
+    assert.match(r.cuerpo.mensaje, /sin emojis/);
+    r = await llamar(pastel({ dedicatoria: "F".repeat(41) }));
+    assert.equal(r.cuerpo.campo, "dedicatoria");
+    r = await llamar(pastel({ cambios: "x".repeat(501) }));
+    assert.equal(r.cuerpo.campo, "cambios");
+    assert.match(r.cuerpo.mensaje, /500/);
+    r = await llamar(base({ tipo: "pastel", items: undefined, cotizacion: "pastel" }));
+    assert.equal(r.cuerpo.campo, "cotizacion");
+  });
+  test("varios errores a la vez: el primero según el orden del formulario y la lista completa", async () => {
+    const r = await llamar(base({ nombre: "1", telefono: "x", notas: "n".repeat(400) }));
+    assert.equal(r.status, 422);
+    assert.equal(r.cuerpo.campo, "nombre");
+    assert.deepEqual(Object.keys(r.cuerpo.errores), ["nombre", "telefono", "notas"]);
+  });
+  test("ninguno de los rechazados creó un pedido", async () => {
+    const { data } = await servicio.from("pedidos").select("cliente").like("cliente", `${MARCA}%`);
+    assert.ok(!data.some((p) => /\d|<|😀/.test(p.cliente.slice(MARCA.length))), JSON.stringify(data));
+  });
+  test("lo aceptado se guarda limpio: espacios, etiquetas HTML y +52", async () => {
+    await servicio.from("rebanadas").update({ stock: 50 }).eq("id", reb.id);
+    const r = await llamar(base({ nombre: `  ${MARCA}   <b>Ana</b>   López  `, telefono: "+52 1 (288) 777 12 34", notas: "  Sin   <i>cubiertos</i>\n\ngracias  " }));
+    assert.equal(r.status, 201, JSON.stringify(r.cuerpo));
+    const { data } = await servicio.from("pedidos").select("cliente, telefono, notas").eq("folio", r.cuerpo.folio).single();
+    assert.deepEqual(data, { cliente: `${MARCA} Ana López`, telefono: "2887771234", notas: "Sin cubiertos gracias" });
   });
 });

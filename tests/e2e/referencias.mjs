@@ -21,7 +21,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
 const dev = proyecto("dev");
 exigirDistDev(root, new URL(dev.url).hostname.split(".")[0]);
 const servicio = createClient(dev.url, dev.secret, { auth: { persistSession: false } });
-const MARCA = `[PRUEBA] ref ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba Ref ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const telefono = () => `288${crypto.randomInt(1000000, 9999999)}`;
 let fallos = 0;
 const ok = (c, m) => { console.log(`${c ? "  OK  " : "  FALLA"} ${m}`); if (!c) fallos++; };

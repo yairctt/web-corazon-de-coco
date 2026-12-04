@@ -32,7 +32,7 @@ const pedido = require("../api/pedido.js");
 const limpieza = require("../api/limpiar-referencias.js");
 pedido.avisar = async () => {}; // sin avisos reales
 
-const MARCA = `[PRUEBA] ref ${crypto.randomUUID().slice(0, 6)}`;
+const MARCA = `Prueba Ref ${crypto.randomUUID().slice(0, 6).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: es un nombre válido
 const ORIGEN = "https://www.corazondcoco.com";
 const ipAzar = () => `10.7.${crypto.randomInt(250)}.${crypto.randomInt(250)}`;
 const hoyMx = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());

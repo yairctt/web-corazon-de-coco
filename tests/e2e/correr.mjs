@@ -14,7 +14,7 @@ const dev = proyecto("dev");
 exigirDistDev("dist", new URL(dev.url).hostname.split(".")[0]);
 if (!CHROME || !fs.existsSync(CHROME)) { console.error(`No se encontró Chrome (${CHROME}). Instálalo o define CHROME_PATH.`); process.exit(2); }
 
-const PRUEBAS = ["sitio-acciones", "sitio-navegacion", "sitio-en-vivo", "sitio-calendario", "sitio-compartir", "sitio-csp", "pedido-web", "referencias", "panel", "panel-pedidos", "panel-avisos", "panel-jpeg"]
+const PRUEBAS = ["sitio-acciones", "sitio-navegacion", "sitio-en-vivo", "sitio-calendario", "sitio-compartir", "sitio-csp", "pedido-web", "validacion", "referencias", "panel", "panel-pedidos", "panel-avisos", "panel-jpeg"]
   .filter((n) => n.includes(filtro));
 let fallidas = 0;
 for (const n of PRUEBAS) {
