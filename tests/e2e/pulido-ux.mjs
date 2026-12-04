@@ -115,8 +115,25 @@ try {
   const ev = await servicio.rpc("evaluar_fecha", { p_tipo: "pastel", p_fecha: sabado });
   ok(ev.data && ev.data.permitido === false && ev.data.motivo === "dia_cerrado", "servidor: evaluar_fecha marca el sábado como cerrado");
 
-  // ================================================================ 4. Cotizador: “Enviar pedido” según el estado
+  // ================================================================ WhatsApp: mensajes sin etiqueta de origen (solo GA4)
+  const conEtiqueta = [];
+  const recorrer = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const ruta = `${dir}/${e.name}`;
+      if (e.isDirectory()) recorrer(ruta);
+      else if (/\.(html|js)$/.test(e.name) && /v[ií]a web|v%C3%ADa%20web/i.test(fs.readFileSync(ruta, "utf8"))) conEtiqueta.push(ruta);
+    }
+  };
+  recorrer(root);
+  ok(conEtiqueta.length === 0, `WhatsApp: ningún mensaje lleva “(vía web - …)” ${conEtiqueta.slice(0, 3).join(" ")}`);
   await abrirCotizador();
+  const msjCotizador = decodeURIComponent((await attr("#btnCotizarPastelWa", "href")).split("text=")[1]);
+  ok(msjCotizador.startsWith("¡Hola, Corazón de Coco! Me gustaría cotizar") && !/vía web/.test(msjCotizador), "WhatsApp: el mensaje del cotizador empieza con un saludo cordial");
+  const flotante = p.locator(".whatsapp-float");
+  ok(decodeURIComponent((await flotante.getAttribute("href")).split("text=")[1]) === "¡Hola! Me gustaría más información sobre sus pasteles y postres.", "WhatsApp: botón flotante con mensaje natural");
+  ok((await flotante.getAttribute("data-wa-origen")) === "flotante", "WhatsApp: el origen queda solo para GA4 (data-wa-origen)");
+
+  // ================================================================ 4. Cotizador: “Enviar pedido” según el estado
   const btnPastel = "#btnEnviarPedidoPastel";
   ok((await attr(btnPastel, "aria-disabled")) === null && await p.locator("#pastelFaltan").isHidden(), "cotizador: con fecha disponible, “Enviar pedido” activo");
   await p.fill("#builderDedicatoria", "Feliz día 🎂");
