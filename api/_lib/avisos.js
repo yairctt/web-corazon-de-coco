@@ -5,6 +5,7 @@
 // Variables: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, RESEND_API_KEY, AVISOS_EMAIL (sin ellas, ese canal se omite).
 const webpush = require("web-push");
 const { sb } = require("./supabase");
+const { logoHtml } = require("./logo-correo");
 
 const REMITENTE = "Corazón de Coco <no-reply@corazondcoco.com>";
 const LIMITE_MS = 5000;
@@ -61,7 +62,7 @@ async function enviarCorreo({ asunto, html, texto }) {
 function correoHtml(titulo, lineas, boton) {
   return `<!doctype html><html lang="es"><body style="margin:0;background:#fcf9f5;font-family:Arial,Helvetica,sans-serif;color:#2E4057">
 <div style="max-width:520px;margin:0 auto;padding:24px 16px">
-  <p style="font-size:22px;font-weight:bold;margin:0 0 4px">Corazón de Coco</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:0 0 4px">${logoHtml()}</td></tr></table>
   <h1 style="font-size:20px;margin:16px 0 12px">${esc(titulo)}</h1>
   ${lineas.map((l) => `<p style="margin:0 0 8px;font-size:16px">${esc(l)}</p>`).join("")}
   <p style="margin:20px 0"><a href="${esc(boton.url)}" style="background:#2E4057;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">${esc(boton.texto)}</a></p>

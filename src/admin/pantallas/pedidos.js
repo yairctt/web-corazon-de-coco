@@ -68,7 +68,7 @@ export function tarjetaPedido(p, { conEntregar = false, conFecha = false, conFot
         <div class="pie">
           <span class="chip ${e.chip}">${e.texto}</span>
           ${p.origen === "web" ? '<span class="chip"><i class="fa fa-globe"></i> Web</span>' : ""}
-          <span class="chip gris"><i class="fa ${p.entrega === "domicilio" ? "fa-truck" : "fa-shopping-bag"}"></i> ${p.entrega === "domicilio" ? (p.colonia ? esc(p.colonia) : "A domicilio") : "Recoge"}</span>
+          <span class="chip gris">${p.entrega === "domicilio" ? '<i class="fa fa-truck"></i>' : '<i class="fa fa-shopping-bag"></i>'} ${p.entrega === "domicilio" ? (p.colonia ? esc(p.colonia) : "A domicilio") : "Recoge"}</span>
           ${p.total != null ? `<span class="chip ${resta > 0 && !terminado ? "rojo" : "verde"}">${resta > 0 ? `Resta ${dinero(resta)}` : `Pagado ${dinero(p.total)}`}</span>`
             : p.precio_referencia ? `<span class="chip gris">Desde ${dinero(p.precio_referencia)}</span>` : ""}
           ${vence !== null ? `<span class="chip ${vence <= 6 ? "rojo" : "ambar"}">${vence > 0 ? `Apartado ${vence} h más` : "Apartado vencido"}</span>` : ""}

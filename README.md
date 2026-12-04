@@ -103,7 +103,17 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 
 - Los archivos de `/assets/` llevan un hash en el nombre (por ejemplo `site.3f9a1c2b7e.css`) y se cachean
   1 año: al cambiar el contenido cambia el nombre, así que no hay que invalidar nada a mano.
-- `/images/` tiene nombres estables y se cachea 1 semana.
+- `/images/` tiene nombres estables y se cachea 1 semana. Ahí vive también el logo de los correos,
+  `/images/logo-correo.png` (lo genera el build desde `images/Logo.png`: PNG de 240×240 que los correos muestran a
+  120×120). Su ruta **no debe cambiar**: los correos ya enviados la siguen pidiendo.
+
+### Íconos
+
+Font Awesome 4.7 se sirve como sprite SVG con solo los íconos usados (`scripts/lib/iconos.mjs`). Cada ícono se escribe
+literal, `<i class="fa fa-truck"></i>`: si depende de un dato, se elige la etiqueta completa
+(`${a ? '<i class="fa fa-truck"></i>' : '<i class="fa fa-shopping-bag"></i>'}`), nunca `class="fa ${…}"`, y no se
+ponen clases `fa` desde JS. **El build falla** (con archivo y línea) si un ícono no existe en Font Awesome 4.7 o no se
+puede convertir al sprite, porque se vería como un espacio vacío. Pruebas: `tests/iconos.test.mjs`.
 
 ## Analítica
 
@@ -232,7 +242,8 @@ subirlos ni borrarlos.
   Variables: `VAPID_PUBLIC_KEY` (también en Preview: va en el HTML del panel), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
   `RESEND_API_KEY`, `AVISOS_EMAIL`, `RECORDATORIOS_SECRET`.
 - **Correos al cliente** (`api/_lib/correos-cliente.js`; solo si dejó su correo, que es opcional): por Resend desde
-  `no-reply@corazondcoco.com`, con plantillas en español con la marca (estilo de `supabase/templates/`). Solo cuatro:
+  `no-reply@corazondcoco.com`, con plantillas en español con la marca (estilo de `supabase/templates/`) y el logo
+  en PNG (`api/_lib/logo-correo.js`, el mismo `<img>` en el aviso a la dueña y en la plantilla de Supabase). Solo cuatro:
   **recibido** (lo manda `/api/pedido` al crear el pedido: folio, resumen y enlace de seguimiento), **confirmado**
   (rebanadas: total; pastel aceptado: total, anticipo y datos de pago de `ajustes_privados`; pastel con anticipo
   recibido: total, anticipo y lo que resta), **listo** (pasar por él o va en camino) y **cancelado / no aceptado**

@@ -148,6 +148,30 @@ try {
   await p.goto(B + "/aviso-de-privacidad", { waitUntil: "load" });
   ok((await p.textContent("h1")).includes("Aviso de privacidad"), "página /aviso-de-privacidad");
   ok(!(await p.locator("body").innerText()).includes("TODO"), "la marca TODO no se ve en la página");
+  const secciones = await p.locator(".aviso-texto h2").allTextContents();
+  ok(["Responsable", "Datos que se recaban", "Finalidades", "Transferencias y encargados", "Conservación", "Derechos ARCO", "Cookies y analítica", "Cambios al aviso"]
+    .every((t, i) => (secciones[i] || "").includes(t)), "aviso: las 8 secciones en orden");
+  // Formato de lectura en móvil (390) y escritorio (1440): texto a la izquierda, ancho ~65ch, viñetas junto al texto
+  for (const ancho of [390, 1440]) {
+    await p.setViewportSize({ width: ancho, height: 900 });
+    const f = await p.evaluate(() => {
+      const art = document.querySelector(".aviso-texto");
+      const li = art.querySelector("li");
+      const r = document.createRange(); r.selectNodeContents(li);
+      const caja = art.getBoundingClientRect(), texto = r.getClientRects()[0];
+      const cero = document.createElement("span"); cero.textContent = "0".repeat(100); cero.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+      art.appendChild(cero); const ch = cero.getBoundingClientRect().width / 100; cero.remove();
+      return {
+        alineado: ["left", "start"].includes(getComputedStyle(art).textAlign) && ["left", "start"].includes(getComputedStyle(li).textAlign),
+        ancho: caja.width / ch, sangria: texto.left - caja.left, fuenteH2: getComputedStyle(art.querySelector("h2")).fontFamily,
+      };
+    });
+    ok(f.alineado, `aviso ${ancho}px: texto y listas alineados a la izquierda`);
+    ok(f.ancho <= 65.5, `aviso ${ancho}px: ancho de lectura (${f.ancho.toFixed(0)}ch; máximo 65ch)`);
+    ok(f.sangria >= 10 && f.sangria <= 40, `aviso ${ancho}px: el texto de la viñeta empieza junto a ella (${f.sangria.toFixed(0)} px)`);
+    ok(!/Dancing/.test(f.fuenteH2), `aviso ${ancho}px: subtítulos en letra de lectura`);
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
 } catch (e) {
   fallos++;
   console.log("  FALLA (excepción):", e.message.split("\n")[0]);

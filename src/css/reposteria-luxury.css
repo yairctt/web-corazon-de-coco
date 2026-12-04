@@ -3007,17 +3007,34 @@ picture.foto > img {
 }
 .btn-pedir-cajita-wa.secundario:hover { background: #effcf4; }
 
-/* Aviso de privacidad y enlace en el pie */
-.aviso-privacidad h2 {
-  font-family: var(--font-base);
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--c-brand-dark);
-  margin: 28px 0 10px;
+/* Aviso de privacidad: texto legal en un ancho de lectura, alineado a la izquierda, viñetas junto al texto */
+.aviso-privacidad .aviso-texto {
+  max-width: 65ch;
+  margin: 0 auto;
+  text-align: left;
+  color: #4a4a4a;
+  font-size: 1.05rem;
+  line-height: 1.7;
 }
-.aviso-privacidad ul { padding-left: 1.3rem; margin-bottom: 1rem; }
-.aviso-privacidad li { margin-bottom: 4px; }
-.aviso-privacidad a { color: var(--c-brand-dark); font-weight: 600; text-decoration: underline; }
+.aviso-privacidad .aviso-texto h2 {
+  font-family: var(--font-base) !important; /* los h2 del sitio usan Dancing Script: aquí se necesita lectura fácil */
+  font-size: 1.2rem;
+  font-weight: 700 !important;
+  color: var(--c-brand-dark);
+  text-align: left;
+  margin: 2.2rem 0 0.6rem;
+  line-height: 1.35;
+}
+.aviso-privacidad .aviso-texto p { margin: 0 0 1rem; }
+.aviso-privacidad .aviso-texto ul { list-style: disc outside; padding-left: 1.25rem; margin: 0 0 1rem; }
+.aviso-privacidad .aviso-texto li { margin-bottom: 0.45rem; padding-left: 0.15rem; }
+.aviso-privacidad .aviso-texto li::marker { color: var(--c-brand-dark); }
+.aviso-privacidad .aviso-fecha { font-size: 0.95rem; color: #5f6b7a; }
+.aviso-privacidad a { color: var(--c-brand-dark); font-weight: 600; text-decoration: underline; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .aviso-privacidad .aviso-texto { font-size: 0.98rem; line-height: 1.65; }
+  .aviso-privacidad .aviso-texto h2 { font-size: 1.1rem; margin-top: 1.8rem; }
+}
 .footer-aviso { color: rgba(255, 255, 255, 0.75) !important; font-size: 0.85rem; text-decoration: underline; }
 
 /* ==========================================================================
