@@ -8,6 +8,7 @@ import { vincularBorrador } from "../lib/borradores.js";
 import { botonesAcciones, activarFlujo, acciones, ejecutarAccion, urlSeguimiento, marcarVistos } from "../lib/flujo.js";
 import { htmlReferencias, chipsReferencia, firmarFotos, activarReferencias } from "../lib/referencias.js";
 import { hoyMx, sumarDias, sumarMeses, semanasDelMes, partes, MESES, etiquetaLarga } from "../../js/comun/fechas.mjs";
+import { LIMITES, validarNombre, validarTelefono, validarDireccion, filtrarTelefono, limpiarTexto } from "../../js/comun/validacion.mjs";
 
 export const ESTADOS = {
   nuevo: { texto: "Nuevo", chip: "ambar" },
@@ -377,6 +378,8 @@ export async function formulario(ctx) {
 
   // Rebanadas del pedido (panel): cantidad por rebanada
   const piezasIniciales = Object.fromEntries((p.piezas || []).filter((x) => x.rebanada_id).map((x) => [x.rebanada_id, x.cantidad]));
+  // Máximo por rebanada: 20, o lo que queda en inventario (más lo que este pedido ya apartó)
+  const maxPiezas = (r) => Math.min(LIMITES.cantidad, r.stock == null ? LIMITES.cantidad : r.stock + (piezasIniciales[r.id] || 0));
   const filaRebanada = (r) => {
     const cant = piezasIniciales[r.id] || 0;
     const info = r.stock == null ? "sin contar" : r.stock === 0 ? "agotada" : `quedan ${r.stock}`;
@@ -415,9 +418,9 @@ export async function formulario(ctx) {
         </div>
       </fieldset>`}
       <label class="campo"><span class="etiqueta">Cliente *</span>
-        <input class="entrada" name="cliente" autocomplete="off" required maxlength="120" value="${esc(p.cliente || "")}"></label>
+        <input class="entrada" name="cliente" autocomplete="off" required maxlength="${LIMITES.nombre.max}" value="${esc(p.cliente || "")}"></label>
       <label class="campo"><span class="etiqueta">Teléfono (WhatsApp)</span>
-        <input class="entrada" name="telefono" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="10 dígitos" value="${esc(p.telefono || "")}"></label>
+        <input class="entrada" name="telefono" type="tel" inputmode="numeric" autocomplete="off" maxlength="${LIMITES.telefonoEscrito}" placeholder="10 dígitos" value="${esc(p.telefono || "")}"></label>
       <div id="campos-pastel">
         <label class="campo"><span class="etiqueta">Producto del catálogo (opcional)</span>
           <select class="entrada" name="producto_id"><option value="">— Ninguno / personalizado —</option>${opcionesProducto}</select></label>
@@ -445,7 +448,7 @@ export async function formulario(ctx) {
         </div>
       </fieldset>
       <label class="campo" id="campo-direccion"><span class="etiqueta">Dirección</span>
-        <textarea class="entrada" name="direccion" maxlength="300" style="min-height:72px">${esc(p.direccion || "")}</textarea></label>
+        <textarea class="entrada" name="direccion" maxlength="${LIMITES.direccion.max}" style="min-height:72px">${esc(p.direccion || "")}</textarea></label>
       <div class="dos-col">
         <label class="campo"><span class="etiqueta">Total</span>
           <span class="con-prefijo"><span>$</span><input class="entrada" name="total" type="number" inputmode="decimal" min="0" step="0.01" value="${p.total ?? ""}"></span></label>
@@ -498,7 +501,14 @@ export async function formulario(ctx) {
     if (!b) return;
     const li = b.closest("[data-rebanada]");
     const sel = piezas();
-    sel[li.dataset.rebanada] = Math.max(0, Math.min(50, (sel[li.dataset.rebanada] || 0) + Number(b.dataset.pieza)));
+    const reb = listaRebanadas.find((x) => x.id === li.dataset.rebanada);
+    const tope = reb ? maxPiezas(reb) : LIMITES.cantidad;
+    const antes = sel[li.dataset.rebanada] || 0;
+    if (Number(b.dataset.pieza) > 0 && antes >= tope) {
+      toast(tope >= LIMITES.cantidad ? `Máximo ${LIMITES.cantidad} piezas por rebanada.` : `Solo quedan ${tope} en inventario.`, { error: true });
+      return;
+    }
+    sel[li.dataset.rebanada] = Math.max(0, Math.min(tope, antes + Number(b.dataset.pieza)));
     if (!sel[li.dataset.rebanada]) delete sel[li.dataset.rebanada];
     form.piezas_json.value = JSON.stringify(sel);
     form.piezas_json.dispatchEvent(new Event("change", { bubbles: true }));
@@ -524,7 +534,13 @@ export async function formulario(ctx) {
       caja.innerHTML = avisos.length ? `<div class="aviso ambar" role="status"><i class="fa fa-info-circle"></i><span>${avisos.map(esc).join(" ")} Puedes guardarlo de todos modos.</span></div>` : "";
     } catch { caja.innerHTML = ""; }
   };
-  form.addEventListener("input", actualizar);
+  form.addEventListener("input", (e) => {
+    if (e.target.name === "telefono") { // solo números, espacios, guiones, paréntesis y +52
+      const limpio = filtrarTelefono(e.target.value);
+      if (limpio !== e.target.value) e.target.value = limpio;
+    }
+    actualizar();
+  });
   form.addEventListener("change", (e) => { actualizar(); if (e.target.name === "fecha") revisarFecha(); });
   form.addEventListener("borrador-restaurado", () => { actualizar(); revisarFecha(); });
   actualizar();
@@ -536,20 +552,25 @@ export async function formulario(ctx) {
     const sel = piezas();
     const conPiezas = !esWeb && d.tipo === "rebanadas";
     const errores = {};
-    if (!d.cliente.trim()) errores.cliente = "Escribe el nombre del cliente.";
+    // Mismas reglas que el formulario del sitio (src/js/comun/validacion.mjs); el teléfono es opcional aquí
+    const nombre = validarNombre(d.cliente, { quien: "cliente" });
+    const tel = validarTelefono(d.telefono, { opcional: true });
+    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { valor: "", error: null };
+    if (nombre.error) errores.cliente = nombre.error;
+    if (tel.error) errores.telefono = tel.error;
     if (!d.fecha) errores.fecha = "Elige la fecha de entrega.";
-    if (d.telefono && !numeroWhatsApp(d.telefono)) errores.telefono = "Revisa el número: deben ser 10 dígitos.";
+    if (dir.error) errores.direccion = dir.error;
     if (d.total !== "" && Number(d.total) < 0) errores.total = "El total no puede ser negativo.";
     if (d.anticipo !== "" && d.total !== "" && Number(d.anticipo) > Number(d.total)) errores.anticipo = "El anticipo es mayor que el total.";
     if (!marcarErrores(form, errores)) return;
     if (conPiezas && !Object.keys(sel).length) { toast("Elige al menos una rebanada con +.", { error: true }); return; }
     const sumaPiezas = conPiezas ? listaRebanadas.reduce((s, r) => s + (sel[r.id] || 0) * Number(r.precio), 0) : 0;
     const fila = {
-      tipo: d.tipo, cliente: d.cliente.trim(), telefono: d.telefono.trim() || null, producto_id: conPiezas ? null : d.producto_id || null,
-      descripcion: d.descripcion.trim(), fecha: d.fecha, hora: d.hora || null, entrega: d.entrega,
-      direccion: d.entrega === "domicilio" ? d.direccion.trim() || null : null,
+      tipo: d.tipo, cliente: nombre.valor, telefono: tel.valor || null, producto_id: conPiezas ? null : d.producto_id || null,
+      descripcion: limpiarTexto(d.descripcion, { lineas: true }), fecha: d.fecha, hora: d.hora || null, entrega: d.entrega,
+      direccion: d.entrega === "domicilio" ? dir.valor || null : null,
       total: d.total === "" ? (conPiezas ? sumaPiezas : null) : Number(d.total), anticipo: d.anticipo === "" ? null : Number(d.anticipo),
-      estado: d.estado, notas: d.notas.trim() || null,
+      estado: d.estado, notas: limpiarTexto(d.notas, { lineas: true }) || null,
     };
     if (esWeb) delete fila.tipo;
     const boton = form.querySelector("button[type=submit]");
