@@ -172,7 +172,8 @@ Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción
 | `node scripts/supabase.mjs dev db push --yes` | Aplica las migraciones de `supabase/migrations/` al proyecto **dev**. |
 | `node scripts/supabase.mjs prod db push --yes --confirmar-produccion` | Las aplica a **producción** (hazlo solo después de probar en dev). |
 | `node scripts/supabase.mjs <dev\|prod> migration list` | Muestra qué migraciones tiene aplicadas cada proyecto. |
-| `npm run test:db` | Pruebas de seguridad (RLS), slugs, redirecciones, Storage y de las funciones `/api` (con un Deploy Hook simulado). **Siempre contra dev**; los datos de prueba se borran al terminar. |
+| `npm run test:unit` | Pruebas de las reglas de validación (`src/js/comun/validacion.mjs`); no usan la red. |
+| `npm run test:db` | Reglas de validación (también contra SQL), pruebas de seguridad (RLS), slugs, redirecciones, Storage y de las funciones `/api` (con un Deploy Hook simulado). **Siempre contra dev**; los datos de prueba se borran al terminar. |
 | `node scripts/crear-admin.mjs prod --confirmar-produccion` | Da de alta la cuenta de la dueña (`ADMIN_EMAIL`) como administradora. Si no existe, pide la contraseña (no se guarda). |
 | `node scripts/crear-admin.mjs dev --prueba` | Crea la cuenta de pruebas (`TEST_ADMIN_EMAIL`) en dev. |
 
@@ -208,6 +209,14 @@ subirlos ni borrarlos.
 - **Cliente:** “Hacer pedido” (bandeja) y “Enviar pedido” (cotizador) abren el formulario (`src/js/pedido.js` y
   `src/css/pedido.css`, que se descargan solo al usarse). Envía a `POST /api/pedido`, que valida el origen, Cloudflare
   Turnstile y los límites, y llama a `crear_pedido_web()` con la clave secreta.
+- **Validación de lo que escribe el cliente** (mismas reglas en el navegador, en `/api/pedido` y en el panel):
+  `src/js/comun/validacion.mjs`. Nombre 2–60 (letras con acentos y ñ, espacios, `.`, `-`, `'`), WhatsApp de 10 dígitos
+  de México (acepta espacios, guiones o +52 al escribir y se guarda con 10), cantidades enteras de 1 a 20 (o lo que haya
+  en inventario), dirección 5–200, colonia de la lista u “otra” de 2–60, dedicatoria ≤ 40 sin emojis, cambios ≤ 500 y
+  notas ≤ 300; todo texto se recorta, se le quitan etiquetas HTML y caracteres de control, y se colapsan espacios.
+  La base de datos repite las reglas (`nombre_valido()`, `telefono_valido()`, `direccion_valida()`, `dedicatoria_valida()`…
+  en `20261206000100_validacion_campos.sql`): las usan `crear_pedido_web()` y los CHECK de `pedidos` y `pedido_items`.
+  Si cambias una regla, cámbiala en los dos lados (`tests/validacion-db.test.mjs` compara JS contra SQL).
 - **Reglas** (en la base de datos, `evaluar_fecha`): franjas de 2 h del horario; rebanadas para hoy (hasta
   `rebanadas_limite_minutos` antes del cierre) o mañana; pasteles con anticipación y capacidad por día (solo pasteles);
   días bloqueados o sin domicilio; zonas de entrega con costo.

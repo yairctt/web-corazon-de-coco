@@ -91,13 +91,16 @@ su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
 - Filtros: **Nuevos** (pedidos de la web por revisar), **Próximos**, **Hoy**, **Pasados** y **Todos**.
 - **Nuevo pedido:** toca el botón rosa *Nuevo pedido*.
   1. Elige **Pastel u otro** o **Rebanadas** (con − y + eliges las piezas; se descuentan del inventario).
-     Escribe el nombre del cliente (obligatorio) y su WhatsApp (10 dígitos).
+     Escribe el nombre del cliente (obligatorio, solo letras) y su WhatsApp (10 dígitos; puedes escribirlo con
+     espacios o +52). Si algo no está bien, el panel te dice qué corregir debajo de ese campo, sin borrar lo escrito.
   2. Elige la fecha (obligatoria) y, si quieres, la hora.
   3. Elige **Recoge en tienda** o **A domicilio** (te pide la dirección).
   4. Escribe el total y el anticipo: el panel te dice cuánto falta por cobrar.
   5. Toca **Guardar**.
 - Si ese día ya tienes muchos pedidos o está bloqueado, el panel te avisa (puedes guardarlo de todos modos).
 - Si un cliente cancela, cambia el **Estado** a *Cancelado* en vez de borrar el pedido: así queda en tu historial.
+- Si al cambiar un pedido antiguo te sale *“Si es un pedido anterior, ábrelo, corrige ese dato y guarda”*, abre el
+  pedido, corrige el nombre, teléfono o dirección que te indica y toca **Guardar**.
 
 ### Calendario y fechas bloqueadas
 
