@@ -307,14 +307,16 @@ describe("límites, seguimiento y privacidad", () => {
     for (let i = 0; i < 5; i++) assert.equal((await crear(base(), { tel })).error, null);
     assert.equal(motivo(await crear(base(), { tel })), "limite_telefono");
   });
-  test("seguimiento con el token: estado y resumen, sin teléfono ni dirección", async () => {
-    const r = await crear(base({ entrega: "domicilio", zona_id: zonaActiva.id, direccion: "Calle Secreta 123", notas: "tocar fuerte" }));
+  test("seguimiento con el token: estado y resumen, sin teléfono, correo ni dirección", async () => {
+    const r = await crear(base({ entrega: "domicilio", zona_id: zonaActiva.id, direccion: "Calle Secreta 123", notas: "tocar fuerte", correo: "ana.secreta@example.com" }));
     const { data } = await publico.rpc("seguimiento_pedido", { p_token: r.data.token });
     assert.equal(data.folio, r.data.folio);
     assert.equal(data.estado, "nuevo");
     assert.equal(data.items[0].cantidad, 1);
     const texto = JSON.stringify(data);
-    for (const privado of ["2881000001", "Calle Secreta", "tocar fuerte", "telefono", "direccion"]) assert.ok(!texto.includes(privado), privado);
+    for (const privado of ["2881000001", "Calle Secreta", "tocar fuerte", "ana.secreta", "telefono", "direccion", "correo"]) assert.ok(!texto.includes(privado), privado);
+    const { data: guardado } = await servicio.from("pedidos").select("correo").eq("id", r.data.id).single();
+    assert.equal(guardado.correo, "ana.secreta@example.com", "el correo sí se guarda (solo lo ve la dueña)");
     assert.equal((await publico.rpc("seguimiento_pedido", { p_token: "token-que-no-existe-123456" })).data, null);
     assert.equal((await publico.rpc("seguimiento_pedido", { p_token: r.data.token.slice(0, 10) })).data, null);
   });
@@ -326,16 +328,18 @@ describe("límites, seguimiento y privacidad", () => {
   });
   test("anonimiza los pedidos terminados de hace más de 12 meses", async () => {
     const { data: viejos } = await servicio.from("pedidos").insert([
-      { cliente: `${MARCA} Vieja`, telefono: "2880000000", direccion: "Calle X", descripcion: `${MARCA} viejo`, fecha: "2025-11-01", estado: "entregado" },
-      { cliente: `${MARCA} Reciente`, telefono: "2880000001", descripcion: `${MARCA} reciente`, fecha: "2026-10-01", estado: "entregado" },
+      { cliente: `${MARCA} Vieja`, telefono: "2880000000", correo: "vieja@example.com", direccion: "Calle X", descripcion: `${MARCA} viejo`, fecha: "2025-11-01", estado: "entregado" },
+      { cliente: `${MARCA} Reciente`, telefono: "2880000001", correo: "reciente@example.com", descripcion: `${MARCA} reciente`, fecha: "2026-10-01", estado: "entregado" },
       { cliente: `${MARCA} Pendiente vieja`, telefono: "2880000002", descripcion: `${MARCA} activo`, fecha: "2025-10-01", estado: "confirmado" },
     ]).select("id");
     const n = (await servicio.rpc("anonimizar_pedidos_viejos", { p_ahora: a("2026-12-02T12:00:00") })).data;
     assert.ok(n >= 1);
-    const { data } = await servicio.from("pedidos").select("cliente, telefono, direccion, anonimizado_en").in("id", viejos.map((v) => v.id)).order("fecha");
+    const { data } = await servicio.from("pedidos").select("cliente, telefono, correo, direccion, anonimizado_en").in("id", viejos.map((v) => v.id)).order("fecha");
     assert.deepEqual(data.map((d) => d.cliente), [`${MARCA} Pendiente vieja`, "Cliente anonimizado", `${MARCA} Reciente`]);
     assert.equal(data[1].telefono, null);
     assert.equal(data[1].direccion, null);
+    assert.equal(data[1].correo, null, "el correo se borra con lo demás");
+    assert.equal(data[2].correo, "reciente@example.com", "los recientes lo conservan");
     assert.notEqual((await publico.rpc("anonimizar_pedidos_viejos")).error, null, "el público no la puede llamar");
   });
 });

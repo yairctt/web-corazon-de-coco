@@ -141,6 +141,9 @@ function html(o) {
             <input name="nombre" class="pedido-entrada" maxlength="${LIMITES.nombre.max}" autocomplete="name" required></label>
           <label class="pedido-campo"><span class="pedido-etiqueta">Tu WhatsApp</span>
             <input name="telefono" class="pedido-entrada" type="tel" inputmode="numeric" maxlength="${LIMITES.telefonoEscrito}" autocomplete="tel-national" placeholder="10 dígitos" required></label>
+          <label class="pedido-campo"><span class="pedido-etiqueta">Correo <small>(opcional)</small></span>
+            <input name="correo" class="pedido-entrada" type="email" inputmode="email" maxlength="${LIMITES.correo}" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nombre@ejemplo.com" aria-describedby="pedidoNotaCorreo">
+            <span class="pedido-nota" id="pedidoNotaCorreo">Te mandamos la confirmación y el seguimiento.</span></label>
           <label class="pedido-campo">${o.tipo === "pastel"
             ? '<span class="pedido-etiqueta">Indicaciones de entrega <small>(opcional)</small></span>'
             : '<span class="pedido-etiqueta">Notas <small>(opcional)</small></span>'}
@@ -367,7 +370,7 @@ function validar(form, estado) {
   const r = validarPedido({
     tipo: o.tipo, fecha: estado.fecha, franja: franja ? franja.value : "", entrega: v("entrega"),
     zona_id: v("zona_id"), colonia: v("colonia"), direccion: v("direccion"), nombre: v("nombre"), telefono: v("telefono"),
-    notas: v("notas"), aviso_privacidad: form.aviso_privacidad.checked,
+    correo: v("correo"), notas: v("notas"), aviso_privacidad: form.aviso_privacidad.checked,
     items: o.tipo === "rebanadas" ? o.items.map((i) => ({ clave: i.clave, cantidad: i.cantidad })) : undefined,
     cotizacion: o.tipo === "pastel" ? o.cotizacion : undefined,
   });
@@ -437,7 +440,7 @@ async function enviar(form, estado) {
   const cuerpo = {
     tipo: o.tipo, fecha: datos.fecha, franja: datos.franja,
     entrega: datos.entrega, zona_id: datos.zona_id, colonia: datos.colonia, direccion: datos.direccion,
-    nombre: datos.nombre, telefono: datos.telefono, notas: datos.notas,
+    nombre: datos.nombre, telefono: datos.telefono, correo: datos.correo, notas: datos.notas,
     aviso_privacidad: form.aviso_privacidad.checked, turnstile: estado.token,
     items: o.tipo === "rebanadas" ? datos.items : undefined,
     cotizacion: o.tipo === "pastel" ? datos.cotizacion : undefined,
@@ -496,7 +499,7 @@ function confirmar(estado, cuerpo, d) {
       ${d.envio_por_cotizar ? "<p class=\"pedido-nota\">El costo del envío te lo decimos por WhatsApp.</p>" : ""}
       <a class="pedido-enviar pedido-wa" href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="pedido-web"><i class="fa fa-whatsapp"></i> Confirmar ahora por WhatsApp</a>
       <a class="pedido-alterno" href="${esc(d.seguimiento)}">Ver el estado de mi pedido</a>
-      <p class="pedido-nota">Guarda este enlace para consultar tu pedido cuando quieras.</p>
+      <p class="pedido-nota">${cuerpo.correo ? "Te mandamos este enlace a tu correo; guárdalo para consultar tu pedido cuando quieras." : "Guarda este enlace para consultar tu pedido cuando quieras."}</p>
       <button type="button" class="pedido-enlace" data-accion-pedido="cerrar">Cerrar</button>
     </div>`;
   abierto.capa.querySelector(".pedido-panel").focus({ preventScroll: true });

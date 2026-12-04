@@ -14,6 +14,7 @@ export const LIMITES = {
   notas: 300,
   cantidad: 20,      // por rebanada (o lo que haya en inventario, si es menos)
   telefonoEscrito: 22, // "+52 1 (288) 123 45 67"
+  correo: 254,
 };
 
 // Letras del español (y del latín con acentos): A-Z, a-z y los rangos U+00C0-00D6, U+00D8-00F6 y U+00F8-00FF
@@ -73,6 +74,20 @@ export function validarTelefono(v, { opcional = false } = {}) {
   if (!/^\d{10}$/.test(d)) return r(t, "Revisa el número de WhatsApp: deben ser 10 dígitos.");
   if (!/^[2-9]/.test(d)) return r(t, "Revisa el número de WhatsApp: no parece un número de México.");
   return r(d);
+}
+
+// Correo: parte local con letras, números y . _ % + - (sin puntos al inicio, al final ni seguidos), @,
+// dominio con etiquetas de letras, números y guiones, y terminación de 2 a 24 letras. Todo en minúsculas.
+// Mismo patrón que correo_valido() en SQL (migración 20261207000100_correos_cliente.sql).
+const RE_CORREO = /^[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+
+/** Correo (opcional en el pedido): sin espacios, en minúsculas, máximo 254 caracteres (64 antes de la @). */
+export function validarCorreo(v, { opcional = true } = {}) {
+  const t = typeof v === "string" ? limpiarTexto(v).toLowerCase() : "";
+  if (!t) return r("", opcional ? null : "Escribe tu correo.");
+  if (t.length > LIMITES.correo) return r(t, `Escribe un correo de máximo ${LIMITES.correo} caracteres.`);
+  if (!RE_CORREO.test(t) || t.indexOf("@") > 64) return r(t, "Revisa el correo: debe verse como nombre@ejemplo.com, sin espacios.");
+  return r(t);
 }
 
 /** Lo que se puede teclear en el campo de WhatsApp (el resto se descarta al escribir). */
@@ -149,7 +164,7 @@ export function validarNotas(v) {
 
 /**
  * Valida el formulario de pedido completo (sitio y /api/pedido). d: { tipo, fecha, franja, entrega, zona_id, colonia,
- * direccion, nombre, telefono, notas, aviso_privacidad, items: [{ clave, cantidad }], cotizacion: { dedicatoria, cambios } }.
+ * direccion, nombre, telefono, correo, notas, aviso_privacidad, items: [{ clave, cantidad }], cotizacion: { dedicatoria, cambios } }.
  * Devuelve { datos (limpios), errores: { campo: mensaje } } con los campos en el orden del formulario.
  */
 export function validarPedido(d) {
@@ -182,6 +197,7 @@ export function validarPedido(d) {
   }
   datos.nombre = poner("nombre", validarNombre(d.nombre));
   datos.telefono = poner("telefono", validarTelefono(d.telefono));
+  datos.correo = poner("correo", validarCorreo(d.correo)) || undefined;
   datos.notas = poner("notas", validarNotas(d.notas)) || undefined;
   if (d.tipo === "pastel") {
     const c = d.cotizacion && typeof d.cotizacion === "object" && !Array.isArray(d.cotizacion) ? d.cotizacion : null;

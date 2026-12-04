@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
-  LIMITES, limpiarTexto, validarNombre, validarTelefono, filtrarTelefono, validarCantidad, validarFecha, validarFranja,
+  LIMITES, limpiarTexto, validarNombre, validarTelefono, validarCorreo, filtrarTelefono, validarCantidad, validarFecha, validarFranja,
   validarEntrega, validarDireccion, validarColonia, validarDedicatoria, validarCambios, validarNotas, validarPedido, contador,
 } from "../src/js/comun/validacion.mjs";
 
@@ -89,6 +89,36 @@ describe("WhatsApp (10 dígitos de México)", () => {
   test("al escribir solo quedan números, espacios, guiones, paréntesis y +", () => {
     assert.equal(filtrarTelefono("+52 (288) abc-123 45 67"), "+52 (288) -123 45 67");
     assert.equal(filtrarTelefono("9".repeat(40)).length, LIMITES.telefonoEscrito);
+  });
+});
+
+describe("correo (opcional, ≤ 254, minúsculas)", () => {
+  test("válidos (se guardan en minúsculas y sin espacios alrededor)", () => {
+    valido(validarCorreo(""), "");
+    valido(validarCorreo(undefined), "");
+    valido(validarCorreo("ana@example.com"), "ana@example.com");
+    valido(validarCorreo("  Ana.Lopez@Example.COM "), "ana.lopez@example.com");
+    valido(validarCorreo("ana+pasteles@correo.com.mx"));
+    valido(validarCorreo("a_b-c%d@sub.dominio-uno.mx"));
+    valido(validarCorreo(`${"a".repeat(64)}@example.com`));
+  });
+  test("inválidos", () => {
+    for (const c of ["ana", "ana@", "@example.com", "ana@example", "ana@@example.com", "ana lopez@example.com", "ana@exa mple.com",
+      ".ana@example.com", "ana.@example.com", "ana..lopez@example.com", "ana@-example.com", "ana@example-.com", "ana@example.c",
+      "ana@example.c0m", "josé@example.com", "ana@ejemplo.com.", "<b>ana@example.com</b>x", "ana@example.com\u0000x", "a,b@example.com",
+      `${"a".repeat(65)}@example.com`]) {
+      invalido(validarCorreo(c), /correo/);
+    }
+    invalido(validarCorreo(`${"a".repeat(60)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.${"e".repeat(20)}.com`), /254/);
+  });
+  test("obligatorio solo si se pide", () => {
+    invalido(validarCorreo("", { opcional: false }), /Escribe tu correo/);
+  });
+  test("en el pedido: opcional, va después del WhatsApp y se limpia", () => {
+    const base = { tipo: "rebanadas", fecha: "2026-12-24", franja: "10:00-12:00", entrega: "recoger", nombre: "Ana", telefono: "2881234567", aviso_privacidad: true, items: [{ clave: "x", cantidad: 1 }] };
+    assert.equal(validarPedido(base).datos.correo, undefined);
+    assert.equal(validarPedido({ ...base, correo: " Ana@Example.com " }).datos.correo, "ana@example.com");
+    assert.deepEqual(Object.keys(validarPedido({ ...base, telefono: "1", correo: "ana@", notas: "x".repeat(301) }).errores), ["telefono", "correo", "notas"]);
   });
 });
 
