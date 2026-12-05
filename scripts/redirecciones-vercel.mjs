@@ -7,6 +7,11 @@ if (!url || !clave) {
   console.error("Faltan SUPABASE_URL o SUPABASE_PUBLISHABLE_KEY");
   process.exit(2);
 }
+// En Production solo vale el proyecto de producción (mismo valor que SUPABASE_REF en scripts/site.config.mjs)
+if (process.env.VERCEL_ENV === "production" && !url.startsWith("https://ftfzhrvmawzohysfmocb.")) {
+  console.error("En Production, SUPABASE_URL no es el proyecto de producción");
+  process.exit(3);
+}
 const RUTA = /^\/[a-z0-9]+(?:[/-][a-z0-9]+)*$/; // rutas limpias del sitio (sin comodines ni caracteres especiales)
 
 let filas;

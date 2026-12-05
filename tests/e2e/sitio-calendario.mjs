@@ -18,6 +18,8 @@ async function abrir({ fechas, ajustes } = {}) {
   const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await ctx.route(/google-analytics|googletagmanager|_vercel/, (r) => r.abort());
   if (fechas) await ctx.route(/\/rest\/v1\/rpc\/fechas_no_disponibles/, (r) => r.fulfill({ json: fechas }));
+  // Por defecto el negocio está abierto, sin importar cómo esté dev en ese momento (cada caso puede cambiarlo)
+  ajustes = { cerrado: false, cerrado_hasta: null, dias_anticipacion: 3, ...(ajustes || {}) };
   if (ajustes) await ctx.route(/\/rest\/v1\/ajustes\?/, async (r) => {
     // Si el contexto ya se cerró (fin de un caso), se ignora la petición pendiente
     try { const res = await r.fetch(); const d = await res.json(); await r.fulfill({ response: res, json: d.map((a) => ({ ...a, ...ajustes })) }); } catch { /* contexto cerrado */ }

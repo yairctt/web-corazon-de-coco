@@ -1,10 +1,15 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
-import { htmlTarjetaRebanada } from "../../src/js/comun/sitio.mjs";
+import { htmlTarjetaRebanada, rebanadaPublica } from "../../src/js/comun/sitio.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 export const rutaAbs = (r) => (r.startsWith("/") ? r : "/" + r);
+
+// Categorías cuyos diseños se pueden pedir desde el sitio ("Pedir este diseño" -> /disenar?diseno=<cat>/<slug>).
+// Las demás siguen con "Pedir por WhatsApp".
+export const CATEGORIAS_PEDIR_DISENO = new Set(["pasteles"]);
+export const urlPedirDiseno = (item) => `/disenar?diseno=${item.catSlug}/${item.slug}`;
 
 export function slugify(s) {
   return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -40,7 +45,7 @@ export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = 
   const badge = item.etiqueta ? `<span class="boutique-badge">${esc(item.etiqueta)}</span>` : "";
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
-            <a class="boutique-product-card" href="${item.url}" data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}">
+            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}">
               <div class="boutique-badge-container">
                 ${badge}
                 <div class="boutique-product-img-wrapper">
@@ -78,8 +83,9 @@ export function paginaProducto(item, catalogo, img, SITE) {
   const desc = textoPlano(item.descripcion);
   let description = `${desc} Pídelo en Corazón de Coco, Cosamaloapan, Veracruz.`;
   if (description.length > 155) description = description.slice(0, 152).replace(/\s+\S*$/, "") + "…";
-  const waTexto = `¡Hola! Me gustaría cotizar el producto: ${item.nombre} (vía web - producto)`;
+  const waTexto = `¡Hola! Me gustaría cotizar: ${item.nombre}. ¿Me comparten el precio y la disponibilidad?`;
   const waUrl = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(waTexto)}`;
+  const pedirDiseno = CATEGORIAS_PEDIR_DISENO.has(item.catSlug);
 
   const relacionados = catalogo.filter((p) => p.catSlug === item.catSlug && p.url !== item.url);
   const inicio = relacionados.findIndex((p) => p.nombre > item.nombre);
@@ -144,9 +150,14 @@ export function paginaProducto(item, catalogo, img, SITE) {
         </div>
         <div class="col-md-6 d-flex flex-column justify-content-center">
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
-          <p class="producto-detalle-nota">Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. Pedidos con 3 días de anticipación.</p>
-          <div class="boutique-modal-actions acciones-doble mt-4">
-            <a href="${waUrl}" target="_blank" rel="noopener" data-wa-origen="producto" class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
+          <p class="producto-detalle-nota">${pedirDiseno
+            ? "Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. Pedidos con 3 días de anticipación."
+            : "Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. Pedidos con 3 días de anticipación."}</p>
+          <div class="boutique-modal-actions acciones-doble mt-4">${pedirDiseno ? `
+            <a href="${esc(urlPedirDiseno(item))}" data-pedir-diseno class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
+              <i class="fa fa-birthday-cake mr-2" style="font-size: 1.2rem;"></i> Pedir este diseño
+            </a>` : ""}
+            <a href="${waUrl}" target="_blank" rel="noopener" data-wa-origen="producto" class="${pedirDiseno ? "btn-outline-custom btn-sobre-blanco" : "btn-primary-custom"} boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-whatsapp mr-2" style="font-size: 1.2rem;"></i> Pedir por WhatsApp
             </a>
             <button type="button" data-accion="compartir" data-url="${esc(url)}" data-titulo="${esc(item.nombre)}" class="btn-outline-custom boutique-pill-btn btn-sobre-blanco d-inline-flex align-items-center">
@@ -292,10 +303,7 @@ export function catalogoDesdeSupabase(categorias, productos) {
 export function rebanadasComoAntojos(rebanadas) {
   return rebanadas
     .filter((r) => { if (!r.foto) console.warn(`  Aviso: la rebanada "${r.nombre}" no tiene foto; no se muestra.`); return !!r.foto; })
-    .map((r) => ({
-      id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio),
-      imagen: r.foto, badge: r.etiqueta || null, esHot: !!r.resaltada, disponible: r.disponible !== false,
-    }));
+    .map(rebanadaPublica);
 }
 
 /** Textos SEO de cada categoría: los de Supabase y, si faltan, los de respaldo del sitio. */

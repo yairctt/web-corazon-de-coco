@@ -28,7 +28,7 @@ arman desde plantillas y parciales, y el resultado optimizado queda en `dist/`, 
 | `npm run check:links` | Solo la revisión de enlaces sobre el `dist/` actual. |
 | `npm run check:vercel` | Valida `vercel.mjs` igual que Vercel: lo empaqueta y ejecuta como Vercel (límite de 10 s) y revisa el resultado contra el esquema oficial de `vercel.json` (`scripts/vercel.schema.json`; `-- --actualizar-esquema` lo descarga de nuevo). También corre al inicio de `npm run build`. |
 | `npm run preview` | Sirve `dist/` tal cual en <http://localhost:4173> para revisar el build de producción. |
-| `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. |
+| `npm run test:e2e` | Pruebas de navegador a 390 px (sitio y panel) con el Chrome del equipo, contra el `dist/` de dev. Corre antes `npm run build`. `npm run test:e2e -- panel` corre solo las del panel. Para el flujo de fotos en WebKit con perfil de iPhone: `npx playwright-core install webkit` (una vez) y `node tests/e2e/referencias.mjs dist --webkit`. |
 | `node scripts/capturas-guia.mjs` | Vuelve a generar las capturas de `GUIA_PANEL.md` (`docs/guia/`) con datos de ejemplo en dev, que se borran al final. |
 
 > No abras los `.html` de `src/` directamente en el navegador ni con Live Server: son plantillas.
@@ -103,7 +103,17 @@ git push origin main          # Vercel publica automáticamente al recibir el pu
 
 - Los archivos de `/assets/` llevan un hash en el nombre (por ejemplo `site.3f9a1c2b7e.css`) y se cachean
   1 año: al cambiar el contenido cambia el nombre, así que no hay que invalidar nada a mano.
-- `/images/` tiene nombres estables y se cachea 1 semana.
+- `/images/` tiene nombres estables y se cachea 1 semana. Ahí vive también el logo de los correos,
+  `/images/logo-correo.png` (lo genera el build desde `images/Logo.png`: PNG de 240×240 que los correos muestran a
+  120×120). Su ruta **no debe cambiar**: los correos ya enviados la siguen pidiendo.
+
+### Íconos
+
+Font Awesome 4.7 se sirve como sprite SVG con solo los íconos usados (`scripts/lib/iconos.mjs`). Cada ícono se escribe
+literal, `<i class="fa fa-truck"></i>`: si depende de un dato, se elige la etiqueta completa
+(`${a ? '<i class="fa fa-truck"></i>' : '<i class="fa fa-shopping-bag"></i>'}`), nunca `class="fa ${…}"`, y no se
+ponen clases `fa` desde JS. **El build falla** (con archivo y línea) si un ícono no existe en Font Awesome 4.7 o no se
+puede convertir al sprite, porque se vería como un espacio vacío. Pruebas: `tests/iconos.test.mjs`.
 
 ## Analítica
 
@@ -147,8 +157,12 @@ Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-
 
 - **Probar en local**: `npm run dev` y abre `http://localhost:3000/admin`. En local usa el proyecto **dev** de Supabase;
   entra con la cuenta de prueba (`TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD` de `.env`).
-- **Pantallas** (rutas después del `#`): `hoy`, `pedidos` (lista, `calendario`, `nuevo`), `rebanadas`, `catalogo`
-  (productos y `categorias`), `mas`, `promos`, `ajustes`.
+- **Pantallas** (rutas después del `#`): `hoy` (pedidos nuevos e inventario), `pedidos` (lista, `calendario`, `nuevo`),
+  `rebanadas`, `catalogo` (productos y `categorias`), `mas`, `promos`, `ajustes`, `zonas`, `mensajes`, `avisos`.
+- **App instalable (PWA):** el build genera `manifest.webmanifest`, los íconos (`icono-180/192/512/maskable-512.png`)
+  y `sw.js` (de `src/admin/sw.js`, alcance `/admin/`; solo recibe notificaciones, no guarda caché). En iPhone, las
+  notificaciones requieren el panel agregado a la pantalla de inicio (iOS 16.4+). La clave pública VAPID va en
+  `<meta name="cdc-vapid">`.
 - **Qué se ve al instante y qué se publica**: rebanadas, promociones y ajustes se leen en vivo en el sitio. Los cambios de
   productos y categorías necesitan volver a generar el sitio: el panel espera 60 s sin más cambios (o “Publicar ahora”)
   y llama a `/api/publicar`.
@@ -168,13 +182,14 @@ Hay dos proyectos: **dev** (`corazon-de-coco-dev`, para pruebas) y **producción
 | `node scripts/supabase.mjs dev db push --yes` | Aplica las migraciones de `supabase/migrations/` al proyecto **dev**. |
 | `node scripts/supabase.mjs prod db push --yes --confirmar-produccion` | Las aplica a **producción** (hazlo solo después de probar en dev). |
 | `node scripts/supabase.mjs <dev\|prod> migration list` | Muestra qué migraciones tiene aplicadas cada proyecto. |
-| `npm run test:db` | Pruebas de seguridad (RLS), slugs, redirecciones, Storage y de las funciones `/api` (con un Deploy Hook simulado). **Siempre contra dev**; los datos de prueba se borran al terminar. |
+| `npm run test:unit` | Pruebas de las reglas de validación (`src/js/comun/validacion.mjs`); no usan la red. |
+| `npm run test:db` | Reglas de validación (también contra SQL), pruebas de seguridad (RLS), slugs, redirecciones, Storage y de las funciones `/api` (con un Deploy Hook simulado). **Siempre contra dev**; los datos de prueba se borran al terminar. |
 | `node scripts/crear-admin.mjs prod --confirmar-produccion` | Da de alta la cuenta de la dueña (`ADMIN_EMAIL`) como administradora. Si no existe, pide la contraseña (no se guarda). |
 | `node scripts/crear-admin.mjs dev --prueba` | Crea la cuenta de pruebas (`TEST_ADMIN_EMAIL`) en dev. |
 
 Reglas de la base de datos:
 
-- **Público** (clave publishable): solo lee categorías y productos visibles, rebanadas publicadas (también las agotadas),
+- **Público** (clave publishable): solo lee categorías y productos visibles, rebanadas activas y “En el menú hoy” (las agotadas también, salvo con “Ocultar rebanadas agotadas”; ver `rebanada_visible()`),
   ajustes, promociones vigentes y redirecciones; no puede escribir nada. Las fechas no disponibles se consultan con la
   función `fechas_no_disponibles(desde, hasta)`, que devuelve solo fechas.
 - **Administradoras** (tabla `admins`): leen y escriben todo, incluidos pedidos y fechas bloqueadas.
@@ -189,10 +204,73 @@ Reglas de la base de datos:
 | `POST /api/publicar` | La llama el panel. Verifica la sesión y que sea administradora con `solicitar_publicacion()` (una publicación cada 2 min) y llama al Deploy Hook. | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VERCEL_DEPLOY_HOOK_URL` |
 | `GET /api/keepalive` | Cron diario: una consulta mínima para que el proyecto gratuito de Supabase no se pause. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
 | `GET /api/respaldo` | Cron semanal (lunes): JSON con todas las tablas (sin cuentas) en el bucket privado `respaldos/semanal/`; conserva los últimos 8. | `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (solo Production) |
+| `POST /api/avisos-prueba` | Botón “Probar aviso” del panel: verifica que sea administradora y manda una notificación solo a sus teléfonos. | `SUPABASE_*`, `VAPID_*` |
+| `POST /api/correo` | Casilla “Avisar por correo” del panel: verifica que sea administradora (`es_admin()`) y manda al correo del pedido el aviso de su estado actual (409 si el estado ya no es el que se guardó). Solo envía en Production. | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` |
+| `POST /api/recordatorios` | Lo llama **pg_cron** cada 15 min (`llamar_recordatorios()` con `pg_net`): recuerda una sola vez los pedidos “Nuevo” sin abrir de hace más de 2 h. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VAPID_*`, `RESEND_API_KEY`, `AVISOS_EMAIL` |
+| `POST /api/referencias` | La llama el formulario de pedido (pastel con fotos): origen, Turnstile, máx. 3 fotos JPEG/WebP de 3 MB y límites (`registrar_subida_referencias()`); devuelve una URL firmada de subida por foto al bucket privado `referencias` y un “pase” para `/api/pedido`. | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `TURNSTILE_SECRET_KEY`, `HASH_SALT` |
+| `POST /api/limpiar-referencias` | Lo llama **pg_cron** cada hora (`llamar_limpieza_referencias()` con `pg_net`, misma URL base y secreto que los recordatorios): borra con la API de Storage las fotos sin pedido de más de 24 h y las de pedidos anonimizados. | `RECORDATORIOS_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 
 Los crons están en `vercel.mjs` y Vercel los ejecuta solo en producción, con `Authorization: Bearer <CRON_SECRET>`.
 Las administradoras pueden listar y descargar los respaldos desde el panel (Más → Respaldos y fotos), pero no
 subirlos ni borrarlos.
+
+### Pedidos desde la web
+
+- **Cliente:** “Hacer pedido” (bandeja) y “Enviar pedido” (cotizador) abren el formulario (`src/js/pedido.js` y
+  `src/css/pedido.css`, que se descargan solo al usarse). Envía a `POST /api/pedido`, que valida el origen, Cloudflare
+  Turnstile y los límites, y llama a `crear_pedido_web()` con la clave secreta.
+- **Validación de lo que escribe el cliente** (mismas reglas en el navegador, en `/api/pedido` y en el panel):
+  `src/js/comun/validacion.mjs`. Nombre 2–60 (letras con acentos y ñ, espacios, `.`, `-`, `'`), WhatsApp de 10 dígitos
+  de México (acepta espacios, guiones o +52 al escribir y se guarda con 10), cantidades enteras de 1 a 20 (o lo que haya
+  en inventario), correo opcional (≤ 254, se guarda en minúsculas), dirección 5–200, colonia de la lista u “otra” de 2–60, dedicatoria ≤ 40 sin emojis, cambios ≤ 500 y
+  notas ≤ 300; todo texto se recorta, se le quitan etiquetas HTML y caracteres de control, y se colapsan espacios.
+  La base de datos repite las reglas (`nombre_valido()`, `telefono_valido()`, `direccion_valida()`, `dedicatoria_valida()`…
+  en `20261206000100_validacion_campos.sql`): las usan `crear_pedido_web()` y los CHECK de `pedidos` y `pedido_items`.
+  Si cambias una regla, cámbiala en los dos lados (`tests/validacion-db.test.mjs` compara JS contra SQL).
+- **Reglas** (en la base de datos, `evaluar_fecha`): franjas de 2 h del horario; rebanadas para hoy (hasta
+  `rebanadas_limite_minutos` antes del cierre) o mañana; pasteles con anticipación y capacidad por día (solo pasteles);
+  días bloqueados o sin domicilio; zonas de entrega con costo.
+- **Variables:** `TURNSTILE_SITE_KEY` (pública, va en el HTML), `TURNSTILE_SECRET_KEY` y `HASH_SALT` (solo servidor).
+  En local y en Preview se usan las claves de prueba de Turnstile.
+- **Seguimiento:** `/pedido/<token>` (reescritura en `vercel.mjs` a la página `/pedido`; `src/js/seguimiento.js`). Usa
+  `seguimiento_pedido()`, que no devuelve teléfono, dirección ni notas. Es una página privada (`privada: true` en
+  `site.config.mjs`): sin Analytics ni Vercel Insights, `noindex`, `Referrer-Policy: no-referrer`, sin caché y
+  fuera del sitemap.
+- **Avisos a la dueña** (`api/_lib/avisos.js`): cada pedido nuevo manda una notificación push (Web Push con VAPID, a
+  las suscripciones de `suscripciones_push`; sin nombre ni teléfono del cliente) y un correo por Resend
+  (`no-reply@corazondcoco.com` → `AVISOS_EMAIL`). Si un aviso falla, el pedido igual se guarda.
+  Variables: `VAPID_PUBLIC_KEY` (también en Preview: va en el HTML del panel), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
+  `RESEND_API_KEY`, `AVISOS_EMAIL`, `RECORDATORIOS_SECRET`.
+- **Correos al cliente** (`api/_lib/correos-cliente.js`; solo si dejó su correo, que es opcional): por Resend desde
+  `no-reply@corazondcoco.com`, con plantillas en español con la marca (estilo de `supabase/templates/`) y el logo
+  en PNG (`api/_lib/logo-correo.js`, el mismo `<img>` en el aviso a la dueña y en la plantilla de Supabase). Solo cuatro:
+  **recibido** (lo manda `/api/pedido` al crear el pedido: folio, resumen y enlace de seguimiento), **confirmado**
+  (rebanadas: total; pastel aceptado: total, anticipo y datos de pago de `ajustes_privados`; pastel con anticipo
+  recibido: total, anticipo y lo que resta), **listo** (pasar por él o va en camino) y **cancelado / no aceptado**
+  (con el motivo, que se guarda en `pedidos.motivo_rechazo`). Los de cambio de estado los pide el panel a
+  `/api/correo` con la casilla “Avisar por correo” (marcada por defecto); el estado se guarda primero y, si el correo
+  falla, el panel lo indica. Nunca llevan imágenes (ni fotos del cliente ni del catálogo) y todo el texto se escapa.
+  **Solo Production envía:** en Preview y en local es modo prueba (el log registra el tipo de correo y el folio, sin
+  datos del cliente). `pedidos.correo` se valida igual en todas partes (`validarCorreo()` y `correo_valido()` en
+  `20261207000100_correos_cliente.sql`), `seguimiento_pedido()` no lo devuelve y se borra al anonimizar (12 meses).
+- **Recordatorios:** el cron `recordatorios-pedidos` de pg_cron lee de Vault `cdc_recordatorios_url` y
+  `cdc_recordatorios_secret` (si faltan, no hace nada) y llama a `/api/recordatorios`. En dev no se configuran.
+- **Diseño del catálogo y fotos del cliente** (solo pasteles; categorías en `CATEGORIAS_PEDIR_DISENO` de
+  `scripts/lib/contenido.mjs`):
+  - “Pedir este diseño” (modal y página de producto) lleva a `/disenar?diseno=<categoria>/<slug>`; `/disenar` toma
+    nombre e imagen de `/datos/disenos.json` (lo genera el build). “Cargar este estilo” hace lo mismo y además elige
+    tamaño, sabor y relleno.
+  - Fotos: hasta 3, comprimidas en el navegador (`src/js/comun/comprimir.mjs`: máx. 1600 px y ~1 MB; WebP o JPEG en
+    Safari). Se suben al enviar: `/api/referencias` → subida firmada → `/api/pedido` con el pase, que llama a
+    `crear_pedido_con_referencias()` (envuelve a `crear_pedido_web()`; comprueba que las fotos existan en Storage, sean
+    de esa subida y no estén usadas). El pedido guarda `diseno` (copia) y `fotos_cliente` (rutas).
+  - Bucket `referencias` **privado**: el público no lee, lista ni sube; las administradoras ven las fotos con URLs
+    firmadas de 10 min (`src/admin/lib/referencias.js`). El seguimiento muestra el diseño pero nunca las fotos.
+  - Limpieza: Storage no permite borrar archivos desde SQL, así que el cron `limpiar-referencias` llama a
+    `/api/limpiar-referencias`. `anonimizar_pedidos_viejos()` (12 meses) marca las fotos del pedido para borrar.
+- **En local:** `npm run dev` ejecuta `/api/*` contra Supabase **dev** (nunca producción).
+- **Aviso de privacidad:** `src/pages/aviso-de-privacidad.html`. Mientras tenga la marca `TODO-CONTADOR`, el build
+  recuerda revisarlo con el contador.
 
 ### Migración inicial del contenido
 

@@ -69,13 +69,35 @@ export function htmlTarjetaRebanada(item, fotoHtml) {
       </div>`;
 }
 
-export const SUBTITULO_CON_REBANADAS = "Elige tus favoritas y pide directo a WhatsApp.";
+/**
+ * Fila pública de Supabase -> datos de la tarjeta (la usan el build y el sitio en vivo).
+ * El inventario solo llega como `nivel`: disponible | ultimas (2 o menos) | agotado. Nunca el número de piezas.
+ */
+export function rebanadaPublica(r) {
+  const nivel = r.nivel || "disponible";
+  const ultimas = nivel === "ultimas";
+  return {
+    id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio), imagen: r.foto,
+    badge: ultimas ? "¡Últimas piezas!" : r.etiqueta || null, esHot: ultimas || !!r.resaltada, disponible: nivel !== "agotado",
+  };
+}
+/**
+ * Rebanadas que se muestran en el sitio: solo las que están "En el menú hoy" (disponible) y, si la dueña lo eligió
+ * en Ajustes, no las agotadas. La base de datos ya filtra igual (RLS); esto es la misma regla en el navegador.
+ */
+export function rebanadasVisibles(filas, ajustes) {
+  const ocultarAgotadas = !!(ajustes && ajustes.ocultar_rebanadas_agotadas);
+  return (filas || []).filter((r) => r.disponible !== false && !(ocultarAgotadas && r.nivel === "agotado"));
+}
+export const COLUMNAS_REBANADA_PUBLICA = "clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,nivel,orden";
+
+export const SUBTITULO_CON_REBANADAS ="Elige tus favoritas y pide directo a WhatsApp.";
 export const SUBTITULO_SIN_REBANADAS = "Por hoy se terminaron las rebanadas. ¡Pide tu pastel por encargo!";
 export const hayRebanadasDisponibles = (antojos) => antojos.some((a) => a.disponible !== false);
 
 /** Invitación a pedir por encargo cuando ninguna rebanada está disponible (va debajo de la grilla). */
 export function htmlSinRebanadas(whatsapp, dias = 3) {
-  const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent("Hola! Me gustaría pedir un pastel por encargo (vía web - sin rebanadas)")}`;
+  const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent("¡Hola! Me gustaría pedir un pastel por encargo. ¿Qué fechas tienen disponibles?")}`;
   return `
       <div class="sin-rebanadas">
         <div class="sin-rebanadas-icono"><i class="fa fa-birthday-cake"></i></div>

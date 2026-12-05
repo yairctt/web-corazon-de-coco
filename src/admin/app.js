@@ -1,6 +1,7 @@
 // Panel de administración de Corazón de Coco (/admin). App de una sola página con rutas en el "#".
 import { sb, esAdmin, correoSesion, alPedirReingreso, mensajeError } from "./lib/sb.js";
-import { $, esc, toast, abrirHoja, marcarErrores } from "./lib/ui.js";
+import { $, esc, toast, abrirHoja, marcarErrores, confirmar, controlarBoton, ocupado } from "./lib/ui.js";
+import { hayCambiosSinGuardar, descartarCambios } from "./lib/borradores.js";
 import { retomar as retomarPublicacion } from "./lib/publicar.js";
 import * as hoy from "./pantallas/hoy.js";
 import * as pedidos from "./pantallas/pedidos.js";
@@ -10,6 +11,9 @@ import * as promos from "./pantallas/promos.js";
 import * as ajustes from "./pantallas/ajustes.js";
 import * as mas from "./pantallas/mas.js";
 import * as mantenimiento from "./pantallas/mantenimiento.js";
+import * as entrega from "./pantallas/entrega.js";
+import * as mensajes from "./pantallas/mensajes.js";
+import * as avisos from "./pantallas/avisos.js";
 
 const app = document.getElementById("app");
 
@@ -37,6 +41,9 @@ const RUTAS = [
   [/^\/promos\/(?<id>[0-9a-f-]{36})$/, promos.formulario, "mas"],
   [/^\/ajustes$/, ajustes.formulario, "mas"],
   [/^\/respaldos$/, mantenimiento.pantalla, "mas"],
+  [/^\/zonas$/, entrega.zonas, "mas"],
+  [/^\/mensajes$/, mensajes.pantalla, "mas"],
+  [/^\/avisos$/, avisos.pantalla, "mas"],
 ];
 
 const NAV = [
@@ -49,6 +56,23 @@ const NAV = [
 
 let limpiarPantalla = null;
 let navegando = 0;
+let hashActual = null; // pantalla que está a la vista (para regresar si la dueña decide no salir)
+let preguntando = false;
+
+/** Antes de cambiar de pantalla con cambios sin guardar: "¿Salir sin guardar?". Devuelve true si se puede seguir. */
+async function puedeSalir() {
+  if (hashActual === null || location.hash === hashActual || !hayCambiosSinGuardar()) return true;
+  const destino = location.hash;
+  history.replaceState(null, "", hashActual); // mientras decide, se queda en la pantalla actual
+  if (preguntando) return false;
+  preguntando = true;
+  const salir = await confirmar({ titulo: "Tienes cambios sin guardar", texto: "Si sales ahora, se pierden los cambios que hiciste en esta pantalla.", si: "Salir sin guardar", no: "Seguir editando", peligro: true });
+  preguntando = false;
+  if (!salir) return false;
+  descartarCambios();
+  history.replaceState(null, "", destino);
+  return true;
+}
 
 function leerHash() {
   const [ruta, consulta = ""] = location.hash.replace(/^#/, "").split("?");
@@ -72,9 +96,31 @@ function pintarEsqueleto(seccion) {
   for (const a of app.querySelectorAll(".nav a")) {
     if (a.dataset.seccion === seccion) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
+  pintarInsignia();
 }
 
+// ----------------------------------------------------------------------------- Pedidos nuevos (insignia del menú)
+let nuevosPendientes = 0;
+function pintarInsignia() {
+  for (const id of ["hoy", "pedidos"]) {
+    const a = app.querySelector(`.nav a[data-seccion="${id}"]`);
+    if (!a) continue;
+    let b = a.querySelector(".insignia");
+    if (!nuevosPendientes) { if (b) b.remove(); a.removeAttribute("aria-description"); continue; }
+    if (!b) { b = document.createElement("span"); b.className = "insignia"; b.setAttribute("aria-hidden", "true"); a.appendChild(b); }
+    b.textContent = nuevosPendientes > 9 ? "9+" : String(nuevosPendientes);
+    a.setAttribute("aria-description", `${nuevosPendientes} pedido${nuevosPendientes === 1 ? "" : "s"} nuevo${nuevosPendientes === 1 ? "" : "s"}`);
+  }
+}
+async function contarNuevos() {
+  const { count, error } = await sb.from("pedidos").select("id", { count: "exact", head: true }).eq("estado", "nuevo");
+  if (!error) { nuevosPendientes = count || 0; pintarInsignia(); }
+}
+document.addEventListener("cdc:nuevos", (e) => { nuevosPendientes = e.detail; pintarInsignia(); });
+
 async function navegar() {
+  if (!(await puedeSalir())) return;
+  hashActual = location.hash;
   const turno = ++navegando;
   const { ruta, query } = leerHash();
   const encontrada = RUTAS.map(([re, fn, seccion]) => ({ m: ruta.match(re), fn, seccion })).find((r) => r.m);
@@ -132,15 +178,14 @@ function pantallaEntrar(mensaje = "") {
       </div>
     </main>`;
   const form = $("#form-entrar", app);
+  controlarBoton(form, { validar: (d) => ({ ...(!d.correo.trim() ? { correo: "Escribe tu correo." } : {}), ...(!d.contrasena ? { contrasena: "Escribe tu contraseña." } : {}) }) });
   (correo ? form.contrasena : form.correo).focus();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const correoV = form.correo.value.trim(), pass = form.contrasena.value;
     if (!marcarErrores(form, { ...(!correoV ? { correo: "Escribe tu correo." } : {}), ...(!pass ? { contrasena: "Escribe tu contraseña." } : {}) })) return;
     const boton = form.querySelector("button[type=submit]");
-    boton.disabled = true; boton.textContent = "Entrando…";
-    const { error } = await sb.auth.signInWithPassword({ email: correoV, password: pass });
-    boton.disabled = false; boton.textContent = "Entrar";
+    const { error } = await ocupado(boton, () => sb.auth.signInWithPassword({ email: correoV, password: pass }));
     if (error) { marcarErrores(form, { contrasena: mensajeError(error) }); return; }
     localStorage.setItem("cdc-panel-correo", correoV);
     await arrancar();
@@ -173,15 +218,14 @@ function pantallaNuevaContrasena() {
       </div>
     </main>`;
   const form = $("#form-nueva", app);
+  const validarNueva = (d) => (d.contrasena.length < 8 ? { contrasena: "Debe tener al menos 8 caracteres." } : d.contrasena !== d.repetida ? { repetida: "Las dos contraseñas no coinciden." } : {});
+  controlarBoton(form, { validar: validarNueva });
   form.contrasena.focus();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const a = form.contrasena.value, b = form.repetida.value;
-    const errores = {};
-    if (a.length < 8) errores.contrasena = "Debe tener al menos 8 caracteres.";
-    else if (a !== b) errores.repetida = "Las dos contraseñas no coinciden.";
-    if (!marcarErrores(form, errores)) return;
-    const { error } = await sb.auth.updateUser({ password: a });
+    const a = form.contrasena.value;
+    if (!marcarErrores(form, validarNueva({ contrasena: a, repetida: form.repetida.value }))) return;
+    const { error } = await ocupado(form.querySelector("[type=submit]"), () => sb.auth.updateUser({ password: a }));
     if (error) { marcarErrores(form, { contrasena: /different from the old|same/i.test(error.message) ? "Usa una contraseña distinta a la anterior." : mensajeError(error) }); return; }
     toast("Listo, tu contraseña quedó guardada.");
     history.replaceState(null, "", "/admin/#/hoy");
@@ -207,11 +251,12 @@ alPedirReingreso(async () => {
         </div>
       </form>`, { etiqueta: "Vuelve a entrar", bloqueante: true, alCerrar: (v) => resolver(v === true) });
     const form = hoja.querySelector("form");
+    controlarBoton(form, { validar: (d) => ({ ...(!d.correo.trim() ? { correo: "Escribe tu correo." } : {}), ...(!d.contrasena ? { contrasena: "Escribe tu contraseña." } : {}) }) });
     form.contrasena.focus();
     hoja.querySelector('[data-r="no"]').addEventListener("click", () => cerrar(false));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const { error } = await sb.auth.signInWithPassword({ email: form.correo.value.trim(), password: form.contrasena.value });
+      const { error } = await ocupado(form.querySelector("[type=submit]"), () => sb.auth.signInWithPassword({ email: form.correo.value.trim(), password: form.contrasena.value }));
       if (error) { marcarErrores(form, { contrasena: mensajeError(error) }); return; }
       cerrar(true);
     });
@@ -220,6 +265,7 @@ alPedirReingreso(async () => {
 
 // ----------------------------------------------------------------------------- Arranque
 let escuchandoRutas = false;
+function alCambiarRuta() { navegar(); contarNuevos(); }
 async function arrancar() {
   const { data } = await sb.auth.getSession();
   if (!data.session) { pantallaEntrar(); return; }
@@ -228,16 +274,26 @@ async function arrancar() {
     pantallaEntrar({ tipo: "rojo", texto: "Esta cuenta no tiene acceso al panel." });
     return;
   }
-  if (!escuchandoRutas) { window.addEventListener("hashchange", navegar); escuchandoRutas = true; }
+  if (!escuchandoRutas) {
+    window.addEventListener("hashchange", alCambiarRuta);
+    escuchandoRutas = true;
+    // La insignia de pedidos nuevos se revisa al volver a la app y cada 2 minutos mientras está a la vista
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && escuchandoRutas) contarNuevos(); });
+    setInterval(() => { if (document.visibilityState === "visible" && escuchandoRutas) contarNuevos(); }, 120000);
+  }
   retomarPublicacion();
+  // Service worker del panel (avisos push y abrir el pedido al tocar la notificación)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
   await navegar();
+  contarNuevos();
 }
 
 export async function salir() {
   // Primero se deja de escuchar las rutas: si no, el cambio de "#" volvería a pintar el panel
-  window.removeEventListener("hashchange", navegar);
+  window.removeEventListener("hashchange", alCambiarRuta);
   escuchandoRutas = false;
   navegando++;
+  hashActual = null;
   await sb.auth.signOut();
   history.replaceState(null, "", "/admin/");
   pantallaEntrar({ tipo: "verde", texto: "Saliste del panel." });

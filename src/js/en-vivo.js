@@ -3,7 +3,7 @@
  *
  * Al cargar cada página se leen de Supabase (clave pública de solo lectura, RLS):
  *   - ajustes: aviso de la barra superior (o el mensaje de "cerrado temporalmente") y horario de contacto;
- *   - rebanadas del día (solo en inicio): disponibilidad, precios, textos y fotos;
+ *   - rebanadas del día (solo en inicio): las que están en el menú, disponibilidad, precios, textos y fotos;
  *   - promociones vigentes (solo en inicio).
  * El HTML ya trae lo último que se publicó (pre-render del build). Si Supabase no responde, se queda así.
  * Solo se vuelve a dibujar lo que cambió (comparando una firma de los datos), para no mover la página.
@@ -12,6 +12,7 @@
 import {
   esc, textoTopbar, htmlTarjetaRebanada, htmlSinRebanadas, hayRebanadasDisponibles,
   SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+  rebanadaPublica, rebanadasVisibles, COLUMNAS_REBANADA_PUBLICA,
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
 import { rest, urlFoto, supabaseDisponible } from "./comun/supabase.mjs";
@@ -37,10 +38,7 @@ function aplicarAjustes(ajustes) {
 function aplicarRebanadas(filas, whatsapp, dias) {
   const grid = document.getElementById("gridAntojos");
   if (!grid) return;
-  const items = filas.filter((r) => r.foto).map((r) => ({
-    id: r.clave, nombre: r.nombre, descripcion: r.descripcion || "", precio: Number(r.precio),
-    badge: r.etiqueta || null, esHot: !!r.resaltada, disponible: r.disponible !== false, imagen: r.foto,
-  }));
+  const items = filas.filter((r) => r.foto).map(rebanadaPublica);
 
   if (firmaRebanadas(items) !== grid.dataset.firma) {
     // Se reutilizan las fotos ya cargadas (mismo archivo) para no volver a descargarlas ni parpadear
@@ -112,12 +110,12 @@ async function iniciar() {
   const esInicio = !!document.getElementById("gridAntojos");
   const [ajustes, rebanadas, promos] = await Promise.all([
     rest("ajustes?select=*&id=eq.1"),
-    esInicio ? rest("rebanadas?select=clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,orden&order=orden.asc,nombre.asc") : null,
+    esInicio ? rest(`rebanadas?select=${COLUMNAS_REBANADA_PUBLICA}&order=orden.asc,nombre.asc`) : null,
     seccionPromos ? rest("promociones?select=id,titulo,texto,foto,boton_texto,boton_url,inicio,fin,orden&order=orden.asc,inicio.asc") : null,
   ]);
   const aj = Array.isArray(ajustes) && ajustes[0];
   if (aj) aplicarAjustes(aj);
-  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadas, (aj && aj.whatsapp) || "5212881409816", aj && Number.isInteger(aj.dias_anticipacion) ? aj.dias_anticipacion : 3);
+  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadasVisibles(rebanadas, aj), (aj && aj.whatsapp) || "5212881409816", aj && Number.isInteger(aj.dias_anticipacion) ? aj.dias_anticipacion : 3);
   if (Array.isArray(promos)) aplicarPromos(promos);
   // Señal de que terminó (útil para pruebas y para revisar en el navegador): "ok" o "sin-datos"
   document.documentElement.dataset.cdcEnVivo = aj ? "ok" : "sin-datos";

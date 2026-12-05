@@ -92,5 +92,43 @@ export function crearIconos(ttfPath, faCssPath) {
     });
   }
 
-  return { usados, sprite, css, transformar };
+  /**
+   * Verificación del build: devuelve los problemas de íconos de un texto (HTML/JS), con su línea.
+   * - Un nombre fa-… que no existe en Font Awesome 4.7 (p. ej. de FA5/6 o con errata).
+   * - Un <i class="fa …"></i> que no se puede convertir al sprite (clase armada con ${…}, sin nombre literal…):
+   *   quedaría el espacio del ícono vacío, porque la fuente de métricas no tiene trazos.
+   * - Clases de ícono puestas desde JS (className / classList / setAttribute): tampoco pasan por el sprite.
+   */
+  function revisar(texto) {
+    const problemas = [];
+    const linea = (i) => texto.slice(0, i).split("\n").length;
+    for (const m of texto.matchAll(/\bfa-([a-z0-9]+(?:-[a-z0-9]+)*)\b/g)) {
+      const n = m[1];
+      if (MODIFICADORES.has("fa-" + n) || n === "svg" || codigos.has(n)) continue;
+      problemas.push({ linea: linea(m.index), texto: `el ícono "fa-${n}" no existe en Font Awesome 4.7` });
+    }
+    // Cada <i …> cuyo atributo class lleva "fa" debe quedar con su <svg> después de transformar()
+    for (const m of texto.matchAll(/<i\s+class=(["'`])/g)) {
+      const fin = texto.indexOf("</i>", m.index);
+      if (fin < 0) continue;
+      const etiqueta = texto.slice(m.index, fin + 4);
+      const clases = etiqueta.slice(etiqueta.indexOf(m[1]) + 1);
+      if (!/^[^>]*?\bfa\b/.test(clases.split(m[1])[0] + (clases.includes("${") ? clases.split(">")[0] : ""))) continue;
+      if (!transformar(etiqueta, "#").includes("fa-svg")) {
+        problemas.push({ linea: linea(m.index), texto: `ícono que no se puede convertir al sprite: ${etiqueta.slice(0, 90)}${etiqueta.length > 90 ? "…" : ""}` });
+      }
+    }
+    for (const m of texto.matchAll(/(?:className\s*[+]?=|classList\.(?:add|toggle|replace)\(|setAttribute\(\s*["']class["'])[^;\n]*\bfa\b/g)) {
+      problemas.push({ linea: linea(m.index), texto: `clase de ícono puesta desde JS (no pasa por el sprite): ${m[0].slice(0, 90)}` });
+    }
+    return problemas;
+  }
+
+  /** Revisa varios archivos ({ archivo, texto }) y lanza un error con la lista si hay problemas. */
+  function exigirIconos(archivos) {
+    const todos = archivos.flatMap(({ archivo, texto }) => revisar(texto).map((p) => `  ${archivo}:${p.linea}  ${p.texto}`));
+    if (todos.length) throw new Error(`Íconos con problemas (se verían vacíos):\n${todos.join("\n")}`);
+  }
+
+  return { usados, sprite, css, transformar, revisar, exigirIconos };
 }

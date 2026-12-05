@@ -3,6 +3,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as esbuild from "esbuild";
+import sharp from "sharp";
+import { leerEnv } from "./entorno.mjs";
 
 const listar = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? listar(path.join(dir, e.name)) : [path.join(dir, e.name)]));
@@ -15,6 +17,8 @@ export async function construirPanel({ SRC, DIST, leer, escribir, emitirAsset, c
   const dirPanel = path.join(SRC, "admin");
   const fuentesJs = [...listar(dirPanel), ...listar(path.join(SRC, "js", "comun"))].filter((f) => /\.m?js$/.test(f));
 
+  // Íconos: el build falla si alguno no existe o no se puede convertir al sprite (se vería vacío)
+  iconos.exigirIconos([...fuentesJs, path.join(dirPanel, "panel.html")].map((f) => ({ archivo: path.relative(path.dirname(SRC), f), texto: leer(f) })));
   // Íconos: sprite propio con los que usa el panel (el del sitio no cambia)
   const usados = iconos.usados(fuentesJs.map(leer));
   const spriteUrl = emitirAsset("img", "iconos-panel", "svg", Buffer.from(iconos.sprite(usados)));
@@ -57,8 +61,13 @@ export async function construirPanel({ SRC, DIST, leer, escribir, emitirAsset, c
     "manifest-src 'self'",
   ].join("; ");
 
+  // App instalable (PWA): íconos con el corazón de la marca, manifiesto y service worker (avisos push)
+  await escribirApp({ SRC, DIST, escribir, iconos });
+  // Clave pública VAPID para suscribirse a los avisos (en Vercel, la del entorno; en local, la de .env)
+  const vapid = process.env.VAPID_PUBLIC_KEY || leerEnv().VAPID_PUBLIC_KEY || "";
+
   let html = render(leer(path.join(dirPanel, "panel.html")), {
-    csp, supabaseUrl: fuente.url, supabaseClave: fuente.clave, jsUrl, cssUrl,
+    csp, supabaseUrl: fuente.url, supabaseClave: fuente.clave, jsUrl, cssUrl, vapid,
     fontsHead: `  <link rel="preload" href="${assetsCss["outfit-latin.woff2"]}" as="font" type="font/woff2" crossorigin />`,
   });
   html = iconos.transformar(html, spriteUrl);
@@ -66,4 +75,31 @@ export async function construirPanel({ SRC, DIST, leer, escribir, emitirAsset, c
   escribir(path.join(DIST, "admin", "index.html"), html);
   escribir(path.join(DIST, "admin", "nueva-contrasena.html"), html);
   return { jsBytes: r.outputFiles[0].text.length, cssBytes: cssMin.length };
+}
+
+/** Íconos (180/192/512 y "maskable"), manifiesto y service worker del panel. Rutas fijas dentro de /admin/. */
+async function escribirApp({ SRC, DIST, escribir, iconos }) {
+  const simbolo = iconos.sprite(["heart"]).match(/viewBox="([^"]+)"><path d="([^"]+)"/);
+  const [vx, vy, vw, vh] = simbolo[1].split(" ").map(Number);
+  const svg = (relleno) => {
+    // Corazón centrado sobre fondo rosa suave; `relleno` = parte del lienzo que ocupa el corazón
+    const lado = 512, escala = (lado * relleno) / Math.max(vw, vh);
+    const dx = (lado - vw * escala) / 2 - vx * escala, dy = (lado - vh * escala) / 2 - vy * escala;
+    return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="0 0 ${lado} ${lado}">
+      <rect width="${lado}" height="${lado}" fill="#fde7eb"/>
+      <path d="${simbolo[2]}" fill="#d1ab96" transform="translate(${dx.toFixed(1)} ${dy.toFixed(1)}) scale(${escala.toFixed(4)})"/></svg>`);
+  };
+  for (const [nombre, tam, relleno] of [["icono-180.png", 180, 0.58], ["icono-192.png", 192, 0.58], ["icono-512.png", 512, 0.58], ["icono-maskable-512.png", 512, 0.46]]) {
+    escribir(path.join(DIST, "admin", nombre), await sharp(svg(relleno)).resize(tam, tam).png({ compressionLevel: 9 }).toBuffer());
+  }
+  escribir(path.join(DIST, "admin", "manifest.webmanifest"), JSON.stringify({
+    id: "/admin/", name: "Corazón de Coco · Panel", short_name: "Mi panel", description: "Panel de tu negocio: pedidos, rebanadas y avisos.",
+    lang: "es-MX", start_url: "/admin/#/hoy", scope: "/admin/", display: "standalone", background_color: "#fcf9f5", theme_color: "#fcf9f5",
+    icons: [
+      { src: "/admin/icono-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/admin/icono-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/admin/icono-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  }, null, 2));
+  escribir(path.join(DIST, "admin", "sw.js"), fs.readFileSync(path.join(SRC, "admin", "sw.js")));
 }

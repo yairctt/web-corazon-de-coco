@@ -1,0 +1,153 @@
+/* Formulario de pedido (bandeja y cotizador). Se carga junto con src/js/pedido.js, solo al tocar
+   "Hacer pedido" o "Enviar pedido": no forma parte del CSS que bloquea la carga de las páginas. */
+.pedido-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(46, 64, 87, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.pedido-panel {
+  width: 100%;
+  max-width: 560px;
+  max-height: 94vh;
+  background: var(--c-brand-cream);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--shadow-brand-lg);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  font-family: var(--font-base);
+  color: var(--c-brand-dark);
+}
+@media (min-width: 768px) {
+  .pedido-overlay { align-items: center; }
+  .pedido-panel { border-radius: 24px; max-height: 90vh; }
+}
+.pedido-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--c-brand-border);
+}
+.pedido-cabecera h2 {
+  font-family: var(--font-title);
+  font-size: 1.9rem;
+  margin: 0;
+  color: var(--c-brand-dark);
+}
+.pedido-cerrar {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.8rem;
+  line-height: 1;
+  color: var(--c-brand-dark);
+  cursor: pointer;
+}
+.pedido-cuerpo {
+  overflow-y: auto;
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+.pedido-resumen {
+  background: var(--c-brand-white);
+  border: 1px solid var(--c-brand-border);
+  border-radius: 16px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+.pedido-lista { list-style: none; margin: 0; padding: 0; }
+.pedido-lista li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 0.95rem; }
+.pedido-total { display: flex; justify-content: space-between; margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--c-brand-border); font-size: 1.05rem; }
+.pedido-resumen-pastel { margin: 0 0 6px; font-weight: 600; line-height: 1.4; }
+.pedido-campo { display: block; border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.pedido-etiqueta { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.95rem; }
+.pedido-etiqueta small { font-weight: 400; color: #666; }
+.pedido-entrada {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--c-brand-border);
+  border-radius: 12px;
+  background: var(--c-brand-white);
+  font-family: var(--font-base);
+  font-size: 16px; /* evita el zoom automático en iPhone */
+  color: var(--c-brand-dark);
+}
+.pedido-entrada:focus { outline: none; border-color: var(--c-brand-dark); box-shadow: 0 0 0 3px rgba(46, 64, 87, 0.12); }
+.pedido-entrada[aria-invalid="true"], .pedido-aviso input[aria-invalid="true"] { border-color: #b3261e; outline: 2px solid #b3261e; }
+.pedido-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.pedido-opcion { position: relative; flex: 1 1 140px; margin: 0; cursor: pointer; }
+.pedido-opcion.corta { flex: 1 1 100px; }
+.pedido-opcion input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pedido-opcion span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--c-brand-border);
+  border-radius: 14px;
+  background: var(--c-brand-white);
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-align: center;
+  line-height: 1.25;
+}
+.pedido-opcion span small { font-weight: 400; color: #8a5a00; font-size: 0.78rem; }
+.pedido-opcion input:checked + span { background: var(--c-brand-dark); border-color: var(--c-brand-dark); color: var(--c-brand-white); }
+.pedido-opcion input:focus-visible + span { outline: 3px solid var(--c-brand-dark); outline-offset: 2px; }
+.pedido-opcion.no-disponible { cursor: not-allowed; }
+.pedido-opcion.no-disponible span { opacity: 0.55; background: #f4efea; }
+.pedido-nota { font-size: 0.86rem; color: #5f6b7a; margin: 6px 0 0; }
+.pedido-fecha-fija { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 10px 14px; background: var(--c-brand-white); border: 1.5px solid var(--c-brand-border); border-radius: 12px; }
+.pedido-enlace { background: none; border: 0; padding: 10px 4px; min-height: 44px; color: var(--c-brand-dark); font-weight: 700; text-decoration: underline; cursor: pointer; font-family: var(--font-base); }
+.pedido-aviso { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 14px; font-size: 0.92rem; cursor: pointer; }
+.pedido-aviso input { width: 22px; height: 22px; margin-top: 1px; flex: none; accent-color: var(--c-brand-dark); }
+.pedido-aviso a { color: var(--c-brand-dark); font-weight: 700; text-decoration: underline; }
+.pedido-turnstile { min-height: 65px; margin-bottom: 12px; }
+.pedido-error { background: #fbe9e7; color: #b3261e; border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 0.92rem; margin: 0 0 12px; }
+/* Error junto a cada campo y contador de caracteres */
+.pedido-error-campo { color: #b3261e; font-size: 0.86rem; font-weight: 600; margin: 6px 0 0; }
+.pedido-aviso + .pedido-error-campo { margin: -8px 0 14px; }
+.pedido-contador { display: block; text-align: right; font-size: 0.78rem; color: #5f6b7a; margin-top: 4px; }
+.pedido-opcion input[aria-invalid="true"] + span { border-color: #b3261e; }
+.pedido-enviar {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--c-brand-dark);
+  color: var(--c-brand-white) !important;
+  font-family: var(--font-base);
+  font-weight: 700;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  text-decoration: none !important;
+  box-shadow: var(--shadow-brand-dark);
+}
+.pedido-enviar[disabled] { opacity: 0.65; cursor: wait; }
+.pedido-wa { background: #25D366; box-shadow: 0 6px 18px rgba(37, 211, 102, 0.35); }
+.pedido-alterno { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 10px; color: #128C4A; font-weight: 700; text-decoration: underline; }
+.pedido-confirmacion { text-align: center; padding: 8px 0; }
+.pedido-confirmacion-icono { font-size: 3rem; color: #2f7d57; }
+.pedido-folio-etiqueta { margin: 4px 0 0; color: #5f6b7a; font-size: 0.9rem; }
+.pedido-folio { font-size: 2rem; font-weight: 800; letter-spacing: 1px; margin: 0 0 12px; }
+.pedido-confirmacion .pedido-alterno { color: var(--c-brand-dark); }
+/* Pastel con diseño del catálogo y/o fotos del cliente */
+.pedido-referencias { display: grid; gap: 8px; margin-top: 10px; }
+.pedido-referencia, .pedido-fotos { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9rem; flex-wrap: wrap; }
+.pedido-referencia img, .pedido-fotos img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--c-brand-border); background: var(--c-brand-white); }
+.pedido-referencia img { border-radius: 50%; }
+.pedido-fotos span { color: #5f6b7a; font-weight: 600; }

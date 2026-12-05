@@ -425,3 +425,78 @@ input[type="date"].entrada, input[type="time"].entrada, input[type="datetime-loc
 .lista.ordenando .detalle, .lista.ordenando .cuerpo > div[style] { display: none; }
 .barra-orden { margin-bottom: 10px; }
 .barra-orden .nota { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------- Pedidos web e inventario */
+/* Insignia de pedidos nuevos en el menú inferior */
+.nav a { position: relative; }
+.insignia {
+  position: absolute; top: 6px; left: calc(50% + 6px);
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill);
+  background: var(--rojo); color: var(--blanco); font-size: 0.72rem; font-weight: 800; line-height: 20px; text-align: center;
+}
+/* Bandeja de pedidos nuevos en Hoy */
+.bandeja-nuevos { background: var(--ambar-suave); border-radius: var(--radio); padding: 14px 12px 4px; margin-left: -4px; margin-right: -4px; }
+.bandeja-nuevos .titulo-seccion { color: var(--ambar); }
+.contador { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--pill); background: var(--rojo); color: var(--blanco); font-size: 0.85rem; }
+/* − / + */
+.stepper { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; }
+.stepper .btn-icono { width: 44px; height: 44px; border: 1.5px solid var(--borde); background: var(--blanco); font-size: 1rem; }
+.stepper .btn-icono:disabled { opacity: 0.4; }
+.stepper .cantidad { min-width: 32px; text-align: center; font-weight: 800; font-size: 1.05rem; }
+.cantidad-boton { min-width: 64px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--rosa-suave); color: var(--azul); font-weight: 800; cursor: pointer; }
+.fila-rebanada { align-items: flex-start; }
+.fila-rebanada .interruptor { margin-top: 6px; }
+.estado-rebanada.ultimas { color: var(--ambar); }
+.estado-rebanada.fuera { color: var(--texto-suave); font-weight: 600; }
+.fila-rebanada.fuera-menu .foto, .fila-rebanada.fuera-menu .nombre { opacity: 0.55; }
+.boton-fila { background: none; border: 0; padding: 6px 0; text-align: left; cursor: pointer; color: inherit; min-height: 44px; }
+/* Detalle del pedido */
+.resumen-pedido .pie { display: flex; flex-wrap: wrap; gap: 6px; }
+.lista-items { list-style: none; margin: 0 0 8px; padding: 0; }
+.lista-items li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--borde); }
+.detalles-cotizacion { margin: 0 0 8px; }
+.detalles-cotizacion > div { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--borde); }
+.detalles-cotizacion dt { min-width: 92px; color: var(--texto-suave); font-weight: 600; }
+.detalles-cotizacion dd { margin: 0; font-weight: 600; }
+/* Calendario: días sin domicilio */
+.mes button.sin-domicilio { border-style: dashed; border-color: var(--ambar); }
+.leyenda-mes i.muestra-sin-domicilio { border: 1.5px dashed var(--ambar); background: var(--blanco); }
+
+/* Avisos e instalación */
+.pasos-instalar ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 10px; }
+.icono-compartir { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #e8eefc; color: #0a64d6; vertical-align: middle; }
+#aviso-push a { font-weight: 700; }
+
+/* ---------------------------------------------------------------- Diseño del catálogo y fotos del cliente */
+.referencias-pedido { margin-top: 10px; }
+.diseno-ref {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; margin-bottom: 10px;
+  background: var(--rosa-suave); border: 1.5px solid var(--rosa); border-radius: var(--radio-chico);
+  color: var(--azul); text-decoration: none;
+}
+.diseno-ref img { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; border: 2px solid var(--blanco); flex: none; }
+.diseno-ref span { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+.diseno-ref small { color: var(--texto-suave); font-weight: 600; }
+.etiqueta-fotos { margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; color: var(--texto-suave); }
+.fotos-cliente { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fotos-cliente.n1 { grid-template-columns: minmax(0, 1fr); }
+.fotos-cliente.n2 { grid-template-columns: repeat(2, 1fr); }
+.foto-cliente {
+  display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 1.5px solid var(--borde); border-radius: var(--radio-chico);
+  overflow: hidden; background: var(--blanco); cursor: zoom-in;
+}
+.fotos-cliente.n1 .foto-cliente { aspect-ratio: 4 / 3; }
+.foto-cliente img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-cliente.sin-foto { background: repeating-linear-gradient(45deg, #f6eeee, #f6eeee 5px, #fff 5px, #fff 10px); cursor: default; }
+.foto-cliente.sin-foto img { display: none; }
+.hoja.hoja-visor { max-width: 720px; }
+.visor-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.visor-cabecera h2 { margin: 0; }
+.visor-marco { background: #1f2a38; border-radius: var(--radio-chico); display: flex; align-items: center; justify-content: center; min-height: 240px; overflow: hidden; }
+.visor-marco img { max-width: 100%; max-height: 68vh; object-fit: contain; display: block; }
+.visor-botones { justify-content: center; margin: 12px 0 4px; }
+
+/* ---------------------------------------------------------------- Botón según el estado del formulario
+   aria-disabled: sin cambios o con campos por corregir. Se puede tocar (enfoca lo pendiente), pero se ve apagado. */
+.btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn[aria-disabled="true"]:active { transform: none; }

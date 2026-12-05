@@ -23,8 +23,8 @@ const B = "http://127.0.0.1:5300";
 const br = await chromium.launch({ executablePath: CHROME });
 let fallos = 0;
 const ok = (c, m) => { console.log(`${c ? "  OK  " : "  FALLA"} ${m}`); if (!c) fallos++; };
-const MARCA = `PRUEBA-PANEL-${Date.now().toString(36)}`;
-const fotoJpg = path.join(os.tmpdir(), `${MARCA}.jpg`);
+const MARCA = `Prueba Panel ${Date.now().toString(36).replace(/\d/g, (d) => "ghijklmnop"[d])}`; // solo letras: también es un nombre de cliente válido
+const fotoJpg = path.join(os.tmpdir(), `${MARCA.replace(/ /g, "-")}.jpg`);
 await sharp({ create: { width: 900, height: 600, channels: 3, background: "#d1ab96" } }).jpeg().toFile(fotoJpg);
 const ordenDe = async () => JSON.stringify([(await servicio.from("rebanadas").select("id, orden").order("id")).data, (await servicio.from("productos").select("id, orden").order("id")).data]);
 const ordenInicial = await ordenDe();
@@ -69,7 +69,7 @@ try {
   const idReb = await primer.getAttribute("data-rebanada");
   const antes = (await servicio.from("rebanadas").select("disponible").eq("id", idReb).single()).data.disponible;
   await p.locator(".interruptor").first().click();
-  await toastCon(antes ? "agotado por hoy" : "disponible");
+  await toastCon(antes ? "fuera del menú" : "en el menú");
   let ahora = (await servicio.from("rebanadas").select("disponible").eq("id", idReb).single()).data.disponible;
   ok(ahora === !antes, "interruptor cambia disponible en la base");
   await p.locator(".toast button", { hasText: "Deshacer" }).first().click();
@@ -80,7 +80,7 @@ try {
   // ---------------------------------------------------------------- Pedido nuevo (hoy) + borrador + entregado
   await p.goto(B + "/admin/#/pedidos/nuevo");
   await p.locator("#form-pedido").waitFor();
-  await p.click('#form-pedido button[type="submit"]');
+  await p.click('#form-pedido button[type="submit"]', { force: true }); // apagado (aria-disabled): marca los errores
   ok(await p.locator('[name="cliente"][aria-invalid="true"]').count() === 1, "valida cliente obligatorio");
   await p.fill('[name="cliente"]', MARCA);
   await p.fill('[name="telefono"]', "2881234567");
@@ -144,7 +144,7 @@ try {
   ok((rpc.data || []).includes(futuro), "la fecha bloqueada sale en la RPC pública (cotizador)");
   await shot("06-calendario");
   await p.click('[data-accion="desbloquear"]');
-  await toastCon("desbloqueado");
+  await toastCon("el día queda normal");
   ok((await servicio.from("fechas_bloqueadas").select("fecha").eq("fecha", futuro)).data.length === 0, "desbloquear fecha");
 
   // ---------------------------------------------------------------- Rebanada nueva con foto (recorte)
@@ -245,7 +245,7 @@ try {
   await p.fill('[name="texto"]', "Texto de la promo");
   await p.fill('[name="boton_texto"]', "Pedir");
   await p.fill('[name="boton_url"]', "javascript:alert(1)");
-  await p.click('#form-promo button[type="submit"]');
+  await p.click('#form-promo button[type="submit"]', { force: true }); // apagado (aria-disabled): marca el error
   ok(await p.locator('[name="boton_url"][aria-invalid="true"]').count() === 1, "rechaza enlaces que no son / ni https://");
   await p.fill('[name="boton_url"]', "/disenar");
   ok((await p.textContent("#vista-promo")).includes(MARCA), "vista previa con el texto escrito");
@@ -321,7 +321,7 @@ try {
   if (creados.fotos.length) await servicio.storage.from("fotos").remove(creados.fotos.filter(Boolean));
   // borrar un producto deja una redirección (correcto); la de la prueba se quita
   await servicio.from("redirecciones").delete().like("origen", "%prueba-panel%");
-  for (const [t, campo] of [["pedidos", "cliente"], ["rebanadas", "nombre"], ["productos", "nombre"], ["promociones", "titulo"]]) await servicio.from(t).delete().like(campo, "PRUEBA-PANEL-%");
+  for (const [t, campo] of [["pedidos", "cliente"], ["rebanadas", "nombre"], ["productos", "nombre"], ["promociones", "titulo"]]) await servicio.from(t).delete().like(campo, "Prueba Panel %");
   for (const carpeta of ["rebanadas", "productos", "promos"]) {
     const { data } = await servicio.storage.from("fotos").list(carpeta, { search: "prueba-panel", limit: 100 });
     if (data && data.length) await servicio.storage.from("fotos").remove(data.map((f) => `${carpeta}/${f.name}`));
@@ -329,7 +329,7 @@ try {
   await servicio.from("redirecciones").delete().like("origen", "%prueba-panel%");
   for (const t of ["pedidos", "rebanadas", "productos", "promociones"]) {
     const campo = { pedidos: "cliente", rebanadas: "nombre", productos: "nombre", promociones: "titulo" }[t];
-    const quedan = (await servicio.from(t).select("id").like(campo, "PRUEBA-PANEL-%")).data.length;
+    const quedan = (await servicio.from(t).select("id").like(campo, "Prueba Panel %")).data.length;
     if (quedan) console.log(`  AVISO: quedan ${quedan} filas de prueba en ${t}`);
   }
   fs.rmSync(fotoJpg, { force: true });
