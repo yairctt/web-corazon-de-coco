@@ -1918,8 +1918,10 @@ html, body {
   body {
     padding-bottom: 0 !important;
   }
+  /* Al final de cada página nada queda debajo del dock (60 px) ni del botón flotante de WhatsApp
+     (74 px desde abajo + 48 px de alto): 74 + 48 + 16 de aire */
   .premium-footer {
-    padding-bottom: 82px !important;
+    padding-bottom: calc(138px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   /* Top bar compacta y cerrable */
@@ -2657,10 +2659,17 @@ a.boutique-product-card:focus {
     width: 260px !important;
     height: 260px !important;
   }
+  /* Columna de texto centrada en móvil (página y vista rápida): precio, descripción, nota, divisor y botones */
+  .producto-detalle .producto-precio,
   .producto-detalle .boutique-modal-desc,
   .producto-detalle-nota,
-  .producto-detalle .boutique-modal-actions {
+  .producto-detalle .boutique-modal-actions,
+  .boutique-modal .producto-precio {
     text-align: center;
+  }
+  .boutique-modal .boutique-modal-divider {
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 
