@@ -248,6 +248,17 @@ try {
   await p.click('#form-promo button[type="submit"]', { force: true }); // apagado (aria-disabled): marca el error
   ok(await p.locator('[name="boton_url"][aria-invalid="true"]').count() === 1, "rechaza enlaces que no son / ni https://");
   await p.fill('[name="boton_url"]', "/disenar");
+  // Fin antes de inicio, y sin inicio con fin en el pasado: mensaje claro antes de llegar a la base de datos
+  const local = (ms) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  await p.fill('[name="inicio"]', local(Date.now() + 3 * 864e5));
+  await p.fill('[name="fin"]', local(Date.now() + 2 * 864e5));
+  await p.click('#form-promo button[type="submit"]', { force: true });
+  ok(/después de la de inicio/.test(await p.textContent("#form-promo")), "promo: fin antes del inicio se explica");
+  await p.fill('[name="inicio"]', "");
+  await p.fill('[name="fin"]', local(Date.now() - 864e5));
+  await p.click('#form-promo button[type="submit"]', { force: true });
+  ok(/empieza al guardar/.test(await p.textContent("#form-promo")) && !(await servicio.from("promociones").select("id").eq("titulo", MARCA)).data.length, "promo: sin inicio y con fin pasado no se guarda y se explica");
+  await p.fill('[name="fin"]', "");
   ok((await p.textContent("#vista-promo")).includes(MARCA), "vista previa con el texto escrito");
   await shot("10-promo");
   await p.click('#form-promo button[type="submit"]');
