@@ -27,6 +27,14 @@ export function textoTopbar(ajustes) {
   return (ajustes && ajustes.aviso_topbar) || "";
 }
 
+// ----------------------------------------------------------------------------- Días de anticipación (Ajustes)
+/** 1 -> "1 día", 3 -> "3 días" */
+export const textoDias = (n) => `${n} ${n === 1 ? "día" : "días"}`;
+/** Nota de las páginas de producto: "Pedidos con 3 días de anticipación." */
+export const fraseAnticipacion = (n) => (n > 0 ? `Pedidos con ${textoDias(n)} de anticipación.` : "Recibimos pedidos para el mismo día.");
+/** Título del paso de la fecha en /disenar (el cotizador lo actualiza en vivo). */
+export const tituloFechaEvento = (n) => (n > 0 ? `Fecha de tu Evento (Mínimo ${textoDias(n)} de anticipación)` : "Fecha de tu Evento");
+
 // ----------------------------------------------------------------------------- Formas de pago
 /** ["Efectivo", "Transferencia", "Tarjeta"] -> "Efectivo, Transferencia y Tarjeta" ("" si no hay). */
 export function textoMetodosPago(metodos) {
@@ -120,7 +128,7 @@ export function htmlSinRebanadas(whatsapp, dias = 3) {
       <div class="sin-rebanadas">
         <div class="sin-rebanadas-icono"><i class="fa fa-birthday-cake"></i></div>
         <h3 class="sin-rebanadas-titulo">Tu pastel puede ser el siguiente</h3>
-        <p class="sin-rebanadas-texto">Las rebanadas de hoy ya volaron, pero horneamos pasteles por encargo con ${dias} ${dias === 1 ? "día" : "días"} de anticipación: a tu gusto, para tu fecha.</p>
+        <p class="sin-rebanadas-texto">Las rebanadas de hoy ya volaron, pero horneamos pasteles por encargo con ${textoDias(dias)} de anticipación: a tu gusto, para tu fecha.</p>
         <div class="sin-rebanadas-acciones">
           <a href="/disenar" class="btn-primary-custom"><i class="fa fa-magic"></i> Diseñar mi pastel</a>
           <a href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="sin-rebanadas" class="btn-outline-custom btn-sobre-blanco"><i class="fa fa-whatsapp"></i> Pedir por WhatsApp</a>

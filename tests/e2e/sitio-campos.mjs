@@ -110,5 +110,16 @@ if (destacados.length) {
   await vivo.ctx.close();
 }
 
+// 7. Días de anticipación de Ajustes en los textos fijos
+{
+  const { fraseAnticipacion, tituloFechaEvento } = await import("../../src/js/comun/sitio.mjs");
+  const d = aj.dias_anticipacion;
+  ok(html("disenar.html").includes(tituloFechaEvento(d)), `/disenar: «${tituloFechaEvento(d)}»`);
+  const dirPasteles = path.join(root, "catalogo", "pasteles");
+  const unaPagina = fs.readdirSync(dirPasteles).find((f) => f.endsWith(".html") && f !== "index.html");
+  ok(html(path.join("catalogo", "pasteles", unaPagina)).includes(fraseAnticipacion(d)), `página de producto: «${fraseAnticipacion(d)}»`);
+  ok(!/Mínimo 3 días|Pedidos con 3 días/.test(html("disenar.html")) || d === 3, "sin «3 días» fijos");
+}
+
 console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
 await br.close(); srv.close();

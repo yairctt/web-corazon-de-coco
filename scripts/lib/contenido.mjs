@@ -1,6 +1,6 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
-import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde } from "../../src/js/comun/sitio.mjs";
+import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde, fraseAnticipacion } from "../../src/js/comun/sitio.mjs";
 import { enlaceWa } from "../../src/js/comun/whatsapp.cjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -186,8 +186,8 @@ export function paginaProducto(item, catalogo, img, SITE) {
           <p class="producto-precio producto-precio-grande">${esc(precio)}</p>` : ""}
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
           <p class="producto-detalle-nota">${pedirDiseno
-            ? "Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. Pedidos con 3 días de anticipación."
-            : "Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. Pedidos con 3 días de anticipación."}</p>
+            ? `Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. ${fraseAnticipacion(SITE.diasAnticipacion)}`
+            : `Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. ${fraseAnticipacion(SITE.diasAnticipacion)}`}</p>
           <div class="boutique-modal-actions acciones-doble mt-4">${pedirDiseno ? `
             <a href="${esc(urlPedirDiseno(item))}" data-pedir-diseno class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-birthday-cake mr-2" style="font-size: 1.2rem;"></i> Pedir este diseño

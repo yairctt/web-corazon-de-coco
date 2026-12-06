@@ -18,7 +18,7 @@ import { rest } from "./comun/supabase.mjs";
 import { pintarPendientes, ocupar } from "./comun/boton-estado.mjs";
 import { LIMITES, validarDedicatoria, validarCambios, contador } from "./comun/validacion.mjs";
 import { BUILDER_TAMANOS, precioTamano } from "./comun/tamanos.mjs";
-import { textoPrecioDesde } from "./comun/sitio.mjs";
+import { textoPrecioDesde, tituloFechaEvento } from "./comun/sitio.mjs";
 
 
 // Estado actual de la configuración
@@ -58,7 +58,9 @@ let preciosDesde = {}; // Ajustes del panel: { mini: 250, chico: 450, … } (cla
 
 function reglasBase(ajustes, noDisponibles) {
   const hoy = hoyMx();
-  const anticipacion = ajustes && Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : 3;
+  // Sin datos todavía: los días que publicó el build (data-dias del título), o 3
+  const publicado = Number((document.querySelector('[data-cdc="titulo-fecha"]') || { dataset: {} }).dataset.dias);
+  const anticipacion = ajustes && Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : Number.isInteger(publicado) ? publicado : 3;
   return {
     hoy,
     anticipacion,
@@ -90,7 +92,7 @@ function iniciarCalendario() {
   const input = document.getElementById("builderFecha");
   if (!contenedor) return;
 
-  // Mientras llegan los datos: solo la regla de anticipación (3 días)
+  // Mientras llegan los datos: solo la regla de anticipación (la publicada en el build)
   let reglas = reglasBase(null, []);
   const inicial = primeraDisponible(reglas);
   calendario = crearCalendario(contenedor, { reglas, seleccion: inicial, alElegir: elegirFecha });
@@ -109,7 +111,7 @@ function iniciarCalendario() {
     reglas = reglasBase(aj, Array.isArray(fechas) ? fechas : []);
     calendario.actualizar(reglas);
     const titulo = document.querySelector('[data-cdc="titulo-fecha"]');
-    if (titulo) titulo.textContent = `Fecha de tu Evento (Mínimo ${reglas.anticipacion} ${reglas.anticipacion === 1 ? "día" : "días"} de anticipación)`;
+    if (titulo) titulo.textContent = tituloFechaEvento(reglas.anticipacion);
     // Si la fecha propuesta resultó no disponible, se propone la primera libre
     if (!calendario.valor()) {
       const primera = primeraDisponible(reglas);

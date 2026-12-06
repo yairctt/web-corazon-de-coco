@@ -23,7 +23,7 @@ import { numeroWa } from "../src/js/comun/whatsapp.cjs";
 import { CLAVES_TAMANO, precioTamano } from "../src/js/comun/tamanos.mjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
-  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles, textoMetodosPago, textoPrecioDesde,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles, textoMetodosPago, textoPrecioDesde, tituloFechaEvento,
 } from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
@@ -115,7 +115,8 @@ const antojos = rebanadasComoAntojos(rebanadasVisibles(datos.rebanadas, datos.aj
 const ajustes = datos.ajustes;
 // WhatsApp del negocio (Ajustes del panel) para todos los enlaces wa.me del sitio; en-vivo.js lo actualiza
 const waNumero = numeroWa(ajustes.whatsapp);
-const sitio = { ...SITE, whatsapp: waNumero };
+const diasAnticipacion = Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : 3;
+const sitio = { ...SITE, whatsapp: waNumero, diasAnticipacion };
 const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
 
@@ -146,6 +147,8 @@ const varsGlobales = {
   turnstileClave: fuente.turnstile,
   correoContacto: SITE.correoContacto,
   waNumero,
+  tituloFecha: tituloFechaEvento(diasAnticipacion),
+  diasAnticipacion: String(diasAnticipacion),
   formasPago: textoMetodosPago(ajustes.metodos_pago),
   formasPagoOculto: textoMetodosPago(ajustes.metodos_pago) ? "" : " hidden",
   // /disenar: "Desde $X" en cada tamaño con precio en Ajustes ({{precio_mini}}, {{{precioOculto_mini}}}, …)
@@ -340,7 +343,7 @@ const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
   firmaRebanadas: firmaRebanadas(antojos),
   subtituloRebanadas: hayRebanadas ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS,
-  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(waNumero, ajustes.dias_anticipacion),
+  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(waNumero, diasAnticipacion),
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
