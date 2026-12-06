@@ -9,9 +9,9 @@ import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
-import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
+import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS, CATALOGO } from "./site.config.mjs";
 import {
-  renderAntojos, renderCatalogo, renderFavoritos, paginaProducto, paginaCategoria, paginaRedireccion,
+  renderAntojos, renderFavoritos, paginaProducto, paginaListado, paginaRedireccion,
   catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml, CATEGORIAS_PEDIR_DISENO,
 } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
@@ -214,7 +214,7 @@ for (const p of catalogo) {
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
 const iconos = crearIconos(path.join(SRC, "iconos", "fontawesome-webfont.ttf"), path.join(SRC, "iconos", "font-awesome.min.css"));
-const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...JS_BAJO_DEMANDA])];
+const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...CATALOGO.scripts, ...JS_BAJO_DEMANDA])];
 const archivosConIconos = [
   ...fs.readdirSync(path.join(SRC, "pages")).map((f) => path.join(SRC, "pages", f)),
   ...fs.readdirSync(path.join(SRC, "partials")).map((f) => path.join(SRC, "partials", f)),
@@ -352,7 +352,7 @@ async function renderPagina(p, contenido) {
 `, vars), spriteUrl);
 }
 
-// Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{catalogo}}})
+// Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{favoritos}}}…)
 const hayRebanadas = hayRebanadasDisponibles(antojos);
 const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
@@ -362,7 +362,6 @@ const contenidoGenerado = {
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
-  catalogo: renderCatalogo(catalogo, img),
   favoritos: renderFavoritos(catalogo, img),
 };
 
@@ -372,11 +371,12 @@ for (const p of PAGINAS) {
   salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, privada: !!p.privada, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
 }
 
-// Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
-for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
-  const cfg = textosPorCategoria[categoria];
-  const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
-  salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+// Catálogo completo y una página por categoría, con la misma plantilla y los mismos scripts:
+// /catalogo -> catalogo/index.html; /catalogo/<categoria> -> index.html dentro de la carpeta de sus productos
+for (const categoria of [null, ...new Set(catalogo.map((p) => p.categoria))]) {
+  const cfg = categoria ? textosPorCategoria[categoria] : CATALOGO;
+  const { contenido, meta } = paginaListado(categoria, catalogo, img, SITE, cfg);
+  salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo", scripts: CATALOGO.scripts }, contenido) });
 }
 
 // Diseños que se pueden pedir desde /disenar?diseno=<categoria>/<slug> (nombre e imagen estable de 500 px).

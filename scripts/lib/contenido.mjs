@@ -349,15 +349,27 @@ ${seccionesInfo(SITE)}${mostrar.length ? `
   };
 }
 
-// ------------------------------------------------------------------ Página de categoría
-/** /catalogo/<categoria>: H1 propio, breadcrumb, chips a las demás categorías y sus tarjetas. */
-export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
-  const items = catalogo.filter((p) => p.categoria === categoria);
-  const catSlug = items[0].catSlug;
-  const ruta = `/catalogo/${catSlug}`;
+// ------------------------------------------------------------------ Listados: /catalogo y /catalogo/<categoria>
+/**
+ * Una sola plantilla para el catálogo completo (categoria = null) y cada categoría: cabecera con ruta de navegación,
+ * filtros (Catálogo completo + las categorías con productos visibles, el actual marcado), tarjetas dentro de
+ * #catalogo y la vista rápida ({{> modal-producto}}). Las dos páginas cargan los mismos scripts (product.js y
+ * visor.js, ver CATALOGO en site.config.mjs), así que tarjetas, modal y lupa funcionan igual en ambas.
+ * cfg: { h1, title, description ({n} = número de diseños), intro }
+ */
+export function paginaListado(categoria, catalogo, img, SITE, cfg) {
+  const items = categoria ? catalogo.filter((p) => p.categoria === categoria) : catalogo;
+  const catSlug = categoria ? items[0].catSlug : null;
+  const ruta = categoria ? `/catalogo/${catSlug}` : "/catalogo";
   const url = SITE.url + ruta;
   const categorias = [...new Map(catalogo.map((p) => [p.catSlug, p.categoria])).entries()];
+  const description = cfg.description.replace("{n}", items.length);
 
+  const migas = [
+    { name: "Inicio", item: SITE.url + "/" },
+    { name: "Catálogo", item: SITE.url + "/catalogo" },
+    ...(categoria ? [{ name: categoria, item: url }] : []),
+  ];
   const jsonld = {
     "@context": "https://schema.org",
     "@graph": [
@@ -365,7 +377,7 @@ export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
         "@type": "CollectionPage",
         "@id": url + "#pagina",
         name: cfg.h1,
-        description: cfg.description.replace("{n}", items.length),
+        description,
         url,
         mainEntity: {
           "@type": "ItemList",
@@ -373,47 +385,52 @@ export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
           itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.nombre, url: SITE.url + p.url })),
         },
       },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Inicio", item: SITE.url + "/" },
-          { "@type": "ListItem", position: 2, name: "Catálogo", item: SITE.url + "/catalogo" },
-          { "@type": "ListItem", position: 3, name: categoria, item: url },
-        ],
-      },
+      { "@type": "BreadcrumbList", itemListElement: migas.map((m, i) => ({ "@type": "ListItem", position: i + 1, ...m })) },
     ],
   };
 
-  const chips = categorias.map(([slug, nombre]) =>
-    `<a href="/catalogo/${slug}" class="app-chip${slug === catSlug ? " active" : ""}"${slug === catSlug ? ' aria-current="page"' : ""}>${esc(nombre)}</a>`).join("\n          ");
+  const filtro = (href, texto, activo) =>
+    `<a href="${href}" class="app-chip${activo ? " active" : ""}"${activo ? ' aria-current="page"' : ""}>${esc(texto)}</a>`;
+  const filtros = [filtro("/catalogo", "Catálogo completo", !categoria),
+    ...categorias.map(([slug, nombre]) => filtro(`/catalogo/${slug}`, nombre, slug === catSlug))].join(`
+          `);
 
-  const contenido = `<!-- Categoría: ${esc(categoria)} -->
+  const migasHtml = categoria
+    ? `<a href="/">Inicio</a> <span aria-hidden="true">›</span>
+          <a href="/catalogo">Catálogo</a> <span aria-hidden="true">›</span>
+          <span aria-current="page">${esc(categoria)}</span>`
+    : `<a href="/">Inicio</a> <span aria-hidden="true">›</span>
+          <span aria-current="page">Catálogo</span>`;
+
+  // Catálogo completo: un bloque por categoría con su título (enlace a la categoría). Categoría: una sola rejilla.
+  const tarjetas = categoria
+    ? `
+        <div class="boutique-category-section">
+          <h2 class="sr-only">${items.length} diseños de ${esc(categoria.toLowerCase())}</h2>
+          <div class="row">${items.map((p, i) => tarjetaProducto(p, img, { lazy: i !== 0, prioridad: i === 0 })).join("")}
+          </div>
+        </div>`
+    : renderCatalogo(catalogo, img);
+
+  const contenido = `<!-- ${categoria ? `Categoría: ${esc(categoria)}` : "Catálogo completo"} -->
   <section class="app-store-hero">
     <div class="container">
       <div class="d-flex flex-column align-items-start">
         <nav aria-label="Ruta de navegación" class="store-greeting-kicker producto-breadcrumb">
-          <a href="/">Inicio</a> <span aria-hidden="true">›</span>
-          <a href="/catalogo">Catálogo</a> <span aria-hidden="true">›</span>
-          <span aria-current="page">${esc(categoria)}</span>
+          ${migasHtml}
         </nav>
-        <h1 class="store-greeting-title">${esc(cfg.h1)}</h1>
-        <p class="store-greeting-subtitle">${esc(cfg.intro)}</p>
-        <div class="app-chips-scroll w-100">
-          <a href="/catalogo" class="app-chip">
-            <i class="fa fa-arrow-left"></i> Catálogo completo
-          </a>
-          ${chips}
-        </div>
+        <h1 class="store-greeting-title">${esc(cfg.h1)}</h1>${cfg.intro ? `
+        <p class="store-greeting-subtitle">${esc(cfg.intro)}</p>` : ""}
+        <nav class="app-chips-scroll w-100" aria-label="Categorías del catálogo">
+          ${filtros}
+        </nav>
       </div>
     </div>
   </section>
 
   <section class="product_section" style="background-color: var(--color-white); padding: 25px 0 60px 0;">
     <div class="container">
-      <div class="boutique-category-section">
-        <h2 class="sr-only">${items.length} diseños de ${esc(categoria.toLowerCase())}</h2>
-        <div class="row">${items.map((p, i) => tarjetaProducto(p, img, { lazy: i !== 0, prioridad: i === 0 })).join("")}
-        </div>
+      <div id="catalogo">${tarjetas}
       </div>
       <div class="text-center mt-4">
         <a href="/disenar" class="btn-primary-custom">
@@ -421,16 +438,17 @@ export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
         </a>
       </div>
     </div>
-  </section>`;
+  </section>
+
+  {{> modal-producto}}`;
 
   return {
     contenido,
     meta: {
       title: cfg.title,
-      description: cfg.description.replace("{n}", items.length),
+      description,
       ruta,
-      ogImage: { path: items[0].ogImagen, width: 500, height: 500, alt: items[0].nombre },
-      twitterCard: "summary",
+      ...(categoria ? { ogImage: { path: items[0].ogImagen, width: 500, height: 500, alt: items[0].nombre }, twitterCard: "summary" } : {}),
       jsonld: `  <script type="application/ld+json">${JSON.stringify(jsonld)}</script>`,
     },
   };
