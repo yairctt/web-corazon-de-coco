@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import { chromium, webkit, devices } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
-import { startServer, CHROME, exigirDistDev } from "./_comun.mjs";
+import { startServer, CHROME, exigirDistDev, tocarApagado } from "./_comun.mjs";
 import { proyecto, leerEnv } from "../../scripts/lib/entorno.mjs";
 
 const args = process.argv.slice(2);
@@ -92,7 +92,7 @@ async function llenarYEnviar() {
   await p.fill('input[name="telefono"]', telefono());
   await p.check('input[name="aviso_privacidad"]');
   await esperar(() => p.locator('#pedidoTurnstile input[name="cf-turnstile-response"]').evaluateAll((els) => els.some((e) => e.value)), 30000);
-  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
+  await tocarApagado(p, "#pedidoEnviar"); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-folio").waitFor({ timeout: 45000 });
   return (await p.textContent(".pedido-folio")).trim();
 }

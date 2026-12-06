@@ -4,7 +4,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   LIMITES, limpiarTexto, validarNombre, validarTelefono, validarCorreo, filtrarTelefono, validarCantidad, validarFecha, validarFranja,
-  validarEntrega, validarDireccion, validarColonia, validarDedicatoria, validarCambios, validarNotas, validarPedido, contador,
+  validarEntrega, validarDireccion, validarColonia, validarDedicatoria, validarCambios, validarNotas, validarPedido, contador, validarNombreZona, validarNotasPanel,
 } from "../src/js/comun/validacion.mjs";
 
 const valido = (r, esperado) => { assert.equal(r.error, null, `debía aceptarse: ${JSON.stringify(r)}`); if (esperado !== undefined) assert.equal(r.valor, esperado); };
@@ -280,4 +280,25 @@ describe("validarPedido (formulario completo)", () => {
   test("tipo desconocido", () => {
     assert.ok(validarPedido({ ...rebanadas, tipo: "boda" }).errores.tipo);
   });
+});
+
+describe("nombre de zona de entrega (misma regla que la colonia del pedido)", () => {
+  test("válidos (se limpian espacios)", () => {
+    valido(validarNombreZona("Centro"), "Centro");
+    valido(validarNombreZona("  Col.   Benito  Juárez "), "Col. Benito Juárez");
+    valido(validarNombreZona("a".repeat(60)));
+  });
+  test("inválidos", () => {
+    invalido(validarNombreZona(""), /Escribe/);
+    invalido(validarNombreZona("A"), /al menos 2/);
+    invalido(validarNombreZona("a".repeat(61)), /hasta 60/);
+  });
+});
+
+describe("notas internas del panel (varias líneas, ≤ 1000)", () => {
+  test("se limpian conservando saltos de línea", () => {
+    valido(validarNotasPanel("<b>Pagó</b> en efectivo\n\n\n\n  Llamar  antes "), "Pagó en efectivo\n\nLlamar antes");
+    valido(validarNotasPanel(""), "");
+  });
+  test("más de 1000 caracteres: error", () => invalido(validarNotasPanel("a".repeat(1001)), /1000/));
 });

@@ -12,6 +12,7 @@ export const LIMITES = {
   dedicatoria: 40,
   cambios: 500,
   notas: 300,
+  notasPanel: 1000,  // notas internas del pedido (panel), varias líneas
   cantidad: 20,      // por rebanada (o lo que haya en inventario, si es menos)
   telefonoEscrito: 22, // "+52 1 (288) 123 45 67"
   correo: 254,
@@ -142,6 +143,18 @@ export function validarColonia(zona, colonia) {
   return { valor: { zona_id: undefined, colonia: t }, error, campo: error ? "colonia" : null };
 }
 
+/**
+ * Nombre de una zona de entrega (panel → Zonas de entrega). Misma regla que la colonia guardada en el pedido
+ * (colonia_valida() en SQL): 2–60 caracteres, texto limpio. Así una zona mal escrita no rompe crear_pedido_web.
+ */
+export function validarNombreZona(v) {
+  const t = limpiarTexto(v);
+  if (!t) return r(t, "Escribe el nombre de la colonia.");
+  if (t.length < LIMITES.colonia.min) return r(t, `El nombre de la colonia debe tener al menos ${LIMITES.colonia.min} caracteres.`);
+  if (t.length > LIMITES.colonia.max) return r(t, `El nombre de la colonia puede tener hasta ${LIMITES.colonia.max} caracteres.`);
+  return r(t);
+}
+
 /** Dedicatoria en el pastel: máx. 40; letras, números y signos básicos (sin emojis: no se pueden escribir en un pastel). */
 export function validarDedicatoria(v) {
   const t = limpiarTexto(v);
@@ -160,6 +173,12 @@ export function validarCambios(v) {
 export function validarNotas(v) {
   const t = limpiarTexto(v);
   return t.length > LIMITES.notas ? r(t, `Escribe tus notas en máximo ${LIMITES.notas} caracteres.`) : r(t);
+}
+
+/** Notas internas del pedido (panel, solo para la dueña): varias líneas, limpias, máx. 1000 (CHECK pedidos_notas_validas). */
+export function validarNotasPanel(v) {
+  const t = limpiarTexto(v, { lineas: true });
+  return t.length > LIMITES.notasPanel ? r(t, `Escribe las notas en máximo ${LIMITES.notasPanel} caracteres.`) : r(t);
 }
 
 /**

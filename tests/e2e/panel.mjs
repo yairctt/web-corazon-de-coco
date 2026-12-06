@@ -248,6 +248,17 @@ try {
   await p.click('#form-promo button[type="submit"]', { force: true }); // apagado (aria-disabled): marca el error
   ok(await p.locator('[name="boton_url"][aria-invalid="true"]').count() === 1, "rechaza enlaces que no son / ni https://");
   await p.fill('[name="boton_url"]', "/disenar");
+  // Fin antes de inicio, y sin inicio con fin en el pasado: mensaje claro antes de llegar a la base de datos
+  const local = (ms) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  await p.fill('[name="inicio"]', local(Date.now() + 3 * 864e5));
+  await p.fill('[name="fin"]', local(Date.now() + 2 * 864e5));
+  await p.click('#form-promo button[type="submit"]', { force: true });
+  ok(/después de la de inicio/.test(await p.textContent("#form-promo")), "promo: fin antes del inicio se explica");
+  await p.fill('[name="inicio"]', "");
+  await p.fill('[name="fin"]', local(Date.now() - 864e5));
+  await p.click('#form-promo button[type="submit"]', { force: true });
+  ok(/empieza al guardar/.test(await p.textContent("#form-promo")) && !(await servicio.from("promociones").select("id").eq("titulo", MARCA)).data.length, "promo: sin inicio y con fin pasado no se guarda y se explica");
+  await p.fill('[name="fin"]', "");
   ok((await p.textContent("#vista-promo")).includes(MARCA), "vista previa con el texto escrito");
   await shot("10-promo");
   await p.click('#form-promo button[type="submit"]');
@@ -266,7 +277,18 @@ try {
   const aj = (await servicio.from("ajustes").select("*").eq("id", 1).single()).data;
   ok(aj.aviso_topbar === MARCA && JSON.stringify(aj.horario) === JSON.stringify(ajOriginal.horario) && JSON.stringify(aj.precios_desde) === JSON.stringify(ajOriginal.precios_desde), "ajustes: guarda el aviso sin tocar lo demás");
   await shot("11-ajustes");
-  await servicio.from("ajustes").update({ aviso_topbar: ajOriginal.aviso_topbar }).eq("id", 1);
+  // Precios "desde": una fila fija por tamaño; se guardan con la clave del tamaño
+  await p.goto(B + "/admin/#/ajustes");
+  await p.locator("#form-ajustes").waitFor();
+  ok(await p.locator('#form-ajustes [name^="precio_"]').count() === 6, "precios “desde”: 6 tamaños fijos");
+  await p.fill('[name="precio_mediano"]', "675");
+  await p.fill('[name="precio_fiesta"]', "");
+  await p.click('#form-ajustes button[type="submit"]');
+  await toastCon("Ajustes guardados");
+  const ajPrecios = (await servicio.from("ajustes").select("precios_desde").eq("id", 1).single()).data.precios_desde;
+  ok(ajPrecios.mediano === 675 && !("fiesta" in ajPrecios) && Object.keys(ajPrecios).every((k) => ["mini", "chico", "mediano", "grande", "extra", "fiesta"].includes(k)), `precios guardados por clave (${JSON.stringify(ajPrecios)})`);
+  ok(!(await p.locator('[name="zona_entrega"]').count()), "Ajustes ya no pide la zona de entrega (texto libre)");
+  await servicio.from("ajustes").update({ aviso_topbar: ajOriginal.aviso_topbar, precios_desde: ajOriginal.precios_desde }).eq("id", 1);
 
   // ---------------------------------------------------------------- Respaldos y fotos sin usar
   const huerfana = `promos/prueba-panel-huerfana-${Date.now()}.webp`;

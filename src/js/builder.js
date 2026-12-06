@@ -17,15 +17,9 @@ import { hoyMx, sumarDias, etiquetaLarga, motivoNoDisponible } from "./comun/fec
 import { rest } from "./comun/supabase.mjs";
 import { pintarPendientes, ocupar } from "./comun/boton-estado.mjs";
 import { LIMITES, validarDedicatoria, validarCambios, contador } from "./comun/validacion.mjs";
+import { BUILDER_TAMANOS, precioTamano } from "./comun/tamanos.mjs";
+import { textoPrecioDesde, tituloFechaEvento } from "./comun/sitio.mjs";
 
-const BUILDER_TAMANOS = {
-  "mini": { nombre: "Mini / Pareja", porciones: "1 a 2 personas" },
-  "chico": { nombre: "Chico", porciones: "8 a 10 personas" },
-  "mediano": { nombre: "Mediano", porciones: "15 personas" },
-  "grande": { nombre: "Grande", porciones: "20 personas" },
-  "extra": { nombre: "Extra Grande", porciones: "30 personas" },
-  "fiesta": { nombre: "Fiesta / Pisos", porciones: "40+ personas" }
-};
 
 // Estado actual de la configuración
 let configPastel = {
@@ -60,11 +54,13 @@ function iniciarBuilder() {
 // ---------------------------------------------------------------------------
 const RANGO_DIAS = 180;
 let calendario = null;
-let preciosDesde = {}; // Ajustes del panel: { "Chico (10 personas)": 450, … }
+let preciosDesde = {}; // Ajustes del panel: { mini: 250, chico: 450, … } (claves de BUILDER_TAMANOS)
 
 function reglasBase(ajustes, noDisponibles) {
   const hoy = hoyMx();
-  const anticipacion = ajustes && Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : 3;
+  // Sin datos todavía: los días que publicó el build (data-dias del título), o 3
+  const publicado = Number((document.querySelector('[data-cdc="titulo-fecha"]') || { dataset: {} }).dataset.dias);
+  const anticipacion = ajustes && Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : Number.isInteger(publicado) ? publicado : 3;
   return {
     hoy,
     anticipacion,
@@ -96,7 +92,7 @@ function iniciarCalendario() {
   const input = document.getElementById("builderFecha");
   if (!contenedor) return;
 
-  // Mientras llegan los datos: solo la regla de anticipación (3 días)
+  // Mientras llegan los datos: solo la regla de anticipación (la publicada en el build)
   let reglas = reglasBase(null, []);
   const inicial = primeraDisponible(reglas);
   calendario = crearCalendario(contenedor, { reglas, seleccion: inicial, alElegir: elegirFecha });
@@ -110,12 +106,12 @@ function iniciarCalendario() {
     rest("rpc/fechas_no_disponibles", { metodo: "POST", cuerpo: { desde: reglas.hoy, hasta: sumarDias(reglas.hoy, RANGO_DIAS) } }),
   ]).then(([ajustes, fechas]) => {
     const aj = Array.isArray(ajustes) ? ajustes[0] : null;
-    preciosDesde = (aj && aj.precios_desde) || {};
+    if (aj) { preciosDesde = aj.precios_desde || {}; pintarPreciosTamano(); }
     if (!aj && !Array.isArray(fechas)) return;
     reglas = reglasBase(aj, Array.isArray(fechas) ? fechas : []);
     calendario.actualizar(reglas);
     const titulo = document.querySelector('[data-cdc="titulo-fecha"]');
-    if (titulo) titulo.textContent = `Fecha de tu Evento (Mínimo ${reglas.anticipacion} ${reglas.anticipacion === 1 ? "día" : "días"} de anticipación)`;
+    if (titulo) titulo.textContent = tituloFechaEvento(reglas.anticipacion);
     // Si la fecha propuesta resultó no disponible, se propone la primera libre
     if (!calendario.valor()) {
       const primera = primeraDisponible(reglas);
@@ -157,12 +153,18 @@ function validarFechaAntesDeEnviar(e) {
   return false;
 }
 
-/** Precio "desde" del tamaño elegido según Ajustes (busca la clave o el nombre del tamaño). */
+/** Precio "desde" del tamaño elegido según Ajustes (claves fijas: mini, chico, mediano, grande, extra, fiesta). */
 function precioReferencia(tamanoKey) {
-  const t = BUILDER_TAMANOS[tamanoKey];
-  const normal = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const entrada = Object.entries(preciosDesde).find(([k]) => normal(k) === tamanoKey || (t && normal(k).startsWith(normal(t.nombre))));
-  return entrada && Number(entrada[1]) > 0 ? Number(entrada[1]) : null;
+  return precioTamano(preciosDesde, tamanoKey);
+}
+
+/** "Desde $X" en cada tarjeta de tamaño con precio (el build ya lo pinta; aquí se actualiza con Ajustes en vivo). */
+function pintarPreciosTamano() {
+  document.querySelectorAll("[data-precio-tamano]").forEach((el) => {
+    const texto = textoPrecioDesde(precioTamano(preciosDesde, el.dataset.precioTamano));
+    if (el.textContent !== texto) el.textContent = texto;
+    el.hidden = !texto;
+  });
 }
 
 /** Error junto a un campo del diseñador (texto vacío = quitarlo). No borra lo escrito. */
@@ -371,7 +373,7 @@ function actualizarResumenBuilder() {
   mensaje += `• Fecha del evento: ${formatearFecha(configPastel.fechaEntrega)}\n\n`;
   mensaje += `¿Me podrían compartir la cotización y disponibilidad en agenda? ¡Muchas gracias!`;
   if (btnWa) {
-    btnWa.href = `https://wa.me/5212881409816?text=${encodeURIComponent(mensaje)}`;
+    btnWa.href = `https://wa.me/${window.WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`;
   }
 }
 

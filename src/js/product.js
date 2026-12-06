@@ -16,7 +16,6 @@
 (function () {
   'use strict';
 
-  const WHATSAPP = "5212881409816";
   const esModal = (estado) => !!(estado && estado.cdcModal);
 
   // ------------------------------------------------------------------ Modal (solo la parte visual)
@@ -38,13 +37,15 @@
       modalImagen.alt = nombre;
     }
     if (modalDesc) modalDesc.innerHTML = card.dataset.descripcion;
+    const modalFavorito = document.getElementById('modalFavorito');
+    if (modalFavorito) modalFavorito.hidden = !card.hasAttribute('data-favorito');
     const modalPrecio = document.getElementById('modalPrecio');
     if (modalPrecio) {
       modalPrecio.textContent = card.dataset.precioDesde || '';
       modalPrecio.hidden = !card.dataset.precioDesde;
     }
     if (linkWa) {
-      linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar: " + nombre + ". ¿Me comparten el precio y la disponibilidad?");
+      linkWa.href = "https://wa.me/" + window.WHATSAPP_NUMERO + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar: " + nombre + ". ¿Me comparten el precio y la disponibilidad?");
     }
     // Pasteles: "Pedir este diseño" (lleva a /disenar con el diseño precargado) y WhatsApp pasa a secundario.
     // Las demás categorías siguen con "Pedir por WhatsApp" como acción principal.

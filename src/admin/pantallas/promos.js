@@ -112,7 +112,13 @@ export async function formulario(ctx) {
     const url = d.boton_url.trim();
     if (d.boton_texto.trim() && !url) errores.boton_url = "Escribe a dónde lleva el botón.";
     if (url && !/^\/[^\s]*$/.test(url) && !/^https:\/\/[^\s]+$/i.test(url)) errores.boton_url = "Debe empezar con / (página del sitio) o con https://";
-    if (d.fin && d.inicio && deLocal(d.fin) <= deLocal(d.inicio)) errores.fin = "Debe terminar después de empezar.";
+    // Sin fecha de inicio, la promoción empieza al guardar: el fin tiene que ser después de ahora
+    // (si no, la base de datos la rechaza con el CHECK fin > inicio)
+    if (d.fin) {
+      const fin = Date.parse(deLocal(d.fin));
+      if (d.inicio && fin <= Date.parse(deLocal(d.inicio))) errores.fin = "La fecha de fin debe ser después de la de inicio.";
+      else if (!d.inicio && fin <= Date.now()) errores.fin = "Sin fecha de inicio, la promoción empieza al guardar: elige un fin posterior a hoy, o pon también el inicio.";
+    }
     return errores;
   };
   const borrador = vincularBorrador(form, `promo:${id || "nueva"}`, { validar });

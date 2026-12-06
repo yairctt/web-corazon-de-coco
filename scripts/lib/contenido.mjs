@@ -1,6 +1,7 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
-import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde } from "../../src/js/comun/sitio.mjs";
+import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde, fraseAnticipacion } from "../../src/js/comun/sitio.mjs";
+import { enlaceWa } from "../../src/js/comun/whatsapp.cjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -43,12 +44,14 @@ export function renderAntojos(antojos, img) {
 // ------------------------------------------------------------------ Tarjeta y catálogo
 export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = {}) {
   const badge = item.etiqueta ? `<span class="boutique-badge">${esc(item.etiqueta)}</span>` : "";
+  // Producto destacado en el panel: insignia "Favorito" (esquina izquierda; la etiqueta sigue a la derecha)
+  const favorito = item.destacado ? `<span class="boutique-badge boutique-badge-favorito"><i class="fa fa-heart"></i> Favorito</span>` : "";
   const precio = textoPrecioDesde(item.precioDesde);
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
-            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}>
+            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}${item.destacado ? " data-favorito" : ""}>
               <div class="boutique-badge-container">
-                ${badge}
+                ${favorito}${badge}
                 <div class="boutique-product-img-wrapper">
                   ${img(item.imagen, { alt: "", lazy, prioridad, sizes: "(max-width: 767.98px) 175px, 220px" })}
                 </div>
@@ -79,6 +82,31 @@ export function renderCatalogo(catalogo, img) {
   return html;
 }
 
+/**
+ * Sección "Los favoritos" de Inicio (debajo de Rebanadas): hasta 6 productos destacados con las tarjetas del
+ * catálogo. Sin destacados, la sección no se publica.
+ */
+export const MAX_FAVORITOS = 6;
+export function renderFavoritos(catalogo, img) {
+  const favoritos = catalogo.filter((p) => p.destacado).slice(0, MAX_FAVORITOS);
+  if (!favoritos.length) return "";
+  return `
+  <section id="favoritos" class="product_section seccion-favoritos">
+    <div class="container">
+      <div class="boutique-category-section">
+        <div class="heading_container heading_center mb-5">
+          <h2 class="boutique-category-title">Los favoritos</h2>
+        </div>
+        <div class="row justify-content-center">${favoritos.map((p) => tarjetaProducto(p, img)).join("")}
+        </div>
+        <div class="text-center mt-2">
+          <a href="/catalogo" class="btn-outline-custom btn-sobre-blanco">Ver todo el catálogo</a>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
 // ------------------------------------------------------------------ Página de producto
 export function paginaProducto(item, catalogo, img, SITE) {
   const url = SITE.url + item.url;
@@ -86,7 +114,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
   let description = `${desc} Pídelo en Corazón de Coco, Cosamaloapan, Veracruz.`;
   if (description.length > 155) description = description.slice(0, 152).replace(/\s+\S*$/, "") + "…";
   const waTexto = `¡Hola! Me gustaría cotizar: ${item.nombre}. ¿Me comparten el precio y la disponibilidad?`;
-  const waUrl = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(waTexto)}`;
+  const waUrl = enlaceWa(SITE.whatsapp, waTexto);
   const pedirDiseno = CATEGORIAS_PEDIR_DISENO.has(item.catSlug);
   const precio = textoPrecioDesde(item.precioDesde);
 
@@ -153,12 +181,13 @@ export function paginaProducto(item, catalogo, img, SITE) {
             ${img(item.imagen, { alt: item.nombre, lazy: false, prioridad: true, sizes: "(max-width: 767.98px) 260px, 320px" })}
           </div>
         </div>
-        <div class="col-md-6 d-flex flex-column justify-content-center">${precio ? `
+        <div class="col-md-6 d-flex flex-column justify-content-center">${item.destacado ? `
+          <p class="producto-favorito"><i class="fa fa-heart"></i> Favorito de nuestros clientes</p>` : ""}${precio ? `
           <p class="producto-precio producto-precio-grande">${esc(precio)}</p>` : ""}
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
           <p class="producto-detalle-nota">${pedirDiseno
-            ? "Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. Pedidos con 3 días de anticipación."
-            : "Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. Pedidos con 3 días de anticipación."}</p>
+            ? `Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. ${fraseAnticipacion(SITE.diasAnticipacion)}`
+            : `Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. ${fraseAnticipacion(SITE.diasAnticipacion)}`}</p>
           <div class="boutique-modal-actions acciones-doble mt-4">${pedirDiseno ? `
             <a href="${esc(urlPedirDiseno(item))}" data-pedir-diseno class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-birthday-cake mr-2" style="font-size: 1.2rem;"></i> Pedir este diseño
@@ -289,11 +318,15 @@ export function paginaCategoria(categoria, catalogo, img, SITE, cfg) {
 }
 
 // ------------------------------------------------------------------ Datos de Supabase -> formato de las plantillas
-/** Productos visibles agrupados en el orden de sus categorías (mismo formato que prepararCatalogo). */
+/**
+ * Productos visibles agrupados en el orden de sus categorías (mismo formato que prepararCatalogo).
+ * Dentro de cada categoría, los destacados ("Favorito") van primero; el resto conserva su orden.
+ */
 export function catalogoDesdeSupabase(categorias, productos) {
   const lista = [];
   for (const cat of categorias) {
-    for (const p of productos.filter((x) => x.categoria_id === cat.id)) {
+    const deCategoria = productos.filter((x) => x.categoria_id === cat.id);
+    for (const p of [...deCategoria.filter((x) => x.destacado), ...deCategoria.filter((x) => !x.destacado)]) {
       if (!p.foto) { console.warn(`  Aviso: "${p.nombre}" no tiene foto; no se publica hasta que la tenga.`); continue; }
       lista.push({
         nombre: p.nombre, descripcion: p.descripcion || "", etiqueta: p.etiqueta || null, imagen: p.foto,

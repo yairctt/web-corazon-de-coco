@@ -11,6 +11,7 @@ import { proyecto } from "../scripts/lib/entorno.mjs";
 import {
   validarNombre, validarTelefono, validarCorreo, validarDireccion, validarColonia, validarDedicatoria, validarCambios,
 } from "../src/js/comun/validacion.mjs";
+import { mensajeErrorBase, MENSAJES_CHECK } from "../src/admin/lib/errores.js";
 
 const dev = proyecto("dev");
 const servicio = createClient(dev.url, dev.secret, { auth: { persistSession: false } });
@@ -154,5 +155,63 @@ describe("crear_pedido_web() sin pasar por /api/pedido", () => {
     const franja = dias.franjas[0];
     assert.equal((await llamar({ fecha, franja, entrega: "domicilio", zona_id: undefined, colonia: "Centro", direccion: "C 1" })).message, "direccion_invalida");
     assert.equal((await llamar({ fecha, franja, entrega: "domicilio", colonia: "Centro 🏠", direccion: "Calle Hidalgo 5" })).message, "colonia_invalida");
+  });
+});
+
+describe("CHECK de ajustes.precios_desde (claves fijas de los tamaños)", () => {
+  test("solo mini, chico, mediano, grande, extra y fiesta con números ≥ 0", async () => {
+    const { data: [aj] } = await servicio.from("ajustes").select("precios_desde").eq("id", 1);
+    try {
+      for (const malo of [{ "Chico (10 personas)": 450 }, { mini: -1 }, { mini: "250" }, []]) {
+        const { error } = await servicio.from("ajustes").update({ precios_desde: malo }).eq("id", 1);
+        assert.ok(error && error.code === "23514" && /ajustes_precios_desde_validos/.test(error.message), `debía rechazarse: ${JSON.stringify(malo)}`);
+      }
+      const { error } = await servicio.from("ajustes").update({ precios_desde: { mini: 250, fiesta: 2500.5 } }).eq("id", 1);
+      assert.equal(error, null);
+    } finally {
+      await servicio.from("ajustes").update({ precios_desde: aj.precios_desde }).eq("id", 1);
+    }
+  });
+});
+
+describe("CHECK en zonas_entrega (misma regla que pedidos.colonia)", () => {
+  test("rechaza nombres fuera de regla y acepta uno válido", async () => {
+    for (const nombre of ["A", "a".repeat(61), `${MARCA}  Doble`, ` ${MARCA}`, `<b>${MARCA}</b>`]) {
+      const { error } = await servicio.from("zonas_entrega").insert({ nombre, costo: 0, activa: false });
+      assert.ok(error && error.code === "23514" && /zonas_entrega_nombre_valido/.test(error.message), `debía rechazarse: ${nombre}`);
+    }
+    const { data, error } = await servicio.from("zonas_entrega").insert({ nombre: `${MARCA} Zona`, costo: 0, activa: false }).select().single();
+    assert.equal(error, null);
+    await servicio.from("zonas_entrega").delete().eq("id", data.id);
+  });
+});
+
+describe("mensajes del panel para los CHECK (23514) de cualquier tabla", () => {
+  const GENERICO = "Algún dato no es válido. Revisa los campos marcados.";
+  test("cada violación real tiene su mensaje en español", async () => {
+    const { data: cat } = await servicio.from("categorias").select("id").limit(1).single();
+    const casos = [
+      ["productos_slug_check", () => servicio.from("productos").insert({ categoria_id: cat.id, slug: "Con Espacios", nombre: `${MARCA} P` })],
+      ["productos_precio_desde_check", () => servicio.from("productos").insert({ categoria_id: cat.id, slug: `prueba-msj-${Date.now()}`, nombre: `${MARCA} P`, precio_desde: -1 })],
+      ["promociones_check", () => servicio.from("promociones").insert({ titulo: `${MARCA} promo`, inicio: "2030-01-02T00:00:00Z", fin: "2030-01-01T00:00:00Z", activa: false })],
+      ["zonas_entrega_nombre_valido", () => servicio.from("zonas_entrega").insert({ nombre: "a".repeat(61), activa: false })],
+      ["zonas_entrega_costo_check", () => servicio.from("zonas_entrega").insert({ nombre: `${MARCA} Z`, costo: -5, activa: false })],
+      ["ajustes_dias_anticipacion_check", () => servicio.from("ajustes").update({ dias_anticipacion: 99 }).eq("id", 1)],
+      ["ajustes_whatsapp_check", () => servicio.from("ajustes").update({ whatsapp: "123" }).eq("id", 1)],
+      ["rebanadas_precio_check", () => servicio.from("rebanadas").update({ precio: -1 }).eq("id", reb.id)],
+      ["redirecciones_origen_check", () => servicio.from("redirecciones").insert({ origen: "sin-diagonal", destino: "/catalogo" })],
+    ];
+    for (const [nombre, hacer] of casos) {
+      const { error } = await hacer();
+      assert.ok(error && error.code === "23514", `${nombre}: debía fallar con 23514 (${error && error.message})`);
+      assert.match(error.message, new RegExp(`"${nombre}"`), `nombre real de la restricción: ${error.message}`);
+      const texto = mensajeErrorBase(error);
+      assert.equal(texto, MENSAJES_CHECK[nombre], `${nombre}: ${texto}`);
+      assert.notEqual(texto, GENERICO);
+    }
+  });
+  test("una restricción desconocida usa el mensaje general; los pedidos anteriores explican cómo corregir", () => {
+    assert.equal(mensajeErrorBase({ code: "23514", message: 'violates check constraint "otra_cosa"' }), GENERICO);
+    assert.match(mensajeErrorBase({ code: "23514", message: 'violates check constraint "pedidos_colonia_valida"' }), /pedido anterior/);
   });
 });

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
-import { startServer, CHROME, exigirDistDev } from "./_comun.mjs";
+import { startServer, CHROME, exigirDistDev, tocarApagado } from "./_comun.mjs";
 import { proyecto, leerEnv } from "../../scripts/lib/entorno.mjs";
 
 const [root = "dist", out] = process.argv.slice(2);
@@ -56,7 +56,7 @@ async function llenarYEnviar({ domicilio }) {
   await p.fill('input[name="nombre"]', `${MARCA} Cliente`);
   await p.fill('input[name="telefono"]', telefono());
   // Sin aceptar el aviso no se envía
-  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
+  await tocarApagado(p, "#pedidoEnviar"); // puede estar apagado (aria-disabled)
   await p.locator("#pedidoError-aviso_privacidad").waitFor();
   ok((await p.textContent("#pedidoError-aviso_privacidad")).includes("aviso de privacidad"), "sin aceptar el aviso de privacidad no se envía (mensaje junto a la casilla)");
   await p.check('input[name="aviso_privacidad"]');
@@ -67,7 +67,7 @@ async function llenarYEnviar({ domicilio }) {
     await p.waitForTimeout(500);
   }
   await shot(`formulario-${domicilio ? "domicilio" : "recoger"}`);
-  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
+  await tocarApagado(p, "#pedidoEnviar"); // puede estar apagado (aria-disabled)
   await p.locator(".pedido-folio").waitFor({ timeout: 20000 });
   return (await p.textContent(".pedido-folio")).trim();
 }
@@ -92,6 +92,11 @@ try {
   await shot("confirmacion-rebanadas");
   const wa = await p.getAttribute(".pedido-wa", "href");
   ok(decodeURIComponent(wa).includes(folioR), "“Confirmar ahora por WhatsApp” incluye el folio");
+  {
+    const { data: [aj] } = await servicio.from("ajustes").select("metodos_pago").eq("id", 1);
+    const linea = await p.locator(".pedido-metodos-pago").count() ? (await p.textContent(".pedido-metodos-pago")).trim() : "";
+    ok((aj.metodos_pago || []).length ? aj.metodos_pago.every((m) => linea.includes(m)) && linea.startsWith("Aceptamos:") : !linea, `confirmación: «Aceptamos: …» según Ajustes (${linea || "sin métodos"})`);
+  }
   ok(/^\/pedido\/[A-Za-z0-9_-]{20,}$/.test(await p.getAttribute('.pedido-confirmacion a.pedido-alterno', "href")), "enlace de seguimiento con token");
   const { data: pr } = await servicio.from("pedidos").select("id, tipo, origen, estado, entrega, costo_envio, zona_id").eq("folio", folioR).single();
   ok(pr && pr.tipo === "rebanadas" && pr.origen === "web" && pr.estado === "nuevo" && pr.entrega === "domicilio" && Number(pr.costo_envio) === 25, "guardado: rebanadas, web, nuevo, domicilio con envío $25");

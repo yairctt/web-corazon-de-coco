@@ -189,6 +189,8 @@ describe("respaldos", () => {
     assert.equal(json.formato, "corazon-de-coco-respaldo");
     assert.deepEqual(Object.keys(json.tablas).sort(), [...TABLAS].sort());
     assert.ok(json.tablas.productos.length > 0 && json.tablas.ajustes.length === 1);
+    for (const t of ["zonas_entrega", "pedido_items", "ajustes_privados"]) assert.ok(TABLAS.includes(t) && Array.isArray(json.tablas[t]), `falta ${t}`);
+    assert.equal(json.tablas.ajustes_privados.length, 1);
     assert.ok(!("admins" in json.tablas), "sin datos de cuentas");
   });
   test("el público no puede listar ni descargar respaldos", async () => {
@@ -198,6 +200,9 @@ describe("respaldos", () => {
     assert.notEqual(desc.error, null);
     const sub = await publico.storage.from("respaldos").upload(`${carpetaPrueba}/x.json`, "{}", { contentType: "application/json" });
     assert.notEqual(sub.error, null);
+  });
+  test("la admin puede leer todas las tablas del respaldo del panel", async () => {
+    for (const t of TABLAS) assert.equal((await admin.from(t).select("*").limit(1)).error, null, t);
   });
   test("la admin lista y descarga con URL firmada, pero no puede subir ni borrar", async () => {
     const lista = await admin.storage.from("respaldos").list(carpetaPrueba);

@@ -14,6 +14,7 @@
 // - Nunca se registran datos personales: en los errores solo va el código de estado.
 const { sb } = require("./supabase");
 const { logoHtml } = require("./logo-correo");
+const { enlaceWa } = require("../../src/js/comun/whatsapp.cjs");
 
 const REMITENTE = "Corazón de Coco <no-reply@corazondcoco.com>";
 const LIMITE_MS = 8000;
@@ -60,10 +61,8 @@ const quePidio = (p) => (p.tipo === "rebanadas" && p.items && p.items.length
   ? p.items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")
   : p.descripcion || "Pastel personalizado");
 const seguimientoDe = (p) => (p.token_seguimiento ? `${sitio()}/pedido/${p.token_seguimiento}` : "");
-const whatsappDe = (cfg) => {
-  const n = String((cfg && cfg.whatsapp) || "").replace(/\D/g, "");
-  return n ? `https://wa.me/${n.length === 10 ? `52${n}` : n}` : "";
-};
+// Mismo helper que el sitio (10 dígitos -> 521 + número para wa.me)
+const whatsappDe = (cfg) => (cfg && cfg.whatsapp ? enlaceWa(cfg.whatsapp) : "");
 
 // ----------------------------------------------------------------------------- Plantilla con la marca
 const FUENTE = "font-family:'Outfit','Segoe UI',Arial,sans-serif;";

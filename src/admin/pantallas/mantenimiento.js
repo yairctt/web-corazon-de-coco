@@ -3,7 +3,7 @@ import { sb, q, urlFoto } from "../lib/sb.js";
 import { $, esc, toast, confirmar, ocupado, esqueletos, errorConReintento, momento } from "../lib/ui.js";
 
 // Misma lista que el respaldo semanal (api/_lib/respaldo.js)
-const TABLAS = ["ajustes", "categorias", "productos", "rebanadas", "promociones", "pedidos", "fechas_bloqueadas", "redirecciones", "publicaciones"];
+const TABLAS = ["ajustes", "ajustes_privados", "categorias", "productos", "rebanadas", "promociones", "pedidos", "pedido_items", "zonas_entrega", "fechas_bloqueadas", "redirecciones", "publicaciones"];
 const CARPETAS_FOTOS = ["migradas", "rebanadas", "productos", "promos"];
 // Las fotos subidas hace menos de 48 h no se tocan (pueden estar en un formulario sin guardar en otro teléfono).
 // #/respaldos?horas=N cambia ese margen (lo usan las pruebas).

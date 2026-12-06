@@ -111,9 +111,10 @@ su enlace de seguimiento (puedes copiarlo con **Copiar enlace de seguimiento**).
      Escribe el nombre del cliente (obligatorio, solo letras) y su WhatsApp (10 dígitos; puedes escribirlo con
      espacios o +52). Si te lo da, escribe también su correo (opcional). Si algo no está bien, el panel te dice qué corregir debajo de ese campo, sin borrar lo escrito.
   2. Elige la fecha (obligatoria) y, si quieres, la hora.
-  3. Elige **Recoge en tienda** o **A domicilio** (te pide la dirección).
+  3. Elige **Recoge en tienda** o **A domicilio** (la dirección es obligatoria: calle, número y referencias).
   4. Escribe el total y el anticipo: el panel te dice cuánto falta por cobrar.
-  5. Toca **Guardar**.
+  5. Si quieres, escribe **Notas (solo para ti)**: hasta 1000 caracteres, en varias líneas.
+  6. Toca **Guardar**.
 - Si ese día ya tienes muchos pedidos o está bloqueado, el panel te avisa (puedes guardarlo de todos modos).
 - Si un cliente cancela, cambia el **Estado** a *Cancelado* en vez de borrar el pedido: así queda en tu historial.
   Si el pedido tiene correo, al cambiar el estado aparece **Avisar por correo** (ya marcada).
@@ -174,6 +175,9 @@ El orden **solo** cambia cuando tocas *Guardar orden*.
 - **Precio desde:** si lo escribes (por ejemplo `450`), el sitio muestra **«Desde $450»** en la tarjeta del catálogo,
   en la vista rápida y en la página del producto. Déjalo **vacío** para no mostrar precio. Como cualquier cambio del
   catálogo, se ve en el sitio después de publicar.
+- **Destacado:** el producto sale con la insignia **«Favorito»**, va primero en su categoría y aparece en la sección
+  **Los favoritos** de Inicio (debajo de las rebanadas; se muestran hasta 6). Si no hay destacados, esa sección no
+  aparece. También se ve después de publicar.
 - **Para quitar un producto, mejor ocúltalo:** toca *Ocultar o borrar* y luego **Ocultar (recomendado)**. Lo puedes
   volver a mostrar cuando quieras. Si lo borras, se pierde para siempre.
 - Para cambiar el orden, elige primero una categoría (por ejemplo *Pasteles*) y toca **Cambiar orden**.
@@ -204,7 +208,9 @@ Rebanadas, promociones y ajustes **no** necesitan publicarse: se ven al instante
 1. **Más → Promociones → Nueva promoción**.
 2. Escribe el título y el texto. La foto es opcional.
 3. Si quieres un botón, escribe su texto y a dónde lleva: una página del sitio como **/disenar** o **/catalogo**.
-4. Elige cuándo **empieza** y cuándo **termina**: la promoción aparece y desaparece sola en esas fechas.
+4. Elige cuándo **empieza** y cuándo **termina**: la promoción aparece y desaparece sola en esas fechas. Si dejas
+   *Empieza* vacío, empieza al guardar; en ese caso *Termina* debe ser después de hoy. Si algo no cuadra, el panel te
+   lo dice debajo de la fecha.
 5. Abajo ves la **vista previa** tal como se verá en el sitio. Toca **Guardar**.
 
 Para pausarla sin borrarla, apaga **Activa**.
@@ -222,9 +228,17 @@ Todo se ve al instante en el sitio:
   regreso. También está en *Hoy → Cerrar temporalmente*. Para volver, toca **Volver a abrir**.
 - **Ocultar rebanadas agotadas:** apagada, las que llegan a 0 piezas salen como *Agotado*; encendida, desaparecen del
   sitio hasta que sumes piezas.
-- **Días de anticipación** y **pedidos por día** (déjalo vacío si no quieres límite).
-- **Horario** de cada día (los días cerrados no aparecen en la página de contacto).
-- **Zona de entrega**, **métodos de pago**, **precios “desde”** y el **WhatsApp** del negocio.
+- **Días de anticipación** y **pedidos por día** (déjalo vacío si no quieres límite). Los días también se usan en
+  los textos del sitio (“Pedidos con 3 días de anticipación”) después de publicar.
+- **Horario** de cada día (los días cerrados no aparecen en la página de contacto). Google también lo toma del sitio
+  después de publicar.
+- **Formas de pago:** marca las que aceptas y escribe otras separadas por coma. Se ven en **Contacto** y al confirmar
+  un pedido (*Aceptamos: …*). Si no marcas ninguna, no se muestra nada.
+- **Precios “desde”:** una fila por cada tamaño del cotizador (Mini, Chico, Mediano, Grande, Extra grande y Fiesta).
+  Con precio, *Diseña tu pastel* muestra **«Desde $…»** en ese tamaño; vacío, no muestra precio.
+- **WhatsApp del negocio:** tus 10 dígitos. Todos los botones de WhatsApp del sitio, la página del pedido y los
+  correos usan este número, y también el teléfono de la barra de arriba, del pie de página y de Contacto.
+- Las colonias y el costo de envío ya no están aquí: están en **Más → Zonas de entrega**.
 
 Toca **Guardar ajustes** al terminar.
 
@@ -236,7 +250,8 @@ Toca **Guardar ajustes** al terminar.
 
 En **Más → Respaldos y fotos**:
 
-- **Descargar respaldo:** baja un archivo con todo (catálogo, rebanadas, promociones, ajustes y pedidos). Guárdalo en
+- **Descargar respaldo:** baja un archivo con todo (catálogo, rebanadas, promociones, ajustes, pedidos con sus
+  rebanadas, zonas de entrega y tus datos de pago). Guárdalo en
   tu teléfono o en la nube de vez en cuando.
 - **Respaldos automáticos:** cada lunes se guarda uno solo. Se conservan los últimos 8.
 - **Fotos sin usar:** cuando cambias una foto, la anterior se queda guardada. Toca **Buscar fotos sin usar** y luego
@@ -251,8 +266,9 @@ En **Más → Respaldos y fotos**:
 
 - **Ajustes → Pedidos desde la web:** entrega a domicilio (encendida o apagada), hasta qué hora se aceptan rebanadas
   para hoy y el porcentaje de anticipo de los pasteles.
-- **Más → Zonas de entrega:** las colonias a las que llevas pedidos y su costo de envío. Apaga una para que no
-  aparezca en el sitio. Si el cliente elige “Mi colonia no está”, el envío queda por confirmar.
+- **Más → Zonas de entrega:** las colonias a las que llevas pedidos y su costo de envío. El nombre lleva de 2 a 60
+  caracteres. Apaga una para que no aparezca en el sitio. Si el cliente elige “Mi colonia no está”, el envío queda
+  por confirmar.
 - **Más → Mensajes y pagos:** tus datos para el anticipo (se mandan por WhatsApp y, si el cliente dejó su correo, en el
   correo de pastel aceptado; nunca aparecen en el sitio) y
   los mensajes de cada paso. Las palabras entre llaves, como {nombre} o {folio}, se llenan solas.

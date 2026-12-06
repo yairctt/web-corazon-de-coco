@@ -171,9 +171,16 @@ try {
   ok((await p.textContent("#suma-piezas")).includes("$100"), "pedido manual: suma de las rebanadas");
   await p.fill('[name="cliente"]', `${MARCA} Mostrador`);
   await shot("05-pedido-manual");
+  // A domicilio sin dirección: no se guarda y marca la dirección
+  await p.click('#form-pedido label:has-text("A domicilio")');
+  await p.click('#form-pedido button[type="submit"]', { force: true });
+  ok(await p.locator('#form-pedido [name="direccion"][aria-invalid="true"]').count() === 1, "pedido manual a domicilio: la dirección es obligatoria");
+  await p.fill('#form-pedido [name="direccion"]', "Calle Hidalgo 12, casa azul");
+  await p.fill('#form-pedido [name="notas"]', "<b>Pagó</b> en efectivo\n\n\n\n  Llamar  antes ");
   await p.click('#form-pedido button[type="submit"]');
   await toastCon("Pedido agregado");
-  const { data: man } = await servicio.from("pedidos").select("tipo, total, origen, pedido_items(cantidad)").eq("cliente", `${MARCA} Mostrador`).single();
+  const { data: man } = await servicio.from("pedidos").select("tipo, total, origen, direccion, notas, pedido_items(cantidad)").eq("cliente", `${MARCA} Mostrador`).single();
+  ok(man.direccion === "Calle Hidalgo 12, casa azul" && man.notas === "Pagó en efectivo\n\nLlamar antes", `notas internas limpias con el módulo compartido (${JSON.stringify(man.notas)})`);
   ok(man.tipo === "rebanadas" && Number(man.total) === 100 && man.pedido_items[0].cantidad === 2 && man.origen === "panel", "pedido manual guardado con sus 2 rebanadas y total $100");
   ok((await stock()).stock === sManual - 2, "las rebanadas del pedido manual se descuentan del inventario");
 
