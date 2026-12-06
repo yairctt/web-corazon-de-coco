@@ -1,8 +1,7 @@
 // Pruebas de /api/publicar, /api/keepalive, /api/respaldo y del bucket "respaldos" (SOLO contra el proyecto dev).
-// El Deploy Hook se reemplaza por un servidor local: nunca se publica el sitio real.
+// El Deploy Hook se simula (fetch interceptado solo para su URL): nunca se publica el sitio real.
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { createClient } from "@supabase/supabase-js";
@@ -38,14 +37,29 @@ function llamar(handler, { metodo = "GET", headers = {} } = {}) {
   });
 }
 
-let hook, llamadasHook = 0, hookFalla = false;
+// Deploy Hook simulado: solo se intercepta su URL; Supabase sigue usando el fetch real.
+const HOOK = "https://api.vercel.com/v1/integrations/deploy/prj_prueba/abc123";
+const fetchReal = globalThis.fetch;
+let llamadasHook = 0;
+let respuestaHook = () => new Response(JSON.stringify({ job: { id: "job_prueba_1", state: "PENDING", createdAt: Date.now() } }), { status: 201 });
+const conHook = async (respuesta, fn) => {
+  const antes = respuestaHook;
+  respuestaHook = respuesta;
+  try { return await fn(); } finally { respuestaHook = antes; }
+};
 let admin, tokenAdmin, tokenComun, comunId;
 const carpetaPrueba = `prueba-${crypto.randomUUID().slice(0, 8)}`;
 
 before(async () => {
-  hook = http.createServer((req, res) => { llamadasHook++; res.writeHead(hookFalla ? 500 : 201); res.end("{}"); });
-  await new Promise((r) => hook.listen(0, "127.0.0.1", r));
-  process.env.VERCEL_DEPLOY_HOOK_URL = `http://127.0.0.1:${hook.address().port}/hook`;
+  globalThis.fetch = (url, opciones) => {
+    if (String(url).startsWith("https://api.vercel.com/")) {
+      llamadasHook++;
+      assert.equal(String(url), HOOK, "se llama al hook con la URL sin espacios");
+      return Promise.resolve(respuestaHook());
+    }
+    return fetchReal(url, opciones);
+  };
+  process.env.VERCEL_DEPLOY_HOOK_URL = `  ${HOOK}\n`; // con espacios: se recorta
 
   admin = createClient(dev.url, dev.publishable, opciones);
   const { data, error } = await admin.auth.signInWithPassword({ email: dev.env.TEST_ADMIN_EMAIL, password: dev.env.TEST_ADMIN_PASSWORD });
@@ -62,7 +76,7 @@ before(async () => {
 });
 
 after(async () => {
-  hook.close();
+  globalThis.fetch = fetchReal;
   if (comunId) await servicio.auth.admin.deleteUser(comunId);
   await servicio.from("publicaciones").delete().gte("id", 0);
   const { data } = await servicio.storage.from("respaldos").list(carpetaPrueba, { limit: 100 });
@@ -83,24 +97,63 @@ describe("/api/publicar", () => {
     assert.equal((await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenComun}` } })).status, 403);
     assert.equal(llamadasHook, 0);
   });
-  test("admin: 202 y una sola llamada al Deploy Hook; la segunda en menos de 2 min: 429", async () => {
+  test("admin + hook 201 con job: 202, guarda el job; la segunda en menos de 2 min: 429 con la espera", async () => {
     const a = await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } });
     assert.equal(a.status, 202);
+    assert.equal(a.cuerpo.job, "job_prueba_1");
     assert.equal(llamadasHook, 1);
+    const { data } = await servicio.from("publicaciones").select("estado, job_id").eq("id", a.cuerpo.id).single();
+    assert.deepEqual(data, { estado: "solicitada", job_id: "job_prueba_1" });
     const b = await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } });
     assert.equal(b.status, 429);
     assert.ok(b.cuerpo.espera > 0 && b.cuerpo.espera <= 120);
     assert.equal(llamadasHook, 1);
   });
-  test("si el Deploy Hook falla: 502 y la solicitud queda como error (no bloquea reintentar)", async () => {
-    await servicio.from("publicaciones").delete().gte("id", 0);
-    hookFalla = true;
-    const r = await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } });
-    hookFalla = false;
-    assert.equal(r.status, 502);
-    const { data } = await servicio.from("publicaciones").select("estado");
-    assert.deepEqual(data.map((x) => x.estado), ["error"]);
-    assert.equal((await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } })).status, 202);
+  for (const [nombre, respuesta] of [
+    ["hook 500", () => new Response("{}", { status: 500 })],
+    ["hook 200 sin job", () => new Response(JSON.stringify({ ok: true }), { status: 200 })],
+    ["hook 201 sin job.id", () => new Response(JSON.stringify({ job: {} }), { status: 201 })],
+    ["hook 201 sin JSON", () => new Response("no es json", { status: 201 })],
+    ["hook que no responde", () => Promise.reject(new Error("tiempo agotado"))],
+  ]) {
+    test(`${nombre}: 502 y la solicitud queda como error (no bloquea reintentar)`, async () => {
+      await servicio.from("publicaciones").delete().gte("id", 0);
+      const antes = llamadasHook;
+      const r = await conHook(respuesta, () => llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } }));
+      assert.equal(r.status, 502);
+      assert.equal(r.cuerpo.error, "No se pudo iniciar la publicación");
+      assert.equal(llamadasHook, antes + 1);
+      const { data } = await servicio.from("publicaciones").select("estado, job_id, detalle");
+      assert.equal(data.length, 1);
+      assert.equal(data[0].estado, "error");
+      assert.equal(data[0].job_id, null);
+      assert.ok(!/api\.vercel\.com|abc123/.test(data[0].detalle || ""), "el detalle no lleva la URL del hook");
+      assert.equal((await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } })).status, 202);
+    });
+  }
+  for (const [nombre, valor] of [
+    ["sin VERCEL_DEPLOY_HOOK_URL", undefined],
+    ["URL que no es de Vercel", "https://ejemplo.com/v1/integrations/deploy/x"],
+    ["URL http", "http://api.vercel.com/v1/integrations/deploy/x"],
+    ["solo el prefijo", "https://api.vercel.com/v1/integrations/deploy/"],
+  ]) {
+    test(`${nombre}: 500 “Falta configurar la publicación”, sin llamar al hook ni registrar`, async () => {
+      await servicio.from("publicaciones").delete().gte("id", 0);
+      const original = process.env.VERCEL_DEPLOY_HOOK_URL;
+      if (valor === undefined) delete process.env.VERCEL_DEPLOY_HOOK_URL; else process.env.VERCEL_DEPLOY_HOOK_URL = valor;
+      const antes = llamadasHook;
+      const r = await llamar(publicar, { metodo: "POST", headers: { authorization: `Bearer ${tokenAdmin}` } });
+      process.env.VERCEL_DEPLOY_HOOK_URL = original;
+      assert.equal(r.status, 500);
+      assert.equal(r.cuerpo.error, "Falta configurar la publicación");
+      assert.ok(!JSON.stringify(r.cuerpo).includes("vercel.com"), "no expone la URL");
+      assert.equal(llamadasHook, antes);
+      assert.equal((await servicio.from("publicaciones").select("id")).data.length, 0);
+    });
+  }
+  test("registrar_publicacion_job: no se puede llamar con la clave pública", async () => {
+    const { error } = await publico.rpc("registrar_publicacion_job", { p_id: 1, p_job: "x" });
+    assert.notEqual(error, null);
   });
   test("la clave pública no puede pedir publicaciones directo en la base", async () => {
     const { error } = await publico.rpc("solicitar_publicacion");

@@ -1,8 +1,15 @@
 // POST /api/publicar — vuelve a generar el sitio (catálogo) con el Deploy Hook de Vercel.
 // Solo para administradoras con sesión: la sesión se verifica en Supabase con la función
 // solicitar_publicacion(), que además limita a una publicación cada 2 minutos.
-// La URL del Deploy Hook vive solo en el servidor (VERCEL_DEPLOY_HOOK_URL).
+// La URL del Deploy Hook vive solo en el servidor (VERCEL_DEPLOY_HOOK_URL) y nunca se devuelve ni se registra.
+// Vercel responde 201 con { job: { id, state, createdAt } }: sin job.id no se considera iniciada.
 const { sb, URL_SB, PUBLICA } = require("./_lib/supabase");
+
+const PREFIJO_HOOK = "https://api.vercel.com/v1/integrations/deploy/";
+const urlHook = () => {
+  const url = String(process.env.VERCEL_DEPLOY_HOOK_URL || "").trim();
+  return url.startsWith(PREFIJO_HOOK) && url.length > PREFIJO_HOOK.length ? url : "";
+};
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -12,9 +19,14 @@ module.exports = async (req, res) => {
   }
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!token) return res.status(401).json({ error: "Falta la sesión" });
-  if (!URL_SB() || !PUBLICA() || !process.env.VERCEL_DEPLOY_HOOK_URL) {
-    console.error("publicar: faltan variables de entorno (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY o VERCEL_DEPLOY_HOOK_URL)");
+  if (!URL_SB() || !PUBLICA()) {
+    console.error("publicar: faltan variables de entorno (SUPABASE_URL o SUPABASE_PUBLISHABLE_KEY)");
     return res.status(500).json({ error: "Configuración incompleta" });
+  }
+  const hookUrl = urlHook();
+  if (!hookUrl) {
+    console.error("publicar: VERCEL_DEPLOY_HOOK_URL falta o no es un Deploy Hook de Vercel");
+    return res.status(500).json({ error: "Falta configurar la publicación" });
   }
 
   let solicitud;
@@ -28,15 +40,25 @@ module.exports = async (req, res) => {
     console.error("publicar: no se pudo verificar la sesión:", e.message);
     return res.status(502).json({ error: "No se pudo verificar la sesión" });
   }
-  if (!solicitud.permitido) return res.status(429).json({ error: "Ya hay una publicación reciente", espera: solicitud.espera });
+  if (!solicitud.permitido) return res.status(429).json({ error: "Hay una publicación en curso", espera: solicitud.espera });
 
+  let job;
   try {
-    const hook = await fetch(process.env.VERCEL_DEPLOY_HOOK_URL, { method: "POST", signal: AbortSignal.timeout(15000) });
-    if (!hook.ok) throw new Error(`Deploy Hook respondió ${hook.status}`);
+    const hook = await fetch(hookUrl, { method: "POST", signal: AbortSignal.timeout(15000) });
+    const cuerpo = await hook.json().catch(() => null);
+    const id = cuerpo && cuerpo.job && cuerpo.job.id;
+    if (hook.status !== 201) throw new Error(`el Deploy Hook respondió ${hook.status}`);
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Error("el Deploy Hook no devolvió job.id");
+    job = id;
   } catch (e) {
-    console.error("publicar:", e.message);
+    console.error(`publicar #${solicitud.id}:`, e.message);
     await sb("/rest/v1/rpc/marcar_publicacion_error", { metodo: "POST", token, cuerpo: { p_id: solicitud.id, p_detalle: e.message } }).catch(() => {});
     return res.status(502).json({ error: "No se pudo iniciar la publicación" });
   }
-  return res.status(202).json({ ok: true, id: solicitud.id });
+
+  console.log(`publicar #${solicitud.id}: despliegue iniciado (job ${job})`);
+  await sb("/rest/v1/rpc/registrar_publicacion_job", { metodo: "POST", token, cuerpo: { p_id: solicitud.id, p_job: job } })
+    .then((r) => { if (!r.ok) console.warn(`publicar #${solicitud.id}: no se guardó el job (${r.status})`); })
+    .catch((e) => console.warn(`publicar #${solicitud.id}: no se guardó el job (${e.message})`));
+  return res.status(202).json({ ok: true, id: solicitud.id, job });
 };
