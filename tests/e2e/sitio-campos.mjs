@@ -91,5 +91,24 @@ if (destacados.length) {
   await otros.ctx.close();
 }
 
+// 6. /disenar: "Desde $X" en cada tamaño con precio (pre-render y en vivo)
+{
+  const { textoPrecioDesde } = await import("../../src/js/comun/sitio.mjs");
+  const { CLAVES_TAMANO, precioTamano } = await import("../../src/js/comun/tamanos.mjs");
+  const { p, ctx, errores } = await pagina("/disenar");
+  for (const k of CLAVES_TAMANO) {
+    const esperado = textoPrecioDesde(precioTamano(aj.precios_desde, k));
+    const el = p.locator(`[data-precio-tamano="${k}"]`);
+    const visto = (await el.isVisible()) ? (await el.textContent()).trim() : "";
+    ok(visto === esperado, `/disenar ${k}: ${esperado || "sin precio"}`);
+  }
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  await ctx.close();
+  const vivo = await pagina("/disenar", { ajustes: (d) => d.map((a) => ({ ...a, precios_desde: { mediano: 650 } })) });
+  await esperar(vivo.p, () => document.documentElement.dataset.cdcCalendario);
+  ok((await vivo.p.textContent('[data-precio-tamano="mediano"]')).trim() === "Desde $650" && !(await vivo.p.isVisible('[data-precio-tamano="mini"]')), "/disenar: los precios se actualizan en vivo");
+  await vivo.ctx.close();
+}
+
 console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
 await br.close(); srv.close();

@@ -157,6 +157,22 @@ describe("crear_pedido_web() sin pasar por /api/pedido", () => {
   });
 });
 
+describe("CHECK de ajustes.precios_desde (claves fijas de los tamaños)", () => {
+  test("solo mini, chico, mediano, grande, extra y fiesta con números ≥ 0", async () => {
+    const { data: [aj] } = await servicio.from("ajustes").select("precios_desde").eq("id", 1);
+    try {
+      for (const malo of [{ "Chico (10 personas)": 450 }, { mini: -1 }, { mini: "250" }, []]) {
+        const { error } = await servicio.from("ajustes").update({ precios_desde: malo }).eq("id", 1);
+        assert.ok(error && error.code === "23514" && /ajustes_precios_desde_validos/.test(error.message), `debía rechazarse: ${JSON.stringify(malo)}`);
+      }
+      const { error } = await servicio.from("ajustes").update({ precios_desde: { mini: 250, fiesta: 2500.5 } }).eq("id", 1);
+      assert.equal(error, null);
+    } finally {
+      await servicio.from("ajustes").update({ precios_desde: aj.precios_desde }).eq("id", 1);
+    }
+  });
+});
+
 describe("CHECK en zonas_entrega (misma regla que pedidos.colonia)", () => {
   test("rechaza nombres fuera de regla y acepta uno válido", async () => {
     for (const nombre of ["A", "a".repeat(61), `${MARCA}  Doble`, ` ${MARCA}`, `<b>${MARCA}</b>`]) {

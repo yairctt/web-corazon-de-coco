@@ -266,7 +266,18 @@ try {
   const aj = (await servicio.from("ajustes").select("*").eq("id", 1).single()).data;
   ok(aj.aviso_topbar === MARCA && JSON.stringify(aj.horario) === JSON.stringify(ajOriginal.horario) && JSON.stringify(aj.precios_desde) === JSON.stringify(ajOriginal.precios_desde), "ajustes: guarda el aviso sin tocar lo demás");
   await shot("11-ajustes");
-  await servicio.from("ajustes").update({ aviso_topbar: ajOriginal.aviso_topbar }).eq("id", 1);
+  // Precios "desde": una fila fija por tamaño; se guardan con la clave del tamaño
+  await p.goto(B + "/admin/#/ajustes");
+  await p.locator("#form-ajustes").waitFor();
+  ok(await p.locator('#form-ajustes [name^="precio_"]').count() === 6, "precios “desde”: 6 tamaños fijos");
+  await p.fill('[name="precio_mediano"]', "675");
+  await p.fill('[name="precio_fiesta"]', "");
+  await p.click('#form-ajustes button[type="submit"]');
+  await toastCon("Ajustes guardados");
+  const ajPrecios = (await servicio.from("ajustes").select("precios_desde").eq("id", 1).single()).data.precios_desde;
+  ok(ajPrecios.mediano === 675 && !("fiesta" in ajPrecios) && Object.keys(ajPrecios).every((k) => ["mini", "chico", "mediano", "grande", "extra", "fiesta"].includes(k)), `precios guardados por clave (${JSON.stringify(ajPrecios)})`);
+  ok(!(await p.locator('[name="zona_entrega"]').count()), "Ajustes ya no pide la zona de entrega (texto libre)");
+  await servicio.from("ajustes").update({ aviso_topbar: ajOriginal.aviso_topbar, precios_desde: ajOriginal.precios_desde }).eq("id", 1);
 
   // ---------------------------------------------------------------- Respaldos y fotos sin usar
   const huerfana = `promos/prueba-panel-huerfana-${Date.now()}.webp`;

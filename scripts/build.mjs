@@ -20,9 +20,10 @@ import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
 import { construirPanel } from "./lib/panel.mjs";
 import { lineasHorario } from "../src/js/comun/horario.mjs";
 import { numeroWa } from "../src/js/comun/whatsapp.cjs";
+import { CLAVES_TAMANO, precioTamano } from "../src/js/comun/tamanos.mjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
-  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles, textoMetodosPago,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles, textoMetodosPago, textoPrecioDesde,
 } from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
@@ -147,6 +148,11 @@ const varsGlobales = {
   waNumero,
   formasPago: textoMetodosPago(ajustes.metodos_pago),
   formasPagoOculto: textoMetodosPago(ajustes.metodos_pago) ? "" : " hidden",
+  // /disenar: "Desde $X" en cada tamaño con precio en Ajustes ({{precio_mini}}, {{{precioOculto_mini}}}, …)
+  ...Object.fromEntries(CLAVES_TAMANO.flatMap((k) => {
+    const texto = textoPrecioDesde(precioTamano(ajustes.precios_desde, k));
+    return [[`precio_${k}`, texto], [`precioOculto_${k}`, texto ? "" : " hidden"]];
+  })),
   jsPedido: "", // se completa al emitir los scripts
   cssPedido: "",
 };

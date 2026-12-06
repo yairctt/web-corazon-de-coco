@@ -1,10 +1,11 @@
 // Ajustes del negocio (una sola fila). Todo se ve al instante en el sitio, sin publicar.
 import { sb, q } from "../lib/sb.js";
-import { $, $$, esc, toast, abrirHoja, ocupado, esqueletos, errorConReintento, leerFormulario, marcarErrores, interruptor, controlarBoton } from "../lib/ui.js";
+import { $, esc, toast, abrirHoja, ocupado, esqueletos, errorConReintento, leerFormulario, marcarErrores, interruptor, controlarBoton } from "../lib/ui.js";
 import { vincularBorrador } from "../lib/borradores.js";
 import { textoTopbar } from "../../js/comun/sitio.mjs";
 import { hoyMx } from "../../js/comun/fechas.mjs";
 import { numeroGuardado } from "../../js/comun/whatsapp.cjs";
+import { BUILDER_TAMANOS, CLAVES_TAMANO } from "../../js/comun/tamanos.mjs";
 
 const DIAS = [["lunes", "Lunes"], ["martes", "Martes"], ["miercoles", "Miércoles"], ["jueves", "Jueves"], ["viernes", "Viernes"], ["sabado", "Sábado"], ["domingo", "Domingo"]];
 const METODOS = ["Efectivo", "Transferencia", "Tarjeta", "Depósito en OXXO"];
@@ -57,13 +58,6 @@ export function hojaCerrar(ajustes) {
     }
   });
 }
-
-const filaPrecio = (tam = "", precio = "") => `
-  <div class="dos-col fila-precio" style="grid-template-columns:1fr 1fr 44px;align-items:end">
-    <label class="campo"><span class="etiqueta">Tamaño</span><input class="entrada" data-precio="tam" value="${esc(tam)}" placeholder="Ej. Chico (10 personas)" data-sin-borrador></label>
-    <label class="campo"><span class="etiqueta">Desde</span><span class="con-prefijo"><span>$</span><input class="entrada" data-precio="valor" type="number" min="0" step="1" inputmode="numeric" value="${esc(precio)}" data-sin-borrador></span></label>
-    <button type="button" class="btn-icono" data-accion="quitar-precio" aria-label="Quitar este tamaño" style="margin-bottom:18px"><i class="fa fa-trash"></i></button>
-  </div>`;
 
 export async function formulario(ctx) {
   ctx.titulo("Ajustes");
@@ -163,10 +157,13 @@ export async function formulario(ctx) {
 
       <section class="tarjeta seccion">
         <h2 class="titulo-seccion"><i class="fa fa-tag"></i> Precios “desde”</h2>
-        <p class="nota" style="margin-bottom:12px">Precio de referencia por tamaño de pastel.</p>
-        <div id="precios">${Object.entries(a.precios_desde || {}).map(([t, p]) => filaPrecio(t, p)).join("")}</div>
-        <button type="button" class="btn secundario chico" data-accion="agregar-precio"><i class="fa fa-plus"></i> Agregar tamaño</button>
-        <input type="hidden" name="precios_json" value="">
+        <p class="nota" style="margin-bottom:12px">Precio de referencia de cada tamaño del cotizador. Se ve como “Desde $…” en <strong>Diseña tu pastel</strong>. Vacío = sin precio.</p>
+        ${CLAVES_TAMANO.map((k) => {
+          const t = BUILDER_TAMANOS[k];
+          const v = a.precios_desde && a.precios_desde[k];
+          return `<label class="campo"><span class="etiqueta">${esc(t.nombre)} <small>(${esc(t.porciones)})</small></span>
+          <span class="con-prefijo"><span>$</span><input class="entrada" name="precio_${k}" type="number" min="0" step="1" inputmode="numeric" value="${esc(v ?? "")}" placeholder="Sin precio"></span></label>`;
+        }).join("")}
       </section>
 
       <section class="tarjeta seccion">
@@ -188,13 +185,6 @@ export async function formulario(ctx) {
     </form>`;
 
   const form = $("#form-ajustes", ctx.main);
-  const preciosCaja = $("#precios", form);
-  // Los precios por tamaño se guardan en un campo oculto para que el borrador los recuerde
-  const sincronizarPrecios = () => {
-    const filas = $$(".fila-precio", preciosCaja).map((f) => [f.querySelector('[data-precio="tam"]').value.trim(), f.querySelector('[data-precio="valor"]').value]);
-    form.precios_json.value = JSON.stringify(filas);
-  };
-  sincronizarPrecios();
   // Reglas de los campos (también deciden si "Guardar ajustes" está activo)
   const validar = (d) => {
     const errores = {};
@@ -205,55 +195,36 @@ export async function formulario(ctx) {
     for (const [k, t] of DIAS) {
       if (d[`abierto_${k}`] && (!d[`abre_${k}`] || !d[`cierra_${k}`] || d[`abre_${k}`] >= d[`cierra_${k}`])) errores[`cierra_${k}`] = `${t}: la hora de cierre debe ser después de la de apertura.`;
     }
-    let filas = [];
-    try { filas = JSON.parse(d.precios_json || "[]"); } catch { /* nada */ }
-    for (const [tam, valor] of filas) {
-      if (!tam && valor === "") continue;
-      if (!tam || valor === "" || Number(valor) < 0) { errores.precios_json = "Cada tamaño necesita nombre y precio."; break; }
+    for (const k of CLAVES_TAMANO) {
+      const v = d[`precio_${k}`];
+      if (v !== "" && !(Number(v) >= 0)) errores[`precio_${k}`] = "Un precio de 0 o más, o vacío.";
     }
     const porcentaje = Number(d.anticipo_porcentaje);
     if (!Number.isInteger(porcentaje) || porcentaje < 0 || porcentaje > 100) errores.anticipo_porcentaje = "Un porcentaje de 0 a 100.";
     return errores;
   };
   const borrador = vincularBorrador(form, "ajustes", { validar });
-  if (form.precios_json.value) {
-    try {
-      const filas = JSON.parse(form.precios_json.value);
-      preciosCaja.innerHTML = filas.map(([t, p]) => filaPrecio(t, p)).join("");
-    } catch { /* nada */ }
-  }
   const actualizar = () => {
     const d = leerFormulario(form);
     $("#campos-cerrado", form).hidden = !d.cerrado;
     for (const [k] of DIAS) $(`.horas[data-dia="${k}"]`, form).hidden = !d[`abierto_${k}`];
     $("#vista-topbar", form).textContent = textoTopbar({ ...d, cerrado_hasta: d.cerrado_hasta || null }) || "(sin aviso)";
   };
-  form.addEventListener("input", (e) => { if (e.target.dataset.precio) { sincronizarPrecios(); borrador.marcar(); } actualizar(); });
+  form.addEventListener("input", actualizar);
   form.addEventListener("change", actualizar);
   actualizar();
-  form.addEventListener("click", (e) => {
-    if (e.target.closest('[data-accion="agregar-precio"]')) {
-      preciosCaja.insertAdjacentHTML("beforeend", filaPrecio());
-      preciosCaja.lastElementChild.querySelector("input").focus();
-      sincronizarPrecios(); borrador.marcar();
-    }
-    const quitar = e.target.closest('[data-accion="quitar-precio"]');
-    if (quitar) { quitar.closest(".fila-precio").remove(); sincronizarPrecios(); borrador.marcar(); }
-  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    sincronizarPrecios();
     const d = leerFormulario(form);
     const errores = validar(d);
-    if (errores.precios_json) toast(errores.precios_json, { error: true });
     if (!marcarErrores(form, errores)) return;
     const dias = Number(d.dias_anticipacion);
     const wa = numeroGuardado(d.whatsapp); // 10 dígitos -> 52 + número
     const horario = {};
     for (const [k] of DIAS) horario[k] = d[`abierto_${k}`] ? { abre: d[`abre_${k}`], cierra: d[`cierra_${k}`] } : null;
-    const precios = {};
-    for (const [tam, valor] of JSON.parse(d.precios_json || "[]")) if (tam) precios[tam] = Number(valor);
+    const precios = {}; // solo las claves fijas de BUILDER_TAMANOS
+    for (const k of CLAVES_TAMANO) if (d[`precio_${k}`] !== "") precios[k] = Number(d[`precio_${k}`]);
     const porcentaje = Number(d.anticipo_porcentaje);
     const metodos = [...(d.metodos_pago || []), ...d.otros_metodos.split(",").map((m) => m.trim()).filter(Boolean)];
     const fila = {

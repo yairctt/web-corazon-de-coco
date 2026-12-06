@@ -2437,6 +2437,14 @@ body.modal-open-scroll-lock {
 }
 .producto-favorito .fa { color: #d9536f; }
 .producto-favorito[hidden] { display: none; }
+/* /disenar: "Desde $X" en la tarjeta de cada tamaño (precios de Ajustes) */
+.builder-tamano-precio {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+  margin-top: 2px;
+}
+.builder-tamano-precio[hidden] { display: none; }
 .info-item-pago[hidden] { display: none !important; }
 .seccion-favoritos { background-color: var(--color-white); padding: 40px 0 30px; }
 
