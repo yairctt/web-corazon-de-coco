@@ -22,3 +22,30 @@ export function exigirDistDev(raiz, refDev) {
   const html = fs.readFileSync(path.join(raiz, "index.html"), "utf8");
   if (!html.includes(refDev)) throw new Error("dist/ no se generó con Supabase dev: corre `npm run build` en local antes de las pruebas");
 }
+
+/**
+ * Toca un botón apagado (aria-disabled: Playwright exige { force: true }) como lo haría una persona: primero espera
+ * a que la página y el formulario dejen de desplazarse. Con force, Playwright no espera a que el elemento esté quieto:
+ * si un scrollIntoView({ behavior: "smooth" }) anterior (p. ej. al marcar errores) sigue en curso, el clic cae donde
+ * estaba el botón un instante antes (en el formulario de pedido, sobre el recuadro de Turnstile) y nunca llega.
+ */
+export async function tocarApagado(p, selector) {
+  const posiciones = () => p.evaluate((sel) => {
+    const out = [Math.round(scrollY)];
+    for (let el = document.querySelector(sel); el; el = el.parentElement) if (el.scrollHeight > el.clientHeight) out.push(Math.round(el.scrollTop));
+    return out.join(",");
+  }, selector);
+  const quieto = async () => {
+    let antes = null;
+    for (let i = 0; i < 40; i++) {
+      const ahora = await posiciones();
+      if (ahora === antes) return;
+      antes = ahora;
+      await p.waitForTimeout(80);
+    }
+  };
+  await quieto();
+  await p.locator(selector).scrollIntoViewIfNeeded();
+  await quieto();
+  await p.click(selector, { force: true });
+}

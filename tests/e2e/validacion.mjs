@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
-import { startServer, CHROME, exigirDistDev } from "./_comun.mjs";
+import { startServer, CHROME, exigirDistDev, tocarApagado } from "./_comun.mjs";
 import { proyecto } from "../../scripts/lib/entorno.mjs";
 
 const [root = "dist", out] = process.argv.slice(2);
@@ -82,7 +82,7 @@ try {
   await p.fill('input[name="nombre"]', "Ana 123");
   await p.fill('input[name="correo"]', "ana lopez@correo");
   const antes = envios.length;
-  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
+  await tocarApagado(p, "#pedidoEnviar"); // puede estar apagado (aria-disabled)
   await p.locator("#pedidoError-nombre").waitFor();
   await shot("sitio-errores");
   ok(/solo letras/.test(await texto("#pedidoError-nombre")), "nombre con números: “Usa solo letras…”");
@@ -108,7 +108,7 @@ try {
   await p.selectOption("#pedidoZona", "otra");
   await p.fill('input[name="colonia"]', "   ");
   await p.fill('input[name="nombre"]', "    ");
-  await p.click("#pedidoEnviar", { force: true }); // puede estar apagado (aria-disabled)
+  await tocarApagado(p, "#pedidoEnviar"); // puede estar apagado (aria-disabled)
   await p.locator("#pedidoError-colonia").waitFor();
   ok(/nombre de tu colonia/.test(await texto("#pedidoError-colonia")), "“Mi colonia no está” vacía: pide el nombre de la colonia");
   ok(/Escribe tu nombre/.test(await texto("#pedidoError-nombre")), "nombre solo con espacios: se rechaza");
