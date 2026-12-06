@@ -37,6 +37,15 @@
       modalImagen.alt = nombre;
     }
     if (modalDesc) modalDesc.innerHTML = card.dataset.descripcion;
+    // Lupa: el visor usa la foto grande (hasta 1600 px) o, si no hay, la misma del modal
+    const btnAmpliar = document.getElementById('modalAmpliar');
+    if (btnAmpliar) {
+      btnAmpliar.dataset.fotoGrande = card.dataset.fotoGrande || card.dataset.imagen;
+      btnAmpliar.dataset.fotoAncho = card.dataset.fotoAncho || '500';
+      btnAmpliar.dataset.fotoAlto = card.dataset.fotoAlto || '500';
+      btnAmpliar.dataset.fotoAlt = nombre;
+      btnAmpliar.setAttribute('aria-label', 'Ampliar foto: ' + nombre);
+    }
     const modalFavorito = document.getElementById('modalFavorito');
     if (modalFavorito) modalFavorito.hidden = !card.hasAttribute('data-favorito');
     const modalPrecio = document.getElementById('modalPrecio');

@@ -165,6 +165,17 @@ h1, h2,
   color: var(--c-brand-primary);
 }
 
+/* Acceso secundario junto a los filtros (p. ej. "Rebanadas del día" en el catálogo): solo contorno, sin relleno */
+.app-chip.app-chip-secundario {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--c-brand-primary);
+  box-shadow: none;
+}
+.app-chip.app-chip-secundario:hover {
+  background: var(--c-brand-secondary);
+}
+
 /* Rediseño ligero para páginas internas (sin banner.jpg oscuro) */
 .boutique-page-header {
   position: relative !important;
@@ -3454,3 +3465,188 @@ picture.foto > img {
   }
 }
 .ref-foto { margin: 0; }
+
+/* ==========================================================================
+   FOTO AMPLIABLE: lupa sobre la foto y visor a pantalla completa (src/js/visor.js)
+   La lupa va sobre el borde del círculo, abajo a la derecha (45°), igual que el sello de favorito arriba.
+   ========================================================================== */
+[data-ampliar] { cursor: zoom-in; }
+.foto-ampliar {
+  --lupa: 44px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 11;
+  width: var(--lupa);
+  height: var(--lupa);
+  margin-left: calc(85.4% - var(--lupa) / 2);
+  margin-top: calc(85.4% - var(--lupa) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--c-brand-border);
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--c-brand-dark);
+  font-size: 1.05rem;
+  line-height: 1;
+  box-shadow: 0 3px 10px rgba(46, 64, 87, 0.15);
+  cursor: zoom-in;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.foto-ampliar:hover { background-color: var(--c-brand-secondary); transform: scale(1.06); }
+.foto-ampliar:focus-visible { outline: 3px solid var(--c-brand-dark); outline-offset: 2px; }
+
+.visor-foto {
+  position: fixed;
+  inset: 0;
+  z-index: 100010;
+  background-color: rgba(22, 28, 38, var(--visor-fondo, 0.94));
+  touch-action: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.visor-foto[hidden] { display: none; }
+.visor-foto.visor-abierto { opacity: 1; }
+.visor-img {
+  position: absolute;
+  max-width: none;
+  transform-origin: center center;
+  cursor: zoom-in;
+  -webkit-user-drag: none;
+  will-change: transform;
+}
+.visor-img.visor-animar { transition: transform 0.25s ease; }
+.visor-zoom .visor-img { cursor: grab; }
+.visor-zoom .visor-img:active { cursor: grabbing; }
+.visor-cerrar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.visor-cerrar:hover { background-color: rgba(255, 255, 255, 0.28); }
+.visor-cerrar:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .visor-foto, .visor-img.visor-animar, .foto-ampliar { transition: none; }
+}
+
+/* ==========================================================================
+   PÁGINA DE PRODUCTO: Cómo pedir, Datos útiles y Preguntas frecuentes (iguales en todos los productos)
+   ========================================================================== */
+.producto-info {
+  background-color: var(--color-white);
+  padding: 10px 0 50px 0;
+}
+.producto-info .row > [class*='col-'] { display: block; margin-bottom: 0; }
+.producto-info .producto-info-titulo {
+  font-size: 2rem !important;
+  margin-bottom: 18px;
+}
+.producto-pasos {
+  list-style: none;
+  counter-reset: paso;
+  padding: 0;
+  margin: 0;
+}
+.producto-pasos li {
+  counter-increment: paso;
+  position: relative;
+  padding: 2px 0 0 52px;
+  margin-bottom: 18px;
+  min-height: 38px;
+  color: #555;
+}
+.producto-pasos li::before {
+  content: counter(paso);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: var(--c-brand-secondary);
+  border: 2px solid var(--c-brand-primary);
+  color: var(--c-brand-dark);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.producto-pasos strong,
+.producto-datos strong {
+  display: block;
+  color: var(--c-brand-dark);
+}
+.producto-datos {
+  list-style: none;
+  padding: 18px 20px;
+  margin: 0;
+  background-color: var(--c-brand-cream);
+  border: 1px solid var(--c-brand-border);
+  border-radius: 18px;
+}
+.producto-datos li {
+  display: flex;
+  gap: 14px;
+  color: #555;
+  padding: 8px 0;
+}
+.producto-datos li + li { border-top: 1px solid var(--c-brand-border); }
+.producto-datos-icono {
+  flex: 0 0 auto;
+  width: 24px;
+  color: var(--c-brand-dark);
+  font-size: 1.15rem;
+  text-align: center;
+  padding-top: 2px;
+}
+.producto-faq {
+  max-width: 760px;
+  margin: 36px auto 0 auto;
+}
+.producto-faq .producto-info-titulo { text-align: center; }
+.producto-faq details {
+  border-bottom: 1px solid var(--c-brand-border);
+}
+.producto-faq summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 4px;
+  font-weight: 600;
+  color: var(--c-brand-dark);
+  cursor: pointer;
+}
+.producto-faq summary::-webkit-details-marker { display: none; }
+.producto-faq summary .fa {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  transition: transform 0.2s ease;
+}
+.producto-faq details[open] summary .fa { transform: rotate(180deg); }
+.producto-faq summary:focus-visible { outline: 3px solid var(--c-brand-primary); outline-offset: 2px; border-radius: 8px; }
+.producto-faq details p {
+  color: #555;
+  padding: 0 4px 16px 4px;
+  margin: 0;
+}
+@media (max-width: 767.98px) {
+  .producto-info .producto-info-titulo { font-size: 1.8rem !important; text-align: center; }
+}

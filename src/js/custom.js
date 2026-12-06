@@ -188,6 +188,7 @@ document.addEventListener('click', function(e) {
         case 'quitar-bandeja': llamar('eliminarItemBandeja', d.id); break;
         case 'precargar-diseno': llamar('precargarDisenoEnBuilder', d, el); break;
         case 'compartir': compartir(el); break;
+        case 'ampliar-foto': llamar('abrirVisorFoto', el); break;
         case 'hacer-pedido-rebanadas': llamar('cdcPedirRebanadas'); break;
     }
 });

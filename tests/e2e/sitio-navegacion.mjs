@@ -71,7 +71,7 @@ for (const [w, h, tag] of [[390, 844, "m"], [1440, 900, "d"]]) {
   ok(await p.isVisible('a.app-chip[href="/catalogo/pasteles"]'), "botón Volver al catálogo visible");
   const relacionados = await p.$$eval(".boutique-product-card", (a) => a.map((x) => x.getAttribute("href")));
   ok(relacionados.length === 4 && relacionados.every((u) => u.startsWith("/catalogo/pasteles/")), `4 relacionados de la misma categoría: ${relacionados.join(", ")}`);
-  ok((await p.textContent(".producto-detalle ~ section h2")).trim() === "También te puede gustar", "título 'También te puede gustar'");
+  ok((await p.textContent(".producto-info ~ section h2")).trim() === "También te puede gustar", "título 'También te puede gustar'");
   ok(await p.isVisible(tag === "m" ? ".app-bottom-nav" : "footer.premium-footer"), "dock/footer presentes");
   if (out) await p.screenshot({ path: `${out}/producto-${tag}.png`, fullPage: true });
 

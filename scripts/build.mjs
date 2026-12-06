@@ -9,9 +9,9 @@ import * as esbuild from "esbuild";
 import { PurgeCSS } from "purgecss";
 import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
-import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
+import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS, CATALOGO } from "./site.config.mjs";
 import {
-  renderAntojos, renderCatalogo, renderFavoritos, paginaProducto, paginaCategoria, paginaRedireccion,
+  renderAntojos, renderFavoritos, paginaProducto, paginaListado, paginaRedireccion,
   catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml, CATEGORIAS_PEDIR_DISENO,
 } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
@@ -116,7 +116,15 @@ const ajustes = datos.ajustes;
 // WhatsApp del negocio (Ajustes del panel) para todos los enlaces wa.me del sitio; en-vivo.js lo actualiza
 const waNumero = numeroWa(ajustes.whatsapp);
 const diasAnticipacion = Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : 3;
-const sitio = { ...SITE, whatsapp: waNumero, diasAnticipacion };
+// Página de producto: "Cómo pedir", "Datos útiles" y "Preguntas frecuentes" usan estos ajustes (se toman en el
+// build: publicar el catálogo los actualiza)
+const sitio = {
+  ...SITE, whatsapp: waNumero, diasAnticipacion,
+  domicilioActivo: ajustes.domicilio_activo !== false,
+  zonaEntrega: String(ajustes.zona_entrega || "").trim(),
+  formasPago: textoMetodosPago(ajustes.metodos_pago),
+  anticipo: Number.isInteger(ajustes.anticipo_porcentaje) ? ajustes.anticipo_porcentaje : 0,
+};
 const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
 
@@ -179,6 +187,8 @@ await imagenes.procesarTodas([
 ]);
 // Ruta estable /images/<nombre>.webp de cada foto (la usan la bandeja, el modal y las imágenes para redes)
 for (const x of [...catalogo, ...antojos]) x.imagenEstable = imagenes.info.get(x.imagen).estable;
+// Foto grande de cada producto para el visor con zoom (página del producto y vista rápida)
+for (const p of catalogo) p.fotoGrande = imagenes.info.get(p.imagen).grande;
 
 /** HTML de una foto de producto: <picture> con AVIF/WebP y srcset. */
 const img = (ruta, opciones) => imagenes.picture(ruta, opciones);
@@ -204,7 +214,7 @@ for (const p of catalogo) {
 
 // ---------------------------------------------------------------- Íconos: sprite SVG con los íconos usados
 const iconos = crearIconos(path.join(SRC, "iconos", "fontawesome-webfont.ttf"), path.join(SRC, "iconos", "font-awesome.min.css"));
-const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...JS_BAJO_DEMANDA])];
+const archivosJs = [...new Set([...JS_COMUNES, ...PAGINAS.flatMap((p) => p.scripts || []), ...CATALOGO.scripts, ...JS_BAJO_DEMANDA])];
 const archivosConIconos = [
   ...fs.readdirSync(path.join(SRC, "pages")).map((f) => path.join(SRC, "pages", f)),
   ...fs.readdirSync(path.join(SRC, "partials")).map((f) => path.join(SRC, "partials", f)),
@@ -342,7 +352,7 @@ async function renderPagina(p, contenido) {
 `, vars), spriteUrl);
 }
 
-// Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{catalogo}}})
+// Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{favoritos}}}…)
 const hayRebanadas = hayRebanadasDisponibles(antojos);
 const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
@@ -352,7 +362,6 @@ const contenidoGenerado = {
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
-  catalogo: renderCatalogo(catalogo, img),
   favoritos: renderFavoritos(catalogo, img),
 };
 
@@ -362,11 +371,12 @@ for (const p of PAGINAS) {
   salidas.push({ archivo: p.salida || `${p.archivo}.html`, ruta: p.ruta, privada: !!p.privada, html: await renderPagina({ ...p, vars: contenidoGenerado }, contenido) });
 }
 
-// Una página por categoría: /catalogo/<categoria> (index.html dentro de la carpeta de sus productos)
-for (const categoria of new Set(catalogo.map((p) => p.categoria))) {
-  const cfg = textosPorCategoria[categoria];
-  const { contenido, meta } = paginaCategoria(categoria, catalogo, img, SITE, cfg);
-  salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+// Catálogo completo y una página por categoría, con la misma plantilla y los mismos scripts:
+// /catalogo -> catalogo/index.html; /catalogo/<categoria> -> index.html dentro de la carpeta de sus productos
+for (const categoria of [null, ...new Set(catalogo.map((p) => p.categoria))]) {
+  const cfg = categoria ? textosPorCategoria[categoria] : CATALOGO;
+  const { contenido, meta } = paginaListado(categoria, catalogo, img, SITE, cfg);
+  salidas.push({ archivo: `${meta.ruta.slice(1)}/index.html`, ruta: meta.ruta, html: await renderPagina({ ...meta, dock: "catalogo", scripts: CATALOGO.scripts }, contenido) });
 }
 
 // Diseños que se pueden pedir desde /disenar?diseno=<categoria>/<slug> (nombre e imagen estable de 500 px).
@@ -378,7 +388,7 @@ escribir(path.join(DIST, "datos", "disenos.json"), JSON.stringify(Object.fromEnt
 // Una página estática por producto: /catalogo/<categoria>/<slug>
 for (const item of catalogo) {
   const { contenido, meta } = paginaProducto(item, catalogo, img, sitio);
-  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo", scripts: ["visor.js"] }, contenido) });
 }
 
 // Redirecciones registradas en Supabase (slug cambiado, producto borrado u oculto): página mínima con

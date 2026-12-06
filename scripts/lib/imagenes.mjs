@@ -8,6 +8,9 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 
 const ANCHOS = [400, 800]; // se recortan al ancho de la foto original si es menor
+// Visor de fotos (zoom): WebP de hasta 1600 px, solo si la original es más ancha que la mayor de ANCHOS
+// (nunca se amplía artificialmente: si no, el visor usa la mayor que ya existe).
+const ANCHO_GRANDE = 1600;
 const CALIDAD = { avif: { quality: 50, effort: 4 }, webp: { quality: 80 } };
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -84,6 +87,14 @@ export function crearImagenes({ root, dist, emitirAsset, escribir, cacheDir, url
       for (const formato of ["avif", "webp"]) {
         datos[formato].push({ w, url: emitirAsset("img", `${base}-${w}`, formato, await codificar(srcBuf, w, formato)) });
       }
+    }
+    // Foto para el visor (zoom): { url, w, h }
+    if (meta.width > Math.max(...anchos)) {
+      const w = Math.min(ANCHO_GRANDE, meta.width);
+      datos.grande = { url: emitirAsset("img", `${base}-${w}`, "webp", await codificar(srcBuf, w, "webp")), w, h: Math.round((meta.height * w) / meta.width) };
+    } else {
+      const mayor = datos.webp[datos.webp.length - 1];
+      datos.grande = { url: mayor.url, w: mayor.w, h: Math.round((meta.height * mayor.w) / meta.width) };
     }
     // Ruta estable /images/<nombre>.webp (500 px) de las fotos del bucket: bandeja, modal e imagen para redes
     if (!local) {

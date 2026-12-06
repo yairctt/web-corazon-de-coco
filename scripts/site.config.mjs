@@ -23,6 +23,16 @@ export const JS_COMUNES = ["analitica.js", "custom.js", "antojos.js", "en-vivo.j
 //   pedido.js -> formulario de pedido (bandeja y cotizador), meta "cdc-js-pedido"
 export const JS_BAJO_DEMANDA = ["pedido.js"];
 
+// Catálogo completo (/catalogo) y páginas de categoría (/catalogo/<categoria>): las genera la misma plantilla
+// (paginaListado en scripts/lib/contenido.mjs) con los mismos scripts: tarjetas, vista rápida y visor de fotos.
+export const CATALOGO = {
+  h1: "Nuestro Catálogo",
+  title: "Catálogo de Pasteles y Postres | Corazón de Coco Cosamaloapan",
+  description: "Más de 75 diseños de pasteles temáticos, cupcakes, fresas y mesas de postres hechos en Cosamaloapan, Veracruz. Cotiza tu favorito por WhatsApp.",
+  intro: "Explora nuestros pasteles temáticos, postres enteros y creaciones exclusivas de alta repostería.",
+  scripts: ["product.js", "visor.js"],
+};
+
 // Cada página se genera en dist/<salida> (por defecto <archivo>.html; con cleanUrls se sirve sin .html)
 export const PAGINAS = [
   {
@@ -32,15 +42,6 @@ export const PAGINAS = [
     description: "Pasteles personalizados, rebanadas del día, cupcakes y mesas de postres en Cosamaloapan, Veracruz. Haz tu pedido fácil por WhatsApp.",
     dock: "inicio",
     headExtra: ["jsonld-bakery"],
-  },
-  {
-    archivo: "catalogo",
-    ruta: "/catalogo",
-    salida: "catalogo/index.html", // /catalogo convive con la carpeta /catalogo/<categoria>/
-    title: "Catálogo de Pasteles y Postres | Corazón de Coco Cosamaloapan",
-    description: "Más de 75 diseños de pasteles temáticos, cupcakes, fresas y mesas de postres hechos en Cosamaloapan, Veracruz. Cotiza tu favorito por WhatsApp.",
-    dock: "catalogo",
-    scripts: ["product.js"],
   },
   {
     archivo: "disenar",
