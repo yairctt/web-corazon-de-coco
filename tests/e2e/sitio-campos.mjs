@@ -6,6 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
 import { startServer, CHROME } from "./_comun.mjs";
+import { esperar } from "./_esperar.mjs";
 import { proyecto } from "../../scripts/lib/entorno.mjs";
 
 const [root] = process.argv.slice(2);
@@ -69,6 +70,25 @@ if (destacados.length) {
   const href = await p.locator(".boutique-product-card[data-favorito]").first().getAttribute("href");
   ok(html(`${href.slice(1)}.html`).includes("producto-favorito"), "página del producto: muestra «Favorito»");
   await ctx.close();
+}
+
+// 5. Formas de pago en /contacto (pre-render y en vivo)
+{
+  const esperado = (aj.metodos_pago || []);
+  const { p, ctx, errores } = await pagina("/contacto");
+  const visible = await p.isVisible('[data-cdc="formas-pago-item"]');
+  const texto = (await p.textContent('[data-cdc="formas-pago"]')).trim();
+  ok(esperado.length ? visible && esperado.every((m) => texto.includes(m)) : !visible, `contacto: «Formas de pago» (${texto || "oculta"})`);
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  await ctx.close();
+  const vacio = await pagina("/contacto", { ajustes: (d) => d.map((a) => ({ ...a, metodos_pago: [] })) });
+  await esperar(vacio.p, () => document.documentElement.dataset.cdcEnVivo);
+  ok(!(await vacio.p.isVisible('[data-cdc="formas-pago-item"]')), "contacto: sin métodos de pago la fila desaparece");
+  await vacio.ctx.close();
+  const otros = await pagina("/contacto", { ajustes: (d) => d.map((a) => ({ ...a, metodos_pago: ["Efectivo", "Vales"] })) });
+  await esperar(otros.p, () => document.documentElement.dataset.cdcEnVivo);
+  ok((await otros.p.textContent('[data-cdc="formas-pago"]')).trim() === "Efectivo y Vales", "contacto: incluye los «otros» métodos en vivo");
+  await otros.ctx.close();
 }
 
 console.log(fallos ? `${fallos} FALLAS` : "TODO OK");

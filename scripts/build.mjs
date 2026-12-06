@@ -22,7 +22,7 @@ import { lineasHorario } from "../src/js/comun/horario.mjs";
 import { numeroWa } from "../src/js/comun/whatsapp.cjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
-  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles,
+  htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles, textoMetodosPago,
 } from "../src/js/comun/sitio.mjs";
 
 const ROOT = process.cwd();
@@ -145,6 +145,8 @@ const varsGlobales = {
   turnstileClave: fuente.turnstile,
   correoContacto: SITE.correoContacto,
   waNumero,
+  formasPago: textoMetodosPago(ajustes.metodos_pago),
+  formasPagoOculto: textoMetodosPago(ajustes.metodos_pago) ? "" : " hidden",
   jsPedido: "", // se completa al emitir los scripts
   cssPedido: "",
 };

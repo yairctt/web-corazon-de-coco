@@ -12,7 +12,7 @@
 import {
   esc, textoTopbar, htmlTarjetaRebanada, htmlSinRebanadas, hayRebanadasDisponibles,
   SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
-  rebanadaPublica, rebanadasVisibles, COLUMNAS_REBANADA_PUBLICA,
+  rebanadaPublica, rebanadasVisibles, COLUMNAS_REBANADA_PUBLICA, textoMetodosPago,
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
 import { rest, urlFoto, supabaseDisponible } from "./comun/supabase.mjs";
@@ -31,6 +31,14 @@ function aplicarAjustes(ajustes) {
     const html = lineasHorario(ajustes.horario).map(esc).join("<br>");
     if (html && horario.innerHTML !== html) horario.innerHTML = html;
   }
+  // Formas de pago (/contacto): sin métodos, la fila se oculta
+  const pago = document.querySelector('[data-cdc="formas-pago"]');
+  if (pago) {
+    const metodos = textoMetodosPago(ajustes.metodos_pago);
+    if (pago.textContent !== metodos) pago.textContent = metodos;
+    pago.closest('[data-cdc="formas-pago-item"]').hidden = !metodos;
+  }
+
   // WhatsApp del negocio: si cambió en Ajustes después del último build, se corrigen todos los enlaces wa.me
   const wa = numeroWa(ajustes.whatsapp);
   if (wa !== window.WHATSAPP_NUMERO) {

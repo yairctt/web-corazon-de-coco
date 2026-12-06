@@ -2437,6 +2437,7 @@ body.modal-open-scroll-lock {
 }
 .producto-favorito .fa { color: #d9536f; }
 .producto-favorito[hidden] { display: none; }
+.info-item-pago[hidden] { display: none !important; }
 .seccion-favoritos { background-color: var(--color-white); padding: 40px 0 30px; }
 
 /* ==========================================================================

@@ -66,6 +66,17 @@
                 <p class="value-desc m-0" data-cdc="horario">{{{horarioHtml}}}</p>
               </div>
             </div>
+
+            <!-- Formas de pago (Ajustes del panel; sin métodos no aparece). Se actualiza en vivo. -->
+            <div class="info-item info-item-pago d-flex align-items-center mb-4" data-cdc="formas-pago-item"{{{formasPagoOculto}}}>
+              <div class="value-icon-wrapper">
+                <i class="fa fa-credit-card value-icon"></i>
+              </div>
+              <div>
+                <h3 class="h5 value-title m-0">Formas de pago</h3>
+                <p class="value-desc m-0" data-cdc="formas-pago">{{formasPago}}</p>
+              </div>
+            </div>
             
             <div class="info-item d-flex align-items-center">
               <div class="value-icon-wrapper">

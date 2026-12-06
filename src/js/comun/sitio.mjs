@@ -27,6 +27,14 @@ export function textoTopbar(ajustes) {
   return (ajustes && ajustes.aviso_topbar) || "";
 }
 
+// ----------------------------------------------------------------------------- Formas de pago
+/** ["Efectivo", "Transferencia", "Tarjeta"] -> "Efectivo, Transferencia y Tarjeta" ("" si no hay). */
+export function textoMetodosPago(metodos) {
+  const lista = (Array.isArray(metodos) ? metodos : []).map((m) => String(m || "").trim()).filter(Boolean);
+  if (lista.length < 2) return lista[0] || "";
+  return `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}`;
+}
+
 // ----------------------------------------------------------------------------- Rebanadas
 /**
  * Tarjeta de una rebanada.
