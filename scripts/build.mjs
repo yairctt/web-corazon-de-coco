@@ -421,6 +421,15 @@ const panel = await construirPanel({
   minificar: RAPIDO ? null : (html) => minificarHtml(html, { collapseWhitespace: true, conservativeCollapse: true, removeComments: true, decodeEntities: false }),
 });
 
+// ---------------------------------------------------------------- 8. Versión del despliegue
+// El panel la lee antes y después de publicar: cuando cambia, el sitio nuevo ya está en línea.
+// (Vercel la sirve con Cache-Control: no-store, ver vercel.mjs.)
+escribir(path.join(DIST, "version.json"), JSON.stringify({
+  version: crypto.randomUUID(),
+  generadoEn: new Date().toISOString(),
+  commit: (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 12) || null,
+}));
+
 borrarSobrantes();
 
 const kb = (n) => (n / 1024).toFixed(1) + " KB";

@@ -1,5 +1,5 @@
 // Catálogo: productos y categorías. Las páginas del catálogo son estáticas: después de guardar,
-// el panel publica el sitio (ver lib/publicar.js).
+// la dueña publica el sitio con «Publicar cambios» (ver lib/publicar.js).
 import { sb, q, urlFoto } from "../lib/sb.js";
 import { $, esc, dinero, toast, confirmar, abrirHoja, ocupado, esqueletos, errorConReintento, leerFormulario, marcarErrores, interruptor } from "../lib/ui.js";
 import { vincularBorrador } from "../lib/borradores.js";
@@ -154,6 +154,7 @@ export async function formProducto(ctx) {
         <label class="campo"><span class="etiqueta">Precio desde</span>
           <span class="con-prefijo"><span>$</span><input class="entrada" name="precio_desde" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.precio_desde ?? "")}"></span></label>
       </div>
+      <p class="nota" style="margin:-6px 0 16px">Se muestra en el sitio como «Desde $…». Déjalo vacío para no mostrar precio.</p>
       <div class="tarjeta" style="margin-bottom:16px">
         <div class="opcion"><span class="texto-opcion">Mostrar en el catálogo<small>Oculto: su página lleva a la categoría hasta que lo vuelvas a mostrar.</small></span>${interruptor({ nombre: "visible", marcado: p.visible, etiqueta: "Mostrar en el catálogo" })}</div>
         <div class="opcion"><span class="texto-opcion">Destacado</span>${interruptor({ nombre: "destacado", marcado: p.destacado, etiqueta: "Destacado" })}</div>
@@ -208,7 +209,7 @@ export async function formProducto(ctx) {
       fila.orden = ((ultimos[0] && ultimos[0].orden) || 0) + 10;
     }
     try {
-      await guardar(fila, form.querySelector("[type=submit]"), "Guardado. Se publicará en el sitio en un momento.");
+      await guardar(fila, form.querySelector("[type=submit]"), "Guardado. Toca «Publicar cambios» cuando quieras verlo en el sitio.");
       location.hash = `#/catalogo?cat=${fila.categoria_id}`;
     } catch (err) { toast(err.message, { error: true }); }
   });
@@ -221,7 +222,7 @@ export async function formProducto(ctx) {
     });
     try {
       if (r === "ocultar") {
-        await guardar({ visible: false }, e.target.closest("button"), "Producto oculto. Se publicará en un momento.");
+        await guardar({ visible: false }, e.target.closest("button"), "Producto oculto. Toca «Publicar cambios» para quitarlo del sitio.");
         location.hash = `#/catalogo?cat=${p.categoria_id}`;
       }
       if (r === "borrar") {
@@ -230,7 +231,7 @@ export async function formProducto(ctx) {
         await q(() => sb.from("productos").delete().eq("id", id));
         borrador.limpiar();
         marcarCambio();
-        toast("Producto borrado. Se publicará en un momento.");
+        toast("Producto borrado. Toca «Publicar cambios» para quitarlo del sitio.");
         location.hash = `#/catalogo?cat=${p.categoria_id}`;
       }
     } catch (err) { toast(err.message, { error: true }); }
@@ -358,7 +359,7 @@ export async function formCategoria(ctx) {
       await ocupado(form.querySelector("[type=submit]"), () => q(() => (id ? sb.from("categorias").update(fila).eq("id", id) : sb.from("categorias").insert(fila))));
       borrador.limpiar();
       marcarCambio();
-      toast("Guardado. Se publicará en el sitio en un momento.");
+      toast("Guardado. Toca «Publicar cambios» cuando quieras verlo en el sitio.");
       location.hash = "#/catalogo/categorias";
     } catch (err) { toast(err.message, { error: true }); }
   });
@@ -374,7 +375,7 @@ export async function formCategoria(ctx) {
       if (!si) return;
       try {
         await q(() => sb.from("categorias").update({ visible: false }).eq("id", id));
-        borrador.limpiar(); marcarCambio(); toast("Categoría oculta. Se publicará en un momento.");
+        borrador.limpiar(); marcarCambio(); toast("Categoría oculta. Toca «Publicar cambios» para quitarla del sitio.");
         location.hash = "#/catalogo/categorias";
       } catch (err) { toast(err.message, { error: true }); }
       return;
