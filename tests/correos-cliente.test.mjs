@@ -110,8 +110,8 @@ describe("plantillas", () => {
     assert.equal(r.asunto, "No pudimos aceptar tu pedido CC-0042");
     assert.ok(!/Motivo/.test(r.html), "sin motivo no hay caja de motivo");
   });
-  test("enlace de WhatsApp para dudas (10 dígitos → 52…)", () => {
-    assert.match(correos.armarCorreo("listo", pedidoBase, cfg).html, /https:\/\/wa\.me\/522881234567/);
+  test("enlace de WhatsApp para dudas (10 dígitos → 521… en wa.me, mismo helper que el sitio)", () => {
+    assert.match(correos.armarCorreo("listo", pedidoBase, cfg).html, /https:\/\/wa\.me\/5212881234567/);
   });
   test("correo desconocido: error", () => {
     assert.throws(() => correos.armarCorreo("promocion", pedidoBase, cfg));
