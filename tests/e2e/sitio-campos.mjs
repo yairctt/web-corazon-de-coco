@@ -121,5 +121,13 @@ if (destacados.length) {
   ok(!/Mínimo 3 días|Pedidos con 3 días/.test(html("disenar.html")) || d === 3, "sin «3 días» fijos");
 }
 
+// 8. openingHours del JSON-LD desde el horario de Ajustes
+{
+  const { openingHours } = await import("../../src/js/comun/horario.mjs");
+  const bloques = [...html("index.html").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const bakery = bloques.find((b) => b["@type"] === "Bakery");
+  ok(bakery && JSON.stringify(bakery.openingHours) === JSON.stringify(openingHours(aj.horario)), `JSON-LD openingHours = ${JSON.stringify(bakery && bakery.openingHours)}`);
+}
+
 console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
 await br.close(); srv.close();

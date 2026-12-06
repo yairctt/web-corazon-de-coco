@@ -6,6 +6,25 @@ const DIAS = [
   ["viernes", "Vie"], ["sabado", "Sáb"], ["domingo", "Dom"],
 ];
 
+const SCHEMA = { lunes: "Mo", martes: "Tu", miercoles: "We", jueves: "Th", viernes: "Fr", sabado: "Sa", domingo: "Su" };
+
+/**
+ * openingHours de schema.org (JSON-LD del negocio): días seguidos con el mismo horario se agrupan.
+ * { lunes…viernes: 08:00-20:00, sabado: null, domingo: 16:00-20:00 } -> ["Mo-Fr 08:00-20:00", "Su 16:00-20:00"]
+ */
+export function openingHours(horario) {
+  const grupos = [];
+  DIAS.forEach(([clave], i) => {
+    const h = horario && horario[clave];
+    const rango = h && h.abre && h.cierra ? `${h.abre}-${h.cierra}` : null;
+    const ultimo = grupos[grupos.length - 1];
+    if (rango && ultimo && ultimo.rango === rango && ultimo.fin === i - 1) { ultimo.fin = i; return; }
+    if (rango) grupos.push({ rango, inicio: i, fin: i });
+  });
+  const codigo = (i) => SCHEMA[DIAS[i][0]];
+  return grupos.map((g) => `${g.inicio === g.fin ? codigo(g.inicio) : `${codigo(g.inicio)}-${codigo(g.fin)}`} ${g.rango}`);
+}
+
 /** "08:00" -> "8:00 AM", "16:00" -> "4:00 PM" */
 export function hora12(hhmm) {
   const [h, m] = String(hhmm).split(":").map(Number);

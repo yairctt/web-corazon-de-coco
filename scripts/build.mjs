@@ -18,7 +18,7 @@ import { crearIconos } from "./lib/iconos.mjs";
 import { crearImagenes } from "./lib/imagenes.mjs";
 import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
 import { construirPanel } from "./lib/panel.mjs";
-import { lineasHorario } from "../src/js/comun/horario.mjs";
+import { lineasHorario, openingHours } from "../src/js/comun/horario.mjs";
 import { numeroWa } from "../src/js/comun/whatsapp.cjs";
 import { CLAVES_TAMANO, precioTamano } from "../src/js/comun/tamanos.mjs";
 import {
@@ -142,6 +142,7 @@ const varsGlobales = {
   csp: CSP,
   avisoTopbar: textoTopbar(ajustes),
   horarioHtml: lineasHorario(ajustes.horario).map(escHtml).join("<br>"),
+  openingHoursJson: JSON.stringify(openingHours(ajustes.horario)),
   supabaseUrl: fuente.url,
   supabaseClave: fuente.clave,
   turnstileClave: fuente.turnstile,
@@ -302,7 +303,8 @@ async function renderPagina(p, contenido) {
     scriptsHead: scripts.join("\n"),
     robots: p.privada ? `  <meta name="robots" content="noindex, nofollow" />\n  <meta name="referrer" content="no-referrer" />` : "",
     insights: p.privada ? "" : `  <!-- Vercel Web Analytics (script oficial servido por Vercel en el mismo dominio; la cola window.va está en analitica.js) -->\n  <script defer src="/_vercel/insights/script.js"></script>`,
-    headExtra: [...(p.headExtra || []).map((n) => "  " + parcial(n)), p.jsonld || ""].join("\n"),
+    // Los parciales extra del <head> (p. ej. jsonld-bakery) usan variables de Ajustes ({{{openingHoursJson}}})
+    headExtra: [...(p.headExtra || []).map((n) => "  " + render(parcial(n), varsGlobales)), p.jsonld || ""].join("\n"),
     ...dockVars(p.dock),
     ...varsGlobales,
     ...(p.vars || {}),
