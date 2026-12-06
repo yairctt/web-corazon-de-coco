@@ -3018,6 +3018,23 @@ picture.foto > img {
 }
 .btn-pedir-cajita-wa.secundario:hover { background: #effcf4; }
 
+/* Botones según el estado del formulario: apagados (aria-disabled) hasta que lo obligatorio es válido.
+   Se pueden tocar (enfocan lo pendiente). Mientras envían: spinner (aria-busy). */
+.btn-pedir-cajita[aria-disabled="true"], .pedido-enviar[aria-disabled="true"] {
+  background: #b9c0ca; border-color: #b9c0ca; color: #fff; box-shadow: none; cursor: not-allowed; transform: none;
+}
+.btn-pedir-cajita[aria-disabled="true"]:hover { background: #b9c0ca; transform: none; }
+.btn-pedir-cajita[aria-busy="true"], .pedido-enviar[aria-busy="true"] { opacity: 0.85; cursor: wait; }
+.cdc-faltan { margin: 8px 4px 0; font-size: 0.86rem; color: #5f6b7a; text-align: center; line-height: 1.35; }
+.cdc-faltan + .btn-pedir-cajita-wa, .cdc-faltan + .pedido-alterno { margin-top: 10px; }
+.cdc-spinner {
+  width: 1.1em; height: 1.1em; border-radius: 50%; flex: none;
+  border: 2.5px solid rgba(255, 255, 255, 0.45); border-top-color: #fff;
+  animation: cdc-girar 0.8s linear infinite;
+}
+@keyframes cdc-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cdc-spinner { animation-duration: 2.4s; } }
+
 /* Aviso de privacidad: texto legal en un ancho de lectura, alineado a la izquierda, viñetas junto al texto */
 .aviso-privacidad .aviso-texto {
   max-width: 65ch;

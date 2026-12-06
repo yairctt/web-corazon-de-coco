@@ -106,7 +106,7 @@ export const hayRebanadasDisponibles = (antojos) => antojos.some((a) => a.dispon
 
 /** Invitación a pedir por encargo cuando ninguna rebanada está disponible (va debajo de la grilla). */
 export function htmlSinRebanadas(whatsapp, dias = 3) {
-  const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent("Hola! Me gustaría pedir un pastel por encargo (vía web - sin rebanadas)")}`;
+  const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent("¡Hola! Me gustaría pedir un pastel por encargo. ¿Qué fechas tienen disponibles?")}`;
   return `
       <div class="sin-rebanadas">
         <div class="sin-rebanadas-icono"><i class="fa fa-birthday-cake"></i></div>

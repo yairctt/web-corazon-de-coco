@@ -106,7 +106,16 @@ export async function formulario(ctx) {
     </form>`;
 
   const form = $("#form-promo", ctx.main);
-  const borrador = vincularBorrador(form, `promo:${id || "nueva"}`);
+  const validar = (d) => {
+    const errores = {};
+    if (!d.titulo.trim()) errores.titulo = "Escribe el título.";
+    const url = d.boton_url.trim();
+    if (d.boton_texto.trim() && !url) errores.boton_url = "Escribe a dónde lleva el botón.";
+    if (url && !/^\/[^\s]*$/.test(url) && !/^https:\/\/[^\s]+$/i.test(url)) errores.boton_url = "Debe empezar con / (página del sitio) o con https://";
+    if (d.fin && d.inicio && deLocal(d.fin) <= deLocal(d.inicio)) errores.fin = "Debe terminar después de empezar.";
+    return errores;
+  };
+  const borrador = vincularBorrador(form, `promo:${id || "nueva"}`, { validar });
   let fotoPrevia = urlFoto(p.foto);
   const pintarVista = () => {
     const d = leerFormulario(form);
@@ -126,13 +135,8 @@ export async function formulario(ctx) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = leerFormulario(form);
-    const errores = {};
-    if (!d.titulo.trim()) errores.titulo = "Escribe el título.";
     const url = d.boton_url.trim();
-    if (d.boton_texto.trim() && !url) errores.boton_url = "Escribe a dónde lleva el botón.";
-    if (url && !/^\/[^\s]*$/.test(url) && !/^https:\/\/[^\s]+$/i.test(url)) errores.boton_url = "Debe empezar con / (página del sitio) o con https://";
-    if (d.fin && d.inicio && deLocal(d.fin) <= deLocal(d.inicio)) errores.fin = "Debe terminar después de empezar.";
-    if (!marcarErrores(form, errores)) return;
+    if (!marcarErrores(form, validar(d))) return;
     const fila = {
       titulo: d.titulo.trim(), texto: d.texto.trim(), foto: d.foto || null,
       boton_texto: d.boton_texto.trim() || null, boton_url: d.boton_texto.trim() ? url : null,

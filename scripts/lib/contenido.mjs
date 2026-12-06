@@ -85,7 +85,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
   const desc = textoPlano(item.descripcion);
   let description = `${desc} Pídelo en Corazón de Coco, Cosamaloapan, Veracruz.`;
   if (description.length > 155) description = description.slice(0, 152).replace(/\s+\S*$/, "") + "…";
-  const waTexto = `¡Hola! Me gustaría cotizar el producto: ${item.nombre} (vía web - producto)`;
+  const waTexto = `¡Hola! Me gustaría cotizar: ${item.nombre}. ¿Me comparten el precio y la disponibilidad?`;
   const waUrl = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(waTexto)}`;
   const pedirDiseno = CATEGORIAS_PEDIR_DISENO.has(item.catSlug);
   const precio = textoPrecioDesde(item.precioDesde);

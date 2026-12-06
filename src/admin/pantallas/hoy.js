@@ -1,7 +1,7 @@
 // Inicio "Hoy": pedidos nuevos por revisar, rebanadas ("En el menú hoy" e inventario − / +), entregas de hoy y
 // mañana y accesos rápidos.
 import { sb, q, urlFoto } from "../lib/sb.js";
-import { $, esc, dinero, toast, esqueletos, errorConReintento, interruptor, abrirHoja, ocupado } from "../lib/ui.js";
+import { $, esc, dinero, toast, esqueletos, errorConReintento, interruptor, abrirHoja, ocupado, controlarBoton } from "../lib/ui.js";
 import { tarjetaPedido, activarEntregar, SELECT_PEDIDO } from "./pedidos.js";
 import { activarFlujo, marcarVistos } from "../lib/flujo.js";
 import { firmarFotos, activarReferencias } from "../lib/referencias.js";
@@ -229,6 +229,10 @@ function hojaFijar(r) {
         </div>
       </form>`, { etiqueta: `Piezas de ${r.nombre}`, alCerrar: (v) => resolver(v === true) });
     const form = hoja.querySelector("form");
+    controlarBoton(form, {
+      validar: (d) => { const n = Number(d.cantidad); return d.cantidad === "" || !Number.isInteger(n) || n < 0 || n > 999 ? { cantidad: "Escribe un número de 0 a 999." } : {}; },
+      hayCambios: () => form.cantidad.value !== String(r.stock ?? ""),
+    });
     form.cantidad.focus();
     const guardar = async (cantidad, boton) => {
       try {

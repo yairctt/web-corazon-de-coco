@@ -40,13 +40,22 @@ export function semanasDelMes(anio, mes) {
 
 /**
  * Motivo por el que una fecha no se puede elegir, o null si está disponible.
- * reglas: { minima, maxima, noDisponibles: Set, cerrado, cerradoHasta }
+ * reglas: { minima, maxima, noDisponibles: Set, cerrado, cerradoHasta, horario? }
+ * horario (de Ajustes): { lunes: {abre, cierra}, …, sabado: null } — un día sin horario no tiene servicio.
  */
 export function motivoNoDisponible(iso, reglas) {
   if (reglas.cerrado && !reglas.cerradoHasta) return "por ahora no estamos tomando pedidos";
   if (reglas.cerrado && reglas.cerradoHasta && iso < reglas.cerradoHasta) return `regresamos el ${partes(reglas.cerradoHasta).dia} de ${MESES[partes(reglas.cerradoHasta).mes]}`;
   if (iso < reglas.minima) return iso < reglas.hoy ? "fecha pasada" : `se necesitan ${reglas.anticipacion} días de anticipación`;
   if (reglas.maxima && iso > reglas.maxima) return "todavía no abrimos la agenda para esa fecha";
+  if (reglas.horario && !abreEseDia(iso, reglas.horario)) { const d = DIAS_SEMANA[diaSemana(iso)]; return `no abrimos los ${d.endsWith("s") ? d : d + "s"}`; }
   if (reglas.noDisponibles.has(iso)) return "no tenemos disponibilidad ese día";
   return null;
+}
+
+const CLAVES_DIA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
+/** ¿Hay servicio ese día según el horario? (mismas reglas que horario_del_dia/franjas_del_dia en SQL) */
+export function abreEseDia(iso, horario) {
+  const h = horario && horario[CLAVES_DIA[diaSemana(iso)]];
+  return !!(h && typeof h === "object" && /^\d{2}:\d{2}/.test(h.abre || "") && /^\d{2}:\d{2}/.test(h.cierra || "") && h.abre < h.cierra);
 }

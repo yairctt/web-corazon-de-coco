@@ -479,8 +479,26 @@ export async function formulario(ctx) {
 
   const form = $("#form-pedido", ctx.main);
   if (id) { firmarFotos(ctx.main); activarReferencias(ctx.main, () => p); }
-  const borrador = vincularBorrador(form, `pedido:${id || "nuevo"}`);
-  const piezas = () => { try { return JSON.parse(form.piezas_json ? form.piezas_json.value : "{}") || {}; } catch { return {}; } };
+  const piezasDe = (d) => { try { return JSON.parse(d.piezas_json || "{}") || {}; } catch { return {}; } };
+  // Mismas reglas que el formulario del sitio (src/js/comun/validacion.mjs); el teléfono es opcional aquí
+  const validar = (d) => {
+    const errores = {};
+    const nombre = validarNombre(d.cliente, { quien: "cliente" });
+    const tel = validarTelefono(d.telefono, { opcional: true });
+    const correo = validarCorreo(d.correo);
+    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { error: null };
+    if (nombre.error) errores.cliente = nombre.error;
+    if (tel.error) errores.telefono = tel.error;
+    if (correo.error) errores.correo = correo.error;
+    if (!d.fecha) errores.fecha = "Elige la fecha de entrega.";
+    if (dir.error) errores.direccion = dir.error;
+    if (d.total !== "" && Number(d.total) < 0) errores.total = "El total no puede ser negativo.";
+    if (d.anticipo !== "" && d.total !== "" && Number(d.anticipo) > Number(d.total)) errores.anticipo = "El anticipo es mayor que el total.";
+    if (!esWeb && d.tipo === "rebanadas" && form.piezas_json && !Object.keys(piezasDe(d)).length) errores.piezas_json = "Elige al menos una rebanada con +.";
+    return errores;
+  };
+  const borrador = vincularBorrador(form, `pedido:${id || "nuevo"}`, { validar });
+  const piezas = () => piezasDe({ piezas_json: form.piezas_json ? form.piezas_json.value : "{}" });
   const pintarPiezas = () => {
     if (!form.piezas_json) return;
     const sel = piezas();
@@ -564,21 +582,13 @@ export async function formulario(ctx) {
     const d = leerFormulario(form);
     const sel = piezas();
     const conPiezas = !esWeb && d.tipo === "rebanadas";
-    const errores = {};
-    // Mismas reglas que el formulario del sitio (src/js/comun/validacion.mjs); el teléfono es opcional aquí
+    const errores = validar(d);
+    if (errores.piezas_json) toast(errores.piezas_json, { error: true });
+    if (!marcarErrores(form, errores)) return;
     const nombre = validarNombre(d.cliente, { quien: "cliente" });
     const tel = validarTelefono(d.telefono, { opcional: true });
     const correo = validarCorreo(d.correo);
     const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { valor: "", error: null };
-    if (nombre.error) errores.cliente = nombre.error;
-    if (tel.error) errores.telefono = tel.error;
-    if (correo.error) errores.correo = correo.error;
-    if (!d.fecha) errores.fecha = "Elige la fecha de entrega.";
-    if (dir.error) errores.direccion = dir.error;
-    if (d.total !== "" && Number(d.total) < 0) errores.total = "El total no puede ser negativo.";
-    if (d.anticipo !== "" && d.total !== "" && Number(d.anticipo) > Number(d.total)) errores.anticipo = "El anticipo es mayor que el total.";
-    if (!marcarErrores(form, errores)) return;
-    if (conPiezas && !Object.keys(sel).length) { toast("Elige al menos una rebanada con +.", { error: true }); return; }
     const sumaPiezas = conPiezas ? listaRebanadas.reduce((s, r) => s + (sel[r.id] || 0) * Number(r.precio), 0) : 0;
     const fila = {
       tipo: d.tipo, cliente: nombre.valor, telefono: tel.valor || null, correo: correo.valor || null, producto_id: conPiezas ? null : d.producto_id || null,

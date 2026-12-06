@@ -499,3 +499,8 @@ input[type="date"].entrada, input[type="time"].entrada, input[type="datetime-loc
 .visor-marco { background: #1f2a38; border-radius: var(--radio-chico); display: flex; align-items: center; justify-content: center; min-height: 240px; overflow: hidden; }
 .visor-marco img { max-width: 100%; max-height: 68vh; object-fit: contain; display: block; }
 .visor-botones { justify-content: center; margin: 12px 0 4px; }
+
+/* ---------------------------------------------------------------- Botón según el estado del formulario
+   aria-disabled: sin cambios o con campos por corregir. Se puede tocar (enfoca lo pendiente), pero se ve apagado. */
+.btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn[aria-disabled="true"]:active { transform: none; }

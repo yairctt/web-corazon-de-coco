@@ -84,7 +84,7 @@ function detallesHtml(p) {
 }
 
 function pintar(p) {
-  const wa = `https://wa.me/${p.whatsapp || whatsappSitio}?text=${encodeURIComponent(`Hola Corazón de Coco, les escribo sobre mi pedido ${p.folio}.`)}`;
+  const wa = `https://wa.me/${p.whatsapp || whatsappSitio}?text=${encodeURIComponent(`¡Hola, Corazón de Coco! Les escribo sobre mi pedido ${p.folio}.`)}`;
   const terminado = p.estado === "cancelado" || p.estado === "rechazado";
   document.title = `Pedido ${p.folio} | Corazón de Coco`;
   const saludo = document.getElementById("seguimientoSaludo");
@@ -103,7 +103,7 @@ function pintar(p) {
 }
 
 function noEncontrado() {
-  const wa = `https://wa.me/${whatsappSitio}?text=${encodeURIComponent("Hola Corazón de Coco, no encuentro el enlace de mi pedido.")}`;
+  const wa = `https://wa.me/${whatsappSitio}?text=${encodeURIComponent("¡Hola, Corazón de Coco! No encuentro el enlace para ver mi pedido. ¿Me ayudan, por favor?")}`;
   caja.innerHTML = `
     <p class="seguimiento-descripcion aviso">No encontramos este pedido. Revisa que el enlace esté completo o escríbenos con tu folio.</p>
     <a class="seguimiento-wa" href="${esc(wa)}" target="_blank" rel="noopener noreferrer" data-wa-origen="seguimiento"><i class="fa fa-whatsapp"></i> Escribir por WhatsApp</a>`;
