@@ -37,15 +37,17 @@
       <div class="boutique-modal-body row">
         <!-- Izquierda: Imagen Redonda -->
         <div class="col-md-6 d-flex align-items-center justify-content-center mb-4 mb-md-0">
-          <div class="boutique-modal-img-wrapper">
-            <img id="modalImagen" src="" alt="" width="500" height="500">
+          <div class="foto-con-sello">
+            <div class="boutique-modal-img-wrapper">
+              <img id="modalImagen" src="" alt="" width="500" height="500">
+            </div>
+            <span id="modalFavorito" class="sello-favorito" role="img" aria-label="Favorito" title="Favorito" hidden><i class="fa fa-heart"></i></span>
           </div>
         </div>
         <!-- Derecha: Detalles -->
         <div class="col-md-6 d-flex flex-column justify-content-center">
           <h2 id="modalNombre" class="boutique-modal-title"></h2>
           <div class="boutique-modal-divider"></div>
-          <p id="modalFavorito" class="producto-favorito" hidden><i class="fa fa-heart"></i> Favorito de nuestros clientes</p>
           <p id="modalPrecio" class="producto-precio producto-precio-grande" hidden></p>
           <p id="modalDescripcion" class="boutique-modal-desc"></p>
           <div class="boutique-modal-actions acciones-doble mt-4">
