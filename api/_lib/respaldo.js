@@ -2,8 +2,8 @@
 // "respaldos", conservando las últimas copias. Lo usan el cron semanal (/api/respaldo) y las pruebas.
 const { sb } = require("./supabase");
 
-// Misma lista que el botón "Descargar respaldo" del panel (src/admin/lib/respaldo.js)
-const TABLAS = ["ajustes", "categorias", "productos", "rebanadas", "promociones", "pedidos", "fechas_bloqueadas", "redirecciones", "publicaciones"];
+// Misma lista que el botón "Descargar respaldo" del panel (src/admin/pantallas/mantenimiento.js)
+const TABLAS = ["ajustes", "ajustes_privados", "categorias", "productos", "rebanadas", "promociones", "pedidos", "pedido_items", "zonas_entrega", "fechas_bloqueadas", "redirecciones", "publicaciones"];
 const CONSERVAR = 8;
 const CARPETA = "semanal";
 const LOTE = 1000;
