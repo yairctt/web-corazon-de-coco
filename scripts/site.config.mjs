@@ -40,7 +40,7 @@ export const PAGINAS = [
     title: "Catálogo de Pasteles y Postres | Corazón de Coco Cosamaloapan",
     description: "Más de 75 diseños de pasteles temáticos, cupcakes, fresas y mesas de postres hechos en Cosamaloapan, Veracruz. Cotiza tu favorito por WhatsApp.",
     dock: "catalogo",
-    scripts: ["product.js"],
+    scripts: ["product.js", "visor.js"],
   },
   {
     archivo: "disenar",

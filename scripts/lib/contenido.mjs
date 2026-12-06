@@ -1,6 +1,6 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
-import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde, fraseAnticipacion } from "../../src/js/comun/sitio.mjs";
+import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde, fraseAnticipacion, textoDias } from "../../src/js/comun/sitio.mjs";
 import { enlaceWa } from "../../src/js/comun/whatsapp.cjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -45,6 +45,16 @@ export function renderAntojos(antojos, img) {
 /** Sello "Favorito" (producto destacado): tarjetas, vista rápida y página del producto. */
 export const SELLO_FAVORITO = `<span class="sello-favorito" role="img" aria-label="Favorito" title="Favorito"><i class="fa fa-heart"></i></span>`;
 
+/** Foto grande para el visor con zoom (data-foto-grande, data-foto-ancho, data-foto-alto). */
+const attrsFotoGrande = (item) => (item.fotoGrande
+  ? ` data-foto-grande="${esc(item.fotoGrande.url)}" data-foto-ancho="${item.fotoGrande.w}" data-foto-alto="${item.fotoGrande.h}"`
+  : "");
+
+/** Botón discreto (lupa) que abre el visor de la foto; src/js/visor.js lo atiende. */
+export function botonAmpliar(item, id = "") {
+  return `<button type="button"${id ? ` id="${id}"` : ""} class="foto-ampliar" data-accion="ampliar-foto" aria-label="Ampliar foto${item ? `: ${esc(item.nombre)}` : ""}"${item ? attrsFotoGrande(item) + ` data-foto-alt="${esc(item.nombre)}"` : ""}><i class="fa fa-search-plus"></i></button>`;
+}
+
 export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = {}) {
   // Etiqueta (p. ej. "Más vendido"): centrada arriba de la foto, una línea (title con el texto completo por si se corta)
   const badge = item.etiqueta ? `<span class="boutique-badge" title="${esc(item.etiqueta)}">${esc(item.etiqueta)}</span>` : "";
@@ -53,7 +63,7 @@ export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = 
   const precio = textoPrecioDesde(item.precioDesde);
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
-            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}${item.destacado ? " data-favorito" : ""}>
+            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}${item.destacado ? " data-favorito" : ""}${attrsFotoGrande(item)}>
               <div class="boutique-badge-container">
                 ${favorito}${badge}
                 <div class="boutique-product-img-wrapper">
@@ -112,6 +122,102 @@ export function renderFavoritos(catalogo, img) {
 }
 
 // ------------------------------------------------------------------ Página de producto
+// Una sola plantilla para todos los productos de todas las categorías: "Cómo pedir", "Datos útiles" y
+// "Preguntas frecuentes" son generales y usan solo valores de Ajustes (SITE los trae del build).
+// Cada bloque aparece solo si hay datos.
+
+/** "Efectivo y Transferencia" -> "efectivo y transferencia" (para usarlo a media oración). */
+const enMinusculas = (t) => t.replace(/(^|, | y )(\p{Lu})(?=\p{Ll})/gu, (m, sep, l) => sep + l.toLowerCase());
+
+/** Frase de entrega: recoger y, si está activo, domicilio (con la zona si está capturada). */
+function fraseEntrega(SITE) {
+  if (!SITE.domicilioActivo) return "Pasas a recogerlo a la tienda.";
+  return `Pasas a recogerlo a la tienda o te lo llevamos a domicilio${SITE.zonaEntrega ? ` (${SITE.zonaEntrega})` : ""}; el envío depende de la zona.`;
+}
+
+/** Tres pasos generales, válidos para cualquier producto. */
+function pasosComoPedir(SITE) {
+  return [
+    { t: "Elige tu diseño", d: "Pídelo tal cual o cuéntanos qué te gustaría cambiar." },
+    { t: "Envíanos tu pedido", d: "Con la fecha y los detalles; te confirmamos el precio y la disponibilidad por WhatsApp." },
+    { t: SITE.anticipo > 0 ? "Aparta tu fecha" : "Recíbelo",
+      d: SITE.anticipo > 0
+        ? `Con el ${SITE.anticipo}% de anticipo. ${SITE.domicilioActivo ? "Después lo recoges o te lo llevamos." : "Después pasas a recogerlo."}`
+        : (SITE.domicilioActivo ? "Lo recoges en la tienda o te lo llevamos a domicilio." : "Pasas a recogerlo a la tienda.") },
+  ];
+}
+
+/** Datos útiles desde Ajustes: anticipación, entrega y formas de pago (cada uno solo si hay dato). */
+function datosUtiles(SITE) {
+  const n = SITE.diasAnticipacion;
+  return [
+    Number.isInteger(n) && { icono: `<i class="fa fa-calendar"></i>`, t: "Anticipación", d: n > 0 ? `Pide con ${textoDias(n)} de anticipación como mínimo.` : "Recibimos pedidos para el mismo día." },
+    { icono: SITE.domicilioActivo ? `<i class="fa fa-truck"></i>` : `<i class="fa fa-shopping-bag"></i>`, t: SITE.domicilioActivo ? "Recoger o a domicilio" : "Para recoger", d: fraseEntrega(SITE) },
+    SITE.formasPago && { icono: `<i class="fa fa-credit-card"></i>`, t: "Formas de pago", d: `${SITE.formasPago}.` },
+  ].filter(Boolean);
+}
+
+/** Preguntas frecuentes generales (texto plano: se usan en la página y en el JSON-LD FAQPage). */
+export function preguntasFrecuentes(SITE) {
+  const n = SITE.diasAnticipacion;
+  const pago = [
+    SITE.anticipo > 0 ? `Para apartar tu fecha pedimos un anticipo del ${SITE.anticipo}% del total.` : "",
+    SITE.formasPago ? `Aceptamos ${enMinusculas(SITE.formasPago)}.` : "",
+  ].filter(Boolean).join(" ");
+  return [
+    Number.isInteger(n) && {
+      p: "¿Con cuánta anticipación debo hacer mi pedido?",
+      r: n > 0
+        ? `Te pedimos al menos ${textoDias(n)} de anticipación. Si lo necesitas antes, escríbenos por WhatsApp y te decimos si tenemos espacio.`
+        : "Recibimos pedidos para el mismo día, según la disponibilidad. Escríbenos por WhatsApp para confirmarlo.",
+    },
+    {
+      p: "¿Puedo pedir cambios al diseño?",
+      r: "Sí. Cuéntanos qué te gustaría cambiar (colores, tamaño, mensaje u otros detalles) y te decimos si se puede y cuánto cuesta.",
+    },
+    {
+      p: "¿Cuál es el precio final?",
+      r: "El precio final depende del tamaño y los detalles que elijas. Te lo confirmamos por WhatsApp antes de que pagues.",
+    },
+    pago && { p: "¿Cómo aparto y pago mi pedido?", r: pago },
+    { p: SITE.domicilioActivo ? "¿Entregan a domicilio?" : "¿Dónde recibo mi pedido?", r: SITE.domicilioActivo ? `Sí. ${fraseEntrega(SITE)}` : fraseEntrega(SITE) },
+  ].filter(Boolean);
+}
+
+/** "Cómo pedir", "Datos útiles" y "Preguntas frecuentes" (iguales en todas las páginas de producto). */
+function seccionesInfo(SITE) {
+  const pasos = pasosComoPedir(SITE);
+  const datos = datosUtiles(SITE);
+  const faq = preguntasFrecuentes(SITE);
+  return `
+  <section class="product_section producto-info">
+    <div class="container">
+      <div class="row">
+        <div class="col-lg-7 mb-4 mb-lg-0">
+          <h2 class="boutique-category-title producto-info-titulo">Cómo pedir</h2>
+          <ol class="producto-pasos">${pasos.map((x) => `
+            <li><strong>${esc(x.t)}</strong> <span>${esc(x.d)}</span></li>`).join("")}
+          </ol>
+        </div>${datos.length ? `
+        <div class="col-lg-5">
+          <h2 class="boutique-category-title producto-info-titulo">Datos útiles</h2>
+          <ul class="producto-datos">${datos.map((x) => `
+            <li><span class="producto-datos-icono" aria-hidden="true">${x.icono}</span><span><strong>${esc(x.t)}</strong> ${esc(x.d)}</span></li>`).join("")}
+          </ul>
+        </div>` : ""}
+      </div>${faq.length ? `
+      <div class="producto-faq">
+        <h2 class="boutique-category-title producto-info-titulo">Preguntas frecuentes</h2>${faq.map((f) => `
+        <details>
+          <summary>${esc(f.p)}<i class="fa fa-chevron-down"></i></summary>
+          <p>${esc(f.r)}</p>
+        </details>`).join("")}
+      </div>` : ""}
+    </div>
+  </section>
+`;
+}
+
 export function paginaProducto(item, catalogo, img, SITE) {
   const url = SITE.url + item.url;
   const desc = textoPlano(item.descripcion);
@@ -126,6 +232,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
   const inicio = relacionados.findIndex((p) => p.nombre > item.nombre);
   const mostrar = [...relacionados.slice(Math.max(inicio, 0)), ...relacionados.slice(0, Math.max(inicio, 0))].slice(0, 4);
 
+  const faq = preguntasFrecuentes(SITE);
   const jsonld = {
     "@context": "https://schema.org",
     "@graph": [
@@ -151,6 +258,11 @@ export function paginaProducto(item, catalogo, img, SITE) {
           { "@type": "ListItem", position: 4, name: item.nombre, item: url },
         ],
       },
+      ...(faq.length ? [{
+        "@type": "FAQPage",
+        "@id": url + "#preguntas",
+        mainEntity: faq.map((f) => ({ "@type": "Question", name: f.p, acceptedAnswer: { "@type": "Answer", text: f.r } })),
+      }] : []),
     ],
   };
 
@@ -182,10 +294,11 @@ export function paginaProducto(item, catalogo, img, SITE) {
       <div class="boutique-modal-body row align-items-center">
         <div class="col-md-6 d-flex align-items-center justify-content-center mb-4 mb-md-0">
           <div class="foto-con-sello">
-            <div class="boutique-modal-img-wrapper producto-detalle-img">
+            <div class="boutique-modal-img-wrapper producto-detalle-img" data-ampliar>
               ${img(item.imagen, { alt: item.nombre, lazy: false, prioridad: true, sizes: "(max-width: 767.98px) 260px, 320px" })}
             </div>${item.destacado ? `
             ${SELLO_FAVORITO}` : ""}
+            ${botonAmpliar(item)}
           </div>
         </div>
         <div class="col-md-6 d-flex flex-column justify-content-center">${precio ? `
@@ -209,7 +322,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
       </div>
     </div>
   </section>
-${mostrar.length ? `
+${seccionesInfo(SITE)}${mostrar.length ? `
   <section class="product_section" style="background-color: var(--c-brand-cream); padding: 40px 0 50px 0;">
     <div class="container">
       <div class="boutique-category-section">

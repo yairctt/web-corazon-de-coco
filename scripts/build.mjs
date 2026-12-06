@@ -116,7 +116,15 @@ const ajustes = datos.ajustes;
 // WhatsApp del negocio (Ajustes del panel) para todos los enlaces wa.me del sitio; en-vivo.js lo actualiza
 const waNumero = numeroWa(ajustes.whatsapp);
 const diasAnticipacion = Number.isInteger(ajustes.dias_anticipacion) ? ajustes.dias_anticipacion : 3;
-const sitio = { ...SITE, whatsapp: waNumero, diasAnticipacion };
+// Página de producto: "Cómo pedir", "Datos útiles" y "Preguntas frecuentes" usan estos ajustes (se toman en el
+// build: publicar el catálogo los actualiza)
+const sitio = {
+  ...SITE, whatsapp: waNumero, diasAnticipacion,
+  domicilioActivo: ajustes.domicilio_activo !== false,
+  zonaEntrega: String(ajustes.zona_entrega || "").trim(),
+  formasPago: textoMetodosPago(ajustes.metodos_pago),
+  anticipo: Number.isInteger(ajustes.anticipo_porcentaje) ? ajustes.anticipo_porcentaje : 0,
+};
 const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
 
@@ -179,6 +187,8 @@ await imagenes.procesarTodas([
 ]);
 // Ruta estable /images/<nombre>.webp de cada foto (la usan la bandeja, el modal y las imágenes para redes)
 for (const x of [...catalogo, ...antojos]) x.imagenEstable = imagenes.info.get(x.imagen).estable;
+// Foto grande de cada producto para el visor con zoom (página del producto y vista rápida)
+for (const p of catalogo) p.fotoGrande = imagenes.info.get(p.imagen).grande;
 
 /** HTML de una foto de producto: <picture> con AVIF/WebP y srcset. */
 const img = (ruta, opciones) => imagenes.picture(ruta, opciones);
@@ -378,7 +388,7 @@ escribir(path.join(DIST, "datos", "disenos.json"), JSON.stringify(Object.fromEnt
 // Una página estática por producto: /catalogo/<categoria>/<slug>
 for (const item of catalogo) {
   const { contenido, meta } = paginaProducto(item, catalogo, img, sitio);
-  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
+  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo", scripts: ["visor.js"] }, contenido) });
 }
 
 // Redirecciones registradas en Supabase (slug cambiado, producto borrado u oculto): página mínima con
