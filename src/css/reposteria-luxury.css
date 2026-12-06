@@ -165,6 +165,17 @@ h1, h2,
   color: var(--c-brand-primary);
 }
 
+/* Acceso secundario junto a los filtros (p. ej. "Rebanadas del día" en el catálogo): solo contorno, sin relleno */
+.app-chip.app-chip-secundario {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--c-brand-primary);
+  box-shadow: none;
+}
+.app-chip.app-chip-secundario:hover {
+  background: var(--c-brand-secondary);
+}
+
 /* Rediseño ligero para páginas internas (sin banner.jpg oscuro) */
 .boutique-page-header {
   position: relative !important;

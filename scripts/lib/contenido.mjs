@@ -392,7 +392,9 @@ export function paginaListado(categoria, catalogo, img, SITE, cfg) {
   const filtro = (href, texto, activo) =>
     `<a href="${href}" class="app-chip${activo ? " active" : ""}"${activo ? ' aria-current="page"' : ""}>${esc(texto)}</a>`;
   const filtros = [filtro("/catalogo", "Catálogo completo", !categoria),
-    ...categorias.map(([slug, nombre]) => filtro(`/catalogo/${slug}`, nombre, slug === catSlug))].join(`
+    ...categorias.map(([slug, nombre]) => filtro(`/catalogo/${slug}`, nombre, slug === catSlug)),
+    // Acceso a Rebanadas del día: siempre visible (si hoy no hay, Inicio ya lo dice) y nunca es el filtro activo
+    `<a href="/#antojos" class="app-chip app-chip-secundario"><i class="fa fa-cutlery"></i> Rebanadas del día</a>`].join(`
           `);
 
   const migasHtml = categoria
