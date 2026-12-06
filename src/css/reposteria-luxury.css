@@ -2420,6 +2420,25 @@ body.modal-open-scroll-lock {
 .producto-precio-grande { font-size: 1.25rem; color: var(--c-brand-dark); margin-bottom: 10px; }
 .producto-precio[hidden] { display: none; }
 
+/* Productos destacados ("Favorito"): insignia en la tarjeta y nota en el modal y la página del producto */
+.boutique-badge.boutique-badge-favorito {
+  right: auto;
+  left: -10px;
+  background-color: var(--c-brand-primary);
+  color: var(--c-brand-dark);
+  letter-spacing: 0.5px;
+}
+.producto-favorito {
+  font-family: var(--font-base);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--c-brand-dark);
+  margin: 0 0 8px;
+}
+.producto-favorito .fa { color: #d9536f; }
+.producto-favorito[hidden] { display: none; }
+.seccion-favoritos { background-color: var(--color-white); padding: 40px 0 30px; }
+
 /* ==========================================================================
    CLASES SEMÁNTICAS PARA HEADER Y APP DRAWER (SIN ESTILOS EN LÍNEA)
    ========================================================================== */

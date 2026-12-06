@@ -1,0 +1,75 @@
+// Campos de Supabase que el sitio publica (rama campos-reales): favoritos, formas de pago, precios por tamaño,
+// días de anticipación y horario en el JSON-LD. Lee el dist/ de dev y compara con los datos de dev.
+// Uso: node sitio-campos.mjs <dist>
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import { createClient } from "@supabase/supabase-js";
+import { startServer, CHROME } from "./_comun.mjs";
+import { proyecto } from "../../scripts/lib/entorno.mjs";
+
+const [root] = process.argv.slice(2);
+const srv = await startServer(root, 5260);
+const B = "http://127.0.0.1:5260";
+const br = await chromium.launch({ executablePath: CHROME });
+const dev = proyecto("dev");
+const publico = createClient(dev.url, dev.publishable, { auth: { persistSession: false } });
+let fallos = 0;
+const ok = (c, m) => { console.log(`${c ? "  OK  " : "  FALLA"} ${m}`); if (!c) fallos++; };
+const BLOQUEAR = /google-analytics\.com|analytics\.google\.com|google\.com\/(g|ccm)\/collect|googletagmanager\.com\/(g|td)\/|_vercel/;
+
+async function pagina(ruta, modificar = {}) {
+  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.route(BLOQUEAR, (r) => r.abort());
+  for (const [tabla, fn] of Object.entries(modificar)) {
+    await ctx.route(new RegExp(`/rest/v1/${tabla}\\?`), async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: fn(await res.json()) });
+    });
+  }
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(e.message));
+  await p.goto(B + ruta, { waitUntil: "domcontentloaded" });
+  return { p, ctx, errores };
+}
+
+const { data: [aj] } = await publico.from("ajustes").select("*").eq("id", 1);
+const { data: destacados } = await publico.from("productos").select("nombre").eq("destacado", true);
+const html = (archivo) => fs.readFileSync(path.join(root, archivo), "utf8");
+
+// 4. Favoritos
+{
+  const { p, ctx, errores } = await pagina("/");
+  const n = await p.locator("#favoritos .boutique-product-card").count();
+  if (destacados.length) {
+    ok(n === Math.min(6, destacados.length), `Inicio: sección "Los favoritos" con ${n} tarjeta(s)`);
+    ok(await p.locator("#favoritos .boutique-badge-favorito").count() === n, "cada favorito lleva la insignia");
+    const orden = await p.evaluate(() => [...document.querySelectorAll("section")].map((s) => s.id || s.className));
+    ok(orden.indexOf("favoritos") === orden.indexOf("antojos") + 1, "la sección va debajo de Rebanadas");
+  } else ok(n === 0 && !(await p.locator("#favoritos").count()), "sin destacados la sección no aparece");
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  await ctx.close();
+}
+if (destacados.length) {
+  const { p, ctx } = await pagina("/catalogo");
+  // En cada categoría, los favoritos van primero
+  const bien = await p.evaluate(() => [...document.querySelectorAll(".boutique-category-section")].every((sec) => {
+    const marcas = [...sec.querySelectorAll(".boutique-product-card")].map((c) => c.hasAttribute("data-favorito"));
+    return marcas.indexOf(false) === -1 || !marcas.slice(marcas.indexOf(false)).includes(true);
+  }));
+  ok(bien, "catálogo: los favoritos van primero dentro de su categoría");
+  await p.locator(".boutique-product-card[data-favorito]").first().click();
+  await p.waitForSelector("#modalProducto.show");
+  ok(await p.isVisible("#modalFavorito"), "modal: muestra «Favorito»");
+  await p.keyboard.press("Escape");
+  await p.locator(".boutique-product-card:not([data-favorito])").first().click();
+  await p.waitForSelector("#modalProducto.show");
+  ok(!(await p.isVisible("#modalFavorito")), "modal: un producto normal no lo muestra");
+  const href = await p.locator(".boutique-product-card[data-favorito]").first().getAttribute("href");
+  ok(html(`${href.slice(1)}.html`).includes("producto-favorito"), "página del producto: muestra «Favorito»");
+  await ctx.close();
+}
+
+console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
+await br.close(); srv.close();

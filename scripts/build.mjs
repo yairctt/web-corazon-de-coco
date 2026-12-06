@@ -11,7 +11,7 @@ import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS } from "./site.config.mjs";
 import {
-  renderAntojos, renderCatalogo, paginaProducto, paginaCategoria, paginaRedireccion,
+  renderAntojos, renderCatalogo, renderFavoritos, paginaProducto, paginaCategoria, paginaRedireccion,
   catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml, CATEGORIAS_PEDIR_DISENO,
 } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
@@ -337,6 +337,7 @@ const contenidoGenerado = {
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
   catalogo: renderCatalogo(catalogo, img),
+  favoritos: renderFavoritos(catalogo, img),
 };
 
 const salidas = []; // { archivo, html, ruta }

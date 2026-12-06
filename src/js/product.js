@@ -37,6 +37,8 @@
       modalImagen.alt = nombre;
     }
     if (modalDesc) modalDesc.innerHTML = card.dataset.descripcion;
+    const modalFavorito = document.getElementById('modalFavorito');
+    if (modalFavorito) modalFavorito.hidden = !card.hasAttribute('data-favorito');
     const modalPrecio = document.getElementById('modalPrecio');
     if (modalPrecio) {
       modalPrecio.textContent = card.dataset.precioDesde || '';
