@@ -122,6 +122,8 @@ export function renderFavoritos(catalogo, img) {
 }
 
 // ------------------------------------------------------------------ Página de producto
+/** Nota bajo la descripción: válida para cualquier producto (va seguida de la frase de anticipación de Ajustes). */
+export const NOTA_PRODUCTO = "Pídelo tal cual o con tus cambios y te confirmamos precio y disponibilidad por WhatsApp.";
 // Una sola plantilla para todos los productos de todas las categorías: "Cómo pedir", "Datos útiles" y
 // "Preguntas frecuentes" son generales y usan solo valores de Ajustes (SITE los trae del build).
 // Cada bloque aparece solo si hay datos.
@@ -304,9 +306,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
         <div class="col-md-6 d-flex flex-column justify-content-center">${precio ? `
           <p class="producto-precio producto-precio-grande">${esc(precio)}</p>` : ""}
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
-          <p class="producto-detalle-nota">${pedirDiseno
-            ? `Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. ${fraseAnticipacion(SITE.diasAnticipacion)}`
-            : `Cada pastel se hace a la medida: te enviamos la cotización por WhatsApp. ${fraseAnticipacion(SITE.diasAnticipacion)}`}</p>
+          <p class="producto-detalle-nota">${NOTA_PRODUCTO} ${fraseAnticipacion(SITE.diasAnticipacion)}</p>
           <div class="boutique-modal-actions acciones-doble mt-4">${pedirDiseno ? `
             <a href="${esc(urlPedirDiseno(item))}" data-pedir-diseno class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-birthday-cake mr-2" style="font-size: 1.2rem;"></i> Pedir este diseño
