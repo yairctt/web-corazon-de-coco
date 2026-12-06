@@ -4,6 +4,7 @@ import { $, $$, esc, toast, abrirHoja, ocupado, esqueletos, errorConReintento, l
 import { vincularBorrador } from "../lib/borradores.js";
 import { textoTopbar } from "../../js/comun/sitio.mjs";
 import { hoyMx } from "../../js/comun/fechas.mjs";
+import { numeroGuardado } from "../../js/comun/whatsapp.cjs";
 
 const DIAS = [["lunes", "Lunes"], ["martes", "Martes"], ["miercoles", "Miércoles"], ["jueves", "Jueves"], ["viernes", "Viernes"], ["sabado", "Sábado"], ["domingo", "Domingo"]];
 const METODOS = ["Efectivo", "Transferencia", "Tarjeta", "Depósito en OXXO"];
@@ -172,7 +173,7 @@ export async function formulario(ctx) {
         <h2 class="titulo-seccion"><i class="fa fa-whatsapp"></i> WhatsApp del negocio</h2>
         <label class="campo"><span class="sr-only">Número de WhatsApp</span>
           <input class="entrada" name="whatsapp" type="tel" inputmode="numeric" value="${esc(a.whatsapp)}">
-          <span class="ayuda">Con lada de país, sin espacios. Ej. 521 + 10 dígitos.</span></label>
+          <span class="ayuda">Tus 10 dígitos (se guarda con 52 de México). Todos los botones de WhatsApp del sitio y de los correos usan este número.</span></label>
       </section>
 
       <section class="tarjeta seccion">
@@ -200,7 +201,7 @@ export async function formulario(ctx) {
     const dias = Number(d.dias_anticipacion);
     if (!Number.isInteger(dias) || dias < 0 || dias > 60) errores.dias_anticipacion = "Entre 0 y 60 días.";
     if (d.capacidad_por_dia !== "" && !(Number.isInteger(Number(d.capacidad_por_dia)) && Number(d.capacidad_por_dia) > 0)) errores.capacidad_por_dia = "Un número mayor que 0, o vacío.";
-    if (!/^[0-9]{10,15}$/.test(String(d.whatsapp || "").replace(/\D/g, ""))) errores.whatsapp = "Revisa el número (10 a 15 dígitos).";
+    if (!/^[0-9]{10,15}$/.test(String(d.whatsapp || "").replace(/\D/g, ""))) errores.whatsapp = "Revisa el número: 10 dígitos (o con lada de país).";
     for (const [k, t] of DIAS) {
       if (d[`abierto_${k}`] && (!d[`abre_${k}`] || !d[`cierra_${k}`] || d[`abre_${k}`] >= d[`cierra_${k}`])) errores[`cierra_${k}`] = `${t}: la hora de cierre debe ser después de la de apertura.`;
     }
@@ -248,7 +249,7 @@ export async function formulario(ctx) {
     if (errores.precios_json) toast(errores.precios_json, { error: true });
     if (!marcarErrores(form, errores)) return;
     const dias = Number(d.dias_anticipacion);
-    const wa = d.whatsapp.replace(/\D/g, "");
+    const wa = numeroGuardado(d.whatsapp); // 10 dígitos -> 52 + número
     const horario = {};
     for (const [k] of DIAS) horario[k] = d[`abierto_${k}`] ? { abre: d[`abre_${k}`], cierra: d[`cierra_${k}`] } : null;
     const precios = {};

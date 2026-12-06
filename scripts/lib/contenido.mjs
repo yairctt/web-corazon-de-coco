@@ -1,6 +1,7 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
 import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde } from "../../src/js/comun/sitio.mjs";
+import { enlaceWa } from "../../src/js/comun/whatsapp.cjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -86,7 +87,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
   let description = `${desc} Pídelo en Corazón de Coco, Cosamaloapan, Veracruz.`;
   if (description.length > 155) description = description.slice(0, 152).replace(/\s+\S*$/, "") + "…";
   const waTexto = `¡Hola! Me gustaría cotizar: ${item.nombre}. ¿Me comparten el precio y la disponibilidad?`;
-  const waUrl = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(waTexto)}`;
+  const waUrl = enlaceWa(SITE.whatsapp, waTexto);
   const pedirDiseno = CATEGORIAS_PEDIR_DISENO.has(item.catSlug);
   const precio = textoPrecioDesde(item.precioDesde);
 

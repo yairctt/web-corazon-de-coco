@@ -371,7 +371,7 @@ function actualizarResumenBuilder() {
   mensaje += `• Fecha del evento: ${formatearFecha(configPastel.fechaEntrega)}\n\n`;
   mensaje += `¿Me podrían compartir la cotización y disponibilidad en agenda? ¡Muchas gracias!`;
   if (btnWa) {
-    btnWa.href = `https://wa.me/5212881409816?text=${encodeURIComponent(mensaje)}`;
+    btnWa.href = `https://wa.me/${window.WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`;
   }
 }
 

@@ -10,7 +10,6 @@ import { LIMITES } from "./comun/validacion.mjs";
 const MAX_PIEZAS = LIMITES.cantidad;
 const piezasValidas = (n) => Math.max(0, Math.min(MAX_PIEZAS, Math.floor(Number(n)) || 0));
 
-const WHATSAPP_PHONE = "5212881409816";
 
 let catalogoAntojos = [];
 let bandejaAntojos = {};
@@ -262,7 +261,7 @@ function renderizarCajitaModal(items, totalMonto) {
   textoWA += `\nTotal: $${totalMonto} MXN\n`;
   textoWA += `¿Qué día lo tienen disponible? ¡Muchas gracias!`;
 
-  btnWa.href = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(textoWA)}`;
+  btnWa.href = `https://wa.me/${window.WHATSAPP_NUMERO}?text=${encodeURIComponent(textoWA)}`;
 }
 
 window.modificarItemBandeja = function(id, delta) {

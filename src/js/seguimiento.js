@@ -7,6 +7,7 @@
 import { esc } from "./comun/sitio.mjs";
 import { URL_SB, supabaseDisponible, urlFoto } from "./comun/supabase.mjs";
 import { etiquetaLarga } from "./comun/fechas.mjs";
+import { enlaceWa } from "./comun/whatsapp.cjs";
 
 const caja = document.getElementById("seguimiento");
 const dinero = (n) => `$${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 })}`;
@@ -16,7 +17,7 @@ const NOMBRES = {
   listo: "Listo", entregado: "Entregado", cancelado: "Cancelado", rechazado: "No aceptado",
 };
 const token = (location.pathname.match(/^\/pedido\/([A-Za-z0-9_-]{20,})\/?$/) || [])[1] || null;
-const whatsappSitio = window.WHATSAPP_NUMERO || "5212881409816";
+const whatsappSitio = window.WHATSAPP_NUMERO;
 
 /** Devuelve el pedido, null si no existe, o lanza si no hubo conexión. */
 async function consultar() {
@@ -84,7 +85,7 @@ function detallesHtml(p) {
 }
 
 function pintar(p) {
-  const wa = `https://wa.me/${p.whatsapp || whatsappSitio}?text=${encodeURIComponent(`¡Hola, Corazón de Coco! Les escribo sobre mi pedido ${p.folio}.`)}`;
+  const wa = enlaceWa(p.whatsapp || whatsappSitio, `¡Hola, Corazón de Coco! Les escribo sobre mi pedido ${p.folio}.`);
   const terminado = p.estado === "cancelado" || p.estado === "rechazado";
   document.title = `Pedido ${p.folio} | Corazón de Coco`;
   const saludo = document.getElementById("seguimientoSaludo");
@@ -103,7 +104,7 @@ function pintar(p) {
 }
 
 function noEncontrado() {
-  const wa = `https://wa.me/${whatsappSitio}?text=${encodeURIComponent("¡Hola, Corazón de Coco! No encuentro el enlace para ver mi pedido. ¿Me ayudan, por favor?")}`;
+  const wa = enlaceWa(whatsappSitio, "¡Hola, Corazón de Coco! No encuentro el enlace para ver mi pedido. ¿Me ayudan, por favor?");
   caja.innerHTML = `
     <p class="seguimiento-descripcion aviso">No encontramos este pedido. Revisa que el enlace esté completo o escríbenos con tu folio.</p>
     <a class="seguimiento-wa" href="${esc(wa)}" target="_blank" rel="noopener noreferrer" data-wa-origen="seguimiento"><i class="fa fa-whatsapp"></i> Escribir por WhatsApp</a>`;

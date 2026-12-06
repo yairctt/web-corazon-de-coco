@@ -43,6 +43,16 @@ async function pagina(ruta, modificar = {}) {
   await ctx.close();
 }
 
+// 1b. WhatsApp cambiado en Ajustes (10 dígitos): todos los enlaces wa.me usan 521 + número sin publicar
+{
+  const { p, ctx, errores } = await pagina("/contacto", { ajustes: (d) => d.map((a) => ({ ...a, whatsapp: "2889998877" })) });
+  const hrefs = await p.$$eval('a[href^="https://wa.me/"]', (as) => as.map((a) => a.href));
+  ok(hrefs.length > 2 && hrefs.every((h) => h.startsWith("https://wa.me/5212889998877?")), `enlaces wa.me con el número nuevo (${hrefs.length})`);
+  ok(await p.evaluate(() => window.WHATSAPP_NUMERO === "5212889998877"), "window.WHATSAPP_NUMERO actualizado");
+  ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
+  await ctx.close();
+}
+
 // 2. Una rebanada agotada (0 piezas, sigue en el menú) y otra con precio nuevo
 {
   const { p, ctx, errores } = await pagina("/", { rebanadas: (d) => d.map((r) => r.clave === "red-velvet" ? { ...r, nivel: "agotado" } : r.clave === "brownie-chispas" ? { ...r, precio: 42 } : r) });

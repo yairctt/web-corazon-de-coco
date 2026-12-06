@@ -6,7 +6,6 @@ export const SUPABASE_REF = { produccion: "ftfzhrvmawzohysfmocb", dev: "jphqquaz
 export const SITE = {
   url: "https://www.corazondcoco.com",
   nombre: "Corazón de Coco",
-  whatsapp: "5212881409816",
   // Correo de contacto público (el mismo del pie de página); se usa en el aviso de privacidad
   correoContacto: "aurachavezfri@gmail.com",
   ogImage: { path: "/images/og-corazon-de-coco.jpg", width: 1200, height: 630, alt: "Pastel con frutos frescos de Corazón de Coco, Cosamaloapan" },

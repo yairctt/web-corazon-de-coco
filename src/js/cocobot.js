@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Historial de la conversación
     let chatHistory = [];
-    const whatsappNumber = "5212881409816"; // Cambiar por el número real del cliente
+    const whatsappNumber = window.WHATSAPP_NUMERO; // Ajustes del panel (meta cdc-whatsapp)
 
     // 3. Event Listeners
     toggler.addEventListener("click", () => {

@@ -20,6 +20,7 @@ import { pintarPendientes, faltanDe, ocupar } from "./comun/boton-estado.mjs";
 import { rest } from "./comun/supabase.mjs";
 import { hoyMx, sumarDias, etiquetaLarga } from "./comun/fechas.mjs";
 import { LIMITES, validarPedido, filtrarTelefono, contador } from "./comun/validacion.mjs";
+import { numeroWa } from "./comun/whatsapp.cjs";
 
 const meta = (n) => (document.querySelector(`meta[name="${n}"]`) || {}).content || "";
 const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -176,7 +177,7 @@ async function abrir(o) {
   if (typeof window.lockBodyScroll === "function") window.lockBodyScroll();
   const panel = capa.querySelector(".pedido-panel");
   const form = capa.querySelector("#pedidoForm");
-  const estado = { o, ev: {}, fecha: o.tipo === "pastel" ? o.fecha : null, token: null, zonas: [], whatsapp: window.WHATSAPP_NUMERO || "5212881409816" };
+  const estado = { o, ev: {}, fecha: o.tipo === "pastel" ? o.fecha : null, token: null, zonas: [], whatsapp: numeroWa(window.WHATSAPP_NUMERO) };
   const tecla = (e) => {
     if (e.key === "Escape") { e.stopPropagation(); cerrar(); }
     if (e.key === "Tab") { // el foco no sale del formulario
@@ -206,7 +207,7 @@ async function abrir(o) {
     ...dias.map((d) => rest("rpc/evaluar_fecha", { metodo: "POST", cuerpo: { p_tipo: o.tipo, p_fecha: d } })),
   ]);
   if (!abierto || abierto.capa !== capa) return; // se cerró mientras cargaba
-  if (Array.isArray(ajustes) && ajustes[0]) estado.whatsapp = ajustes[0].whatsapp;
+  if (Array.isArray(ajustes) && ajustes[0]) estado.whatsapp = numeroWa(ajustes[0].whatsapp);
   estado.zonas = Array.isArray(zonas) ? zonas : [];
   dias.forEach((d, i) => { estado.ev[d] = evaluaciones[i] || null; });
   if (evaluaciones.some((x) => !x)) return mostrarError(form, "No pudimos cargar los horarios. Revisa tu conexión o pide por WhatsApp.");

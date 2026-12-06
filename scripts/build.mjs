@@ -19,6 +19,7 @@ import { crearImagenes } from "./lib/imagenes.mjs";
 import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
 import { construirPanel } from "./lib/panel.mjs";
 import { lineasHorario } from "../src/js/comun/horario.mjs";
+import { numeroWa } from "../src/js/comun/whatsapp.cjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
   htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles,
@@ -111,6 +112,9 @@ const datos = await leerContenido(fuente);
 const catalogo = catalogoDesdeSupabase(datos.categorias, datos.productos);
 const antojos = rebanadasComoAntojos(rebanadasVisibles(datos.rebanadas, datos.ajustes));
 const ajustes = datos.ajustes;
+// WhatsApp del negocio (Ajustes del panel) para todos los enlaces wa.me del sitio; en-vivo.js lo actualiza
+const waNumero = numeroWa(ajustes.whatsapp);
+const sitio = { ...SITE, whatsapp: waNumero };
 const textosPorCategoria = Object.fromEntries(datos.categorias.map((c) => [c.nombre, textosCategoria(c, CATEGORIAS[c.nombre])]));
 console.log(`Contenido desde Supabase (${fuente.nombre}): ${catalogo.length} productos, ${antojos.length} rebanadas, ${datos.redirecciones.length} redirecciones`);
 
@@ -140,6 +144,7 @@ const varsGlobales = {
   supabaseClave: fuente.clave,
   turnstileClave: fuente.turnstile,
   correoContacto: SITE.correoContacto,
+  waNumero,
   jsPedido: "", // se completa al emitir los scripts
   cssPedido: "",
 };
@@ -327,7 +332,7 @@ const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
   firmaRebanadas: firmaRebanadas(antojos),
   subtituloRebanadas: hayRebanadas ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS,
-  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(ajustes.whatsapp, ajustes.dias_anticipacion),
+  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(waNumero, ajustes.dias_anticipacion),
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
@@ -355,7 +360,7 @@ escribir(path.join(DIST, "datos", "disenos.json"), JSON.stringify(Object.fromEnt
 
 // Una página estática por producto: /catalogo/<categoria>/<slug>
 for (const item of catalogo) {
-  const { contenido, meta } = paginaProducto(item, catalogo, img, SITE);
+  const { contenido, meta } = paginaProducto(item, catalogo, img, sitio);
   salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo" }, contenido) });
 }
 

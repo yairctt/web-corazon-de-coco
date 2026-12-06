@@ -16,6 +16,7 @@ import {
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
 import { rest, urlFoto, supabaseDisponible } from "./comun/supabase.mjs";
+import { numeroWa } from "./comun/whatsapp.cjs";
 
 window.cdcSupabase = { rest, urlFoto, disponible: supabaseDisponible };
 
@@ -29,6 +30,12 @@ function aplicarAjustes(ajustes) {
   if (horario) {
     const html = lineasHorario(ajustes.horario).map(esc).join("<br>");
     if (html && horario.innerHTML !== html) horario.innerHTML = html;
+  }
+  // WhatsApp del negocio: si cambió en Ajustes después del último build, se corrigen todos los enlaces wa.me
+  const wa = numeroWa(ajustes.whatsapp);
+  if (wa !== window.WHATSAPP_NUMERO) {
+    window.WHATSAPP_NUMERO = wa;
+    document.querySelectorAll('a[href^="https://wa.me/"]').forEach((a) => { a.href = a.href.replace(/^https:\/\/wa\.me\/\d+/, `https://wa.me/${wa}`); });
   }
   window.cdcAjustes = ajustes;
   document.dispatchEvent(new CustomEvent("cdc:ajustes", { detail: ajustes }));
@@ -115,7 +122,7 @@ async function iniciar() {
   ]);
   const aj = Array.isArray(ajustes) && ajustes[0];
   if (aj) aplicarAjustes(aj);
-  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadasVisibles(rebanadas, aj), (aj && aj.whatsapp) || "5212881409816", aj && Number.isInteger(aj.dias_anticipacion) ? aj.dias_anticipacion : 3);
+  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadasVisibles(rebanadas, aj), window.WHATSAPP_NUMERO, aj && Number.isInteger(aj.dias_anticipacion) ? aj.dias_anticipacion : 3);
   if (Array.isArray(promos)) aplicarPromos(promos);
   // Señal de que terminó (útil para pruebas y para revisar en el navegador): "ok" o "sin-datos"
   document.documentElement.dataset.cdcEnVivo = aj ? "ok" : "sin-datos";

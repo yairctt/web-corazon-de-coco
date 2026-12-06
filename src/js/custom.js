@@ -142,8 +142,9 @@ function cerrarTopBar() {
 // ==========================================================================
 // 5. MEDICIÓN DE CLICS A WHATSAPP (GA4)
 // ==========================================================================
-// Número único del negocio para todos los enlaces wa.me
-window.WHATSAPP_NUMERO = "5212881409816";
+// Número del negocio para todos los enlaces wa.me: lo pone el build desde Ajustes (meta cdc-whatsapp)
+// y en-vivo.js lo actualiza si la dueña lo cambia en el panel.
+window.WHATSAPP_NUMERO = (document.querySelector('meta[name="cdc-whatsapp"]') || {}).content || "";
 
 // Envía el evento click_whatsapp a GA4 con el origen del clic
 window.trackWa = function(origen) {

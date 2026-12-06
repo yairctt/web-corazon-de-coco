@@ -1,5 +1,6 @@
 // Plantillas compartidas entre el build (pre-render) y el sitio en vivo (src/js/en-vivo.js).
 // Cualquier cambio aquí se ve igual en el HTML estático y en lo que se dibuja con datos frescos.
+import { enlaceWa } from "./whatsapp.cjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -106,7 +107,7 @@ export const hayRebanadasDisponibles = (antojos) => antojos.some((a) => a.dispon
 
 /** Invitación a pedir por encargo cuando ninguna rebanada está disponible (va debajo de la grilla). */
 export function htmlSinRebanadas(whatsapp, dias = 3) {
-  const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent("¡Hola! Me gustaría pedir un pastel por encargo. ¿Qué fechas tienen disponibles?")}`;
+  const wa = enlaceWa(whatsapp, "¡Hola! Me gustaría pedir un pastel por encargo. ¿Qué fechas tienen disponibles?");
   return `
       <div class="sin-rebanadas">
         <div class="sin-rebanadas-icono"><i class="fa fa-birthday-cake"></i></div>
