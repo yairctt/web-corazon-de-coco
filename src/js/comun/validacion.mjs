@@ -142,6 +142,18 @@ export function validarColonia(zona, colonia) {
   return { valor: { zona_id: undefined, colonia: t }, error, campo: error ? "colonia" : null };
 }
 
+/**
+ * Nombre de una zona de entrega (panel → Zonas de entrega). Misma regla que la colonia guardada en el pedido
+ * (colonia_valida() en SQL): 2–60 caracteres, texto limpio. Así una zona mal escrita no rompe crear_pedido_web.
+ */
+export function validarNombreZona(v) {
+  const t = limpiarTexto(v);
+  if (!t) return r(t, "Escribe el nombre de la colonia.");
+  if (t.length < LIMITES.colonia.min) return r(t, `El nombre de la colonia debe tener al menos ${LIMITES.colonia.min} caracteres.`);
+  if (t.length > LIMITES.colonia.max) return r(t, `El nombre de la colonia puede tener hasta ${LIMITES.colonia.max} caracteres.`);
+  return r(t);
+}
+
 /** Dedicatoria en el pastel: máx. 40; letras, números y signos básicos (sin emojis: no se pueden escribir en un pastel). */
 export function validarDedicatoria(v) {
   const t = limpiarTexto(v);

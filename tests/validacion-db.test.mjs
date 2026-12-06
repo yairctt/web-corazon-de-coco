@@ -156,3 +156,15 @@ describe("crear_pedido_web() sin pasar por /api/pedido", () => {
     assert.equal((await llamar({ fecha, franja, entrega: "domicilio", colonia: "Centro 🏠", direccion: "Calle Hidalgo 5" })).message, "colonia_invalida");
   });
 });
+
+describe("CHECK en zonas_entrega (misma regla que pedidos.colonia)", () => {
+  test("rechaza nombres fuera de regla y acepta uno válido", async () => {
+    for (const nombre of ["A", "a".repeat(61), `${MARCA}  Doble`, ` ${MARCA}`, `<b>${MARCA}</b>`]) {
+      const { error } = await servicio.from("zonas_entrega").insert({ nombre, costo: 0, activa: false });
+      assert.ok(error && error.code === "23514" && /zonas_entrega_nombre_valido/.test(error.message), `debía rechazarse: ${nombre}`);
+    }
+    const { data, error } = await servicio.from("zonas_entrega").insert({ nombre: `${MARCA} Zona`, costo: 0, activa: false }).select().single();
+    assert.equal(error, null);
+    await servicio.from("zonas_entrega").delete().eq("id", data.id);
+  });
+});

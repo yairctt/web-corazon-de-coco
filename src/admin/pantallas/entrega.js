@@ -1,6 +1,7 @@
 // Zonas de entrega a domicilio: colonias con su costo de envío. En el sitio solo aparecen las activas;
 // el cliente también puede elegir "Mi colonia no está" (envío por cotizar).
 import { sb, q } from "../lib/sb.js";
+import { LIMITES, validarNombreZona } from "../../js/comun/validacion.mjs";
 import { $, esc, dinero, toast, confirmar, abrirHoja, ocupado, esqueletos, errorConReintento, marcarErrores, interruptor, controlarBoton } from "../lib/ui.js";
 
 export async function zonas(ctx) {
@@ -60,7 +61,7 @@ function hojaZona(z, filas) {
       <h2>${z ? "Editar colonia" : "Nueva colonia"}</h2>
       <form novalidate>
         <label class="campo"><span class="etiqueta">Colonia o zona</span>
-          <input class="entrada" name="nombre" maxlength="80" value="${esc(z ? z.nombre : "")}" autofocus></label>
+          <input class="entrada" name="nombre" maxlength="${LIMITES.colonia.max}" value="${esc(z ? z.nombre : "")}" autofocus></label>
         <label class="campo"><span class="etiqueta">Costo de envío</span>
           <span class="con-prefijo"><span>$</span><input class="entrada" name="costo" type="number" min="0" step="1" inputmode="numeric" value="${esc(z ? z.costo : "")}" placeholder="0"></span>
           <span class="ayuda">0 = envío sin costo.</span></label>
@@ -71,14 +72,18 @@ function hojaZona(z, filas) {
       </form>`, { etiqueta: z ? "Editar colonia" : "Nueva colonia", alCerrar: (v) => resolver(v === true) });
     const form = hoja.querySelector("form");
     const inicial = JSON.stringify([form.nombre.value, form.costo.value]);
-    const validar = (d) => ({ ...(!d.nombre.trim() ? { nombre: "Escribe el nombre de la colonia." } : {}), ...(!(d.costo === "" || Number(d.costo) >= 0) ? { costo: "Escribe un costo de 0 o más." } : {}) });
+    // Mismas reglas que la colonia del pedido (src/js/comun/validacion.mjs y CHECK zonas_entrega_nombre_valido)
+    const validar = (d) => {
+      const n = validarNombreZona(d.nombre);
+      return { ...(n.error ? { nombre: n.error } : {}), ...(!(d.costo === "" || Number(d.costo) >= 0) ? { costo: "Escribe un costo de 0 o más." } : {}) };
+    };
     controlarBoton(form, { validar, hayCambios: () => !z || JSON.stringify([form.nombre.value, form.costo.value]) !== inicial });
     form.nombre.focus();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const nombre = form.nombre.value.trim();
+      if (!marcarErrores(form, validar({ nombre: form.nombre.value, costo: form.costo.value }))) return;
+      const nombre = validarNombreZona(form.nombre.value).valor;
       const costo = form.costo.value === "" ? 0 : Number(form.costo.value);
-      if (!marcarErrores(form, { ...(!nombre ? { nombre: "Escribe el nombre de la colonia." } : {}), ...(!(costo >= 0) ? { costo: "Escribe un costo de 0 o más." } : {}) })) return;
       const fila = { nombre, costo };
       if (!z) fila.orden = ((filas.length ? Math.max(...filas.map((x) => x.orden)) : 0) + 10);
       try {
