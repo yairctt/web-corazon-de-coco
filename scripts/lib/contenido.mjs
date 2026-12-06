@@ -42,10 +42,14 @@ export function renderAntojos(antojos, img) {
 }
 
 // ------------------------------------------------------------------ Tarjeta y catálogo
+/** Sello "Favorito" (producto destacado): tarjetas, vista rápida y página del producto. */
+export const SELLO_FAVORITO = `<span class="sello-favorito" role="img" aria-label="Favorito" title="Favorito"><i class="fa fa-heart"></i></span>`;
+
 export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = {}) {
-  const badge = item.etiqueta ? `<span class="boutique-badge">${esc(item.etiqueta)}</span>` : "";
-  // Producto destacado en el panel: insignia "Favorito" (esquina izquierda; la etiqueta sigue a la derecha)
-  const favorito = item.destacado ? `<span class="boutique-badge boutique-badge-favorito"><i class="fa fa-heart"></i> Favorito</span>` : "";
+  // Etiqueta (p. ej. "Más vendido"): centrada arriba de la foto, una línea (title con el texto completo por si se corta)
+  const badge = item.etiqueta ? `<span class="boutique-badge" title="${esc(item.etiqueta)}">${esc(item.etiqueta)}</span>` : "";
+  // Producto destacado en el panel: sello con corazón sobre el borde de la foto, arriba a la derecha
+  const favorito = item.destacado ? SELLO_FAVORITO : "";
   const precio = textoPrecioDesde(item.precioDesde);
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
@@ -177,12 +181,14 @@ export function paginaProducto(item, catalogo, img, SITE) {
     <div class="container">
       <div class="boutique-modal-body row align-items-center">
         <div class="col-md-6 d-flex align-items-center justify-content-center mb-4 mb-md-0">
-          <div class="boutique-modal-img-wrapper producto-detalle-img">
-            ${img(item.imagen, { alt: item.nombre, lazy: false, prioridad: true, sizes: "(max-width: 767.98px) 260px, 320px" })}
+          <div class="foto-con-sello">
+            <div class="boutique-modal-img-wrapper producto-detalle-img">
+              ${img(item.imagen, { alt: item.nombre, lazy: false, prioridad: true, sizes: "(max-width: 767.98px) 260px, 320px" })}
+            </div>${item.destacado ? `
+            ${SELLO_FAVORITO}` : ""}
           </div>
         </div>
-        <div class="col-md-6 d-flex flex-column justify-content-center">${item.destacado ? `
-          <p class="producto-favorito"><i class="fa fa-heart"></i> Favorito de nuestros clientes</p>` : ""}${precio ? `
+        <div class="col-md-6 d-flex flex-column justify-content-center">${precio ? `
           <p class="producto-precio producto-precio-grande">${esc(precio)}</p>` : ""}
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
           <p class="producto-detalle-nota">${pedirDiseno

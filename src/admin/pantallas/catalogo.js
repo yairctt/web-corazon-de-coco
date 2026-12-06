@@ -157,7 +157,7 @@ export async function formProducto(ctx) {
       <p class="nota" style="margin:-6px 0 16px">Se muestra en el sitio como «Desde $…». Déjalo vacío para no mostrar precio.</p>
       <div class="tarjeta" style="margin-bottom:16px">
         <div class="opcion"><span class="texto-opcion">Mostrar en el catálogo<small>Oculto: su página lleva a la categoría hasta que lo vuelvas a mostrar.</small></span>${interruptor({ nombre: "visible", marcado: p.visible, etiqueta: "Mostrar en el catálogo" })}</div>
-        <div class="opcion"><span class="texto-opcion">Destacado<small>Sale como “Favorito”: primero en su categoría y en “Los favoritos” de Inicio (hasta 6). Se ve al publicar.</small></span>${interruptor({ nombre: "destacado", marcado: p.destacado, etiqueta: "Destacado" })}</div>
+        <div class="opcion"><span class="texto-opcion">Destacado<small>Aparece con un corazón y en «Los favoritos» de Inicio</small></span>${interruptor({ nombre: "destacado", marcado: p.destacado, etiqueta: "Destacado" })}</div>
       </div>
       <details class="avanzado" ${id ? "" : "hidden"}>
         <summary>Dirección web</summary>

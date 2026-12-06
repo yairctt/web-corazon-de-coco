@@ -2420,23 +2420,58 @@ body.modal-open-scroll-lock {
 .producto-precio-grande { font-size: 1.25rem; color: var(--c-brand-dark); margin-bottom: 10px; }
 .producto-precio[hidden] { display: none; }
 
-/* Productos destacados ("Favorito"): insignia en la tarjeta y nota en el modal y la página del producto */
-.boutique-badge.boutique-badge-favorito {
+/* Etiqueta de la tarjeta ("Más vendido"…): centrada arriba de la foto, una línea, nunca más ancha que el círculo */
+.boutique-badge-container > .boutique-badge {
+  top: -16px;
   right: auto;
-  left: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 100%;
+  padding: 4px 14px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Productos destacados: sello con corazón sobre el borde del círculo de la foto, arriba a la derecha.
+   Se coloca con margin-left/margin-top en % (ambos se calculan sobre el ANCHO del contenedor = diámetro del
+   círculo): --sello-x/--sello-y = centro del sello en el borde, a --ángulo sobre la horizontal.
+   En la tarjeta el ángulo es menor para que el sello quede debajo de la etiqueta y nunca se enciman. */
+.foto-con-sello {
+  position: relative;
+  display: inline-block;
+  --sello: 44px;
+  --sello-x: 85.4%; /* 45°: 50% + 50%·cos */
+  --sello-y: 14.6%; /*      50% − 50%·sen */
+}
+.boutique-badge-container { --sello: 44px; --sello-x: 92.4%; --sello-y: 23.5%; } /* 32° */
+.sello-favorito {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 11;
+  width: var(--sello);
+  height: var(--sello);
+  margin-left: calc(var(--sello-x) - var(--sello) / 2);
+  margin-top: calc(var(--sello-y) - var(--sello) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
   background-color: var(--c-brand-primary);
-  color: var(--c-brand-dark);
-  letter-spacing: 0.5px;
+  border: 3px solid var(--c-brand-cream);
+  box-shadow: 0 4px 12px rgba(46, 64, 87, 0.2);
+  color: #b2344f;
+  font-size: calc(var(--sello) * 0.42);
+  line-height: 1;
 }
-.producto-favorito {
-  font-family: var(--font-base);
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--c-brand-dark);
-  margin: 0 0 8px;
+.sello-favorito[hidden] { display: none; }
+@media (max-width: 767.98px) {
+  .boutique-badge-container > .boutique-badge { font-size: 0.7rem; letter-spacing: 0.5px; padding: 4px 10px; }
+  .boutique-badge-container { --sello: 36px; --sello-x: 95.7%; --sello-y: 29.7%; } /* 24° */
+  .foto-con-sello { --sello: 40px; }
 }
-.producto-favorito .fa { color: #d9536f; }
-.producto-favorito[hidden] { display: none; }
 /* /disenar: "Desde $X" en la tarjeta de cada tamaño (precios de Ajustes) */
 .builder-tamano-precio {
   font-size: 0.8rem;

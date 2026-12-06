@@ -19,8 +19,9 @@ let fallos = 0;
 const ok = (c, m) => { console.log(`${c ? "  OK  " : "  FALLA"} ${m}`); if (!c) fallos++; };
 const BLOQUEAR = /google-analytics\.com|analytics\.google\.com|google\.com\/(g|ccm)\/collect|googletagmanager\.com\/(g|td)\/|_vercel/;
 
-async function pagina(ruta, modificar = {}) {
-  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+async function pagina(ruta, modificar = {}, ancho = 390) {
+  const movil = ancho < 768;
+  const ctx = await br.newContext({ viewport: { width: ancho, height: 844 }, isMobile: movil, hasTouch: movil });
   await ctx.route(BLOQUEAR, (r) => r.abort());
   for (const [tabla, fn] of Object.entries(modificar)) {
     await ctx.route(new RegExp(`/rest/v1/${tabla}\\?`), async (route) => {
@@ -48,7 +49,7 @@ const html = (archivo) => fs.readFileSync(path.join(root, archivo), "utf8");
   const n = await p.locator("#favoritos .boutique-product-card").count();
   if (destacados.length) {
     ok(n === Math.min(6, destacados.length), `Inicio: sección "Los favoritos" con ${n} tarjeta(s)`);
-    ok(await p.locator("#favoritos .boutique-badge-favorito").count() === n, "cada favorito lleva la insignia");
+    ok(await p.locator("#favoritos .sello-favorito[aria-label='Favorito'][title='Favorito']").count() === n, "cada favorito lleva el sello con corazón");
     const orden = await p.evaluate(() => [...document.querySelectorAll("section")].map((s) => s.id || s.className));
     ok(orden.indexOf("favoritos") === orden.indexOf("antojos") + 1, "la sección va debajo de Rebanadas");
   } else ok(n === 0 && !(await p.locator("#favoritos").count()), "sin destacados la sección no aparece");
@@ -65,13 +66,48 @@ if (destacados.length) {
   ok(bien, "catálogo: los favoritos van primero dentro de su categoría");
   await p.locator(".boutique-product-card[data-favorito]").first().click();
   await p.waitForSelector("#modalProducto.show");
-  ok(await p.isVisible("#modalFavorito"), "modal: muestra «Favorito»");
+  ok(await p.isVisible("#modalFavorito"), "modal: muestra el sello «Favorito»");
   await p.keyboard.press("Escape");
   await p.locator(".boutique-product-card:not([data-favorito])").first().click();
   await p.waitForSelector("#modalProducto.show");
   ok(!(await p.isVisible("#modalFavorito")), "modal: un producto normal no lo muestra");
   const href = await p.locator(".boutique-product-card[data-favorito]").first().getAttribute("href");
-  ok(html(`${href.slice(1)}.html`).includes("producto-favorito"), "página del producto: muestra «Favorito»");
+  ok(html(`${href.slice(1)}.html`).includes('class="sello-favorito"'), "página del producto: muestra el sello «Favorito»");
+  await ctx.close();
+}
+// Etiqueta + sello en la misma tarjeta: nunca se enciman; la etiqueta larga va en una línea dentro del círculo
+for (const ancho of [390, 1440]) {
+  const { p, ctx } = await pagina("/catalogo", {}, ancho);
+  const r = await p.evaluate(() => {
+    const cards = [...document.querySelectorAll(".boutique-product-card")];
+    const fav = cards.find((c) => c.hasAttribute("data-favorito")), otra = cards.find((c) => !c.hasAttribute("data-favorito"));
+    if (!fav || !otra) return null;
+    // Caso extremo: etiqueta muy larga en un favorito (y en uno normal)
+    const casos = [fav, otra].map((c) => {
+      const cont = c.querySelector(".boutique-badge-container");
+      let et = cont.querySelector(".boutique-badge");
+      if (!et) { et = document.createElement("span"); et.className = "boutique-badge"; cont.prepend(et); }
+      et.textContent = "Edición especial de temporada navideña con chocolate";
+      return c;
+    });
+    const rect = (el) => el.getBoundingClientRect();
+    const cruzan = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return casos.map((c) => {
+      const et = c.querySelector(".boutique-badge"), sello = c.querySelector(".sello-favorito");
+      const re = rect(et), rc = rect(c.querySelector(".boutique-product-img-wrapper")), col = rect(c.parentElement);
+      return {
+        cruzan: sello ? cruzan(re, rect(sello)) : false,
+        dentro: re.left >= rc.left - 0.5 && re.right <= rc.right + 0.5 && re.left >= col.left && re.right <= col.right,
+        sello: sello ? rect(sello).width : 0,
+        unaLinea: re.height < 30 && getComputedStyle(et).textOverflow === "ellipsis",
+      };
+    });
+  });
+  if (r) {
+    ok(!r[0].cruzan, `${ancho}px: la etiqueta y el sello no se enciman`);
+    ok(r[0].sello >= 34 && r[0].sello <= 46, `${ancho}px: sello de ~44 px (${r[0].sello})`);
+    ok(r.every((x) => x.dentro && x.unaLinea), `${ancho}px: etiqueta larga en una línea con elipsis, dentro del círculo`);
+  }
   await ctx.close();
 }
 
