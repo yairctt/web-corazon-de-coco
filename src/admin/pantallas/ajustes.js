@@ -144,9 +144,8 @@ export async function formulario(ctx) {
       </section>
 
       <section class="tarjeta seccion">
-        <h2 class="titulo-seccion"><i class="fa fa-truck"></i> Entrega y pagos</h2>
-        <label class="campo"><span class="etiqueta">Zona de entrega a domicilio</span>
-          <textarea class="entrada" name="zona_entrega" maxlength="300" placeholder="Ej. Cosamaloapan centro; otras colonias con costo extra">${esc(a.zona_entrega || "")}</textarea></label>
+        <h2 class="titulo-seccion"><i class="fa fa-credit-card"></i> Formas de pago</h2>
+        <p class="nota" style="margin-bottom:10px">Se ven en la página de contacto y al confirmar un pedido (“Aceptamos: …”). Sin ninguna, no se muestra nada. Las colonias y el costo de envío están en <a href="#/zonas">Zonas de entrega</a>.</p>
         <fieldset class="campo casillas" style="border:0;padding:0">
           <legend class="etiqueta">Métodos de pago</legend>
           ${METODOS.map((m) => `<label><input type="checkbox" name="metodos_pago" data-lista value="${esc(m)}" ${(a.metodos_pago || []).includes(m) ? "checked" : ""}> ${esc(m)}</label>`).join("")}
@@ -231,7 +230,7 @@ export async function formulario(ctx) {
       aviso_topbar: d.aviso_topbar.trim(),
       cerrado: d.cerrado, cerrado_mensaje: d.cerrado_mensaje.trim() || null, cerrado_hasta: d.cerrado_hasta || null,
       dias_anticipacion: dias, capacidad_por_dia: d.capacidad_por_dia === "" ? null : Number(d.capacidad_por_dia),
-      horario, zona_entrega: d.zona_entrega.trim() || null,
+      horario, // ajustes.zona_entrega ya no se usa (las colonias están en Zonas de entrega)
       ocultar_rebanadas_agotadas: d.ocultar_rebanadas_agotadas,
       domicilio_activo: d.domicilio_activo, rebanadas_limite_minutos: Number(d.rebanadas_limite_minutos), anticipo_porcentaje: porcentaje, metodos_pago: [...new Set(metodos)], precios_desde: precios, whatsapp: wa,
     };
