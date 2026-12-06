@@ -38,6 +38,11 @@
       modalImagen.alt = nombre;
     }
     if (modalDesc) modalDesc.innerHTML = card.dataset.descripcion;
+    const modalPrecio = document.getElementById('modalPrecio');
+    if (modalPrecio) {
+      modalPrecio.textContent = card.dataset.precioDesde || '';
+      modalPrecio.hidden = !card.dataset.precioDesde;
+    }
     if (linkWa) {
       linkWa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar el producto: " + nombre + " (vía web - catálogo)");
     }
