@@ -44,6 +44,33 @@ for (const [w, h, tag] of [[390, 844, "m"], [1440, 900, "d"]]) {
   const wa = await p.getAttribute('.producto-detalle a[data-wa-origen="producto"]', "href");
   ok(/wa\.me\/\d+\?text=.*Pastel%20Dragon%20Ball/.test(wa), "Pedir por WhatsApp con el nombre del producto");
   ok(await p.isVisible(".producto-info ~ section .boutique-product-card"), "También te puede gustar");
+  const nota = (await p.textContent(".producto-detalle-nota")).trim();
+  ok(/^Pídelo tal cual o con tus cambios y te confirmamos precio y disponibilidad por WhatsApp\./.test(nota) && !/pastel|sabor/i.test(nota), `nota genérica: ${nota}`);
+
+  // Columna de texto: en móvil todo centrado (precio igual que la descripción); en escritorio, a la izquierda del bloque
+  const alineacion = (raiz) => p.evaluate((raiz) => {
+    const q = (s) => document.querySelector(`${raiz} ${s}`);
+    const centro = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
+    const precio = q(".producto-precio"), desc = q(".boutique-modal-desc");
+    return { precio: getComputedStyle(precio).textAlign, desc: getComputedStyle(desc).textAlign, mismaCaja: Math.abs(centro(precio) - centro(desc)) < 2 && Math.abs(precio.getBoundingClientRect().left - desc.getBoundingClientRect().left) < 2 };
+  }, raiz);
+  const esperado = tag === "m" ? "center" : "left";
+  const conPrecio = "/catalogo/pasteles/mini-pastel-cumple-mes";
+  await p.goto(B + conPrecio, { waitUntil: "networkidle" });
+  const ap = await alineacion(".producto-detalle");
+  ok(ap.precio === ap.desc && ap.precio === esperado && ap.mismaCaja, `página: precio y descripción alineados (${ap.precio}/${ap.desc})`);
+
+  // Al final de la página, el botón flotante de WhatsApp y el dock no tapan texto ni botones
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForTimeout(200);
+  const tapados = await p.evaluate(() => {
+    const flot = [...document.querySelectorAll(".whatsapp-float, .app-bottom-nav")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.getBoundingClientRect());
+    const cruza = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    return [...document.querySelectorAll("footer *")].filter((el) => (el.matches("a, button") || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+      && flot.some((f) => cruza(el.getBoundingClientRect(), f))).map((el) => el.textContent.trim().slice(0, 30));
+  });
+  ok(tapados.length === 0, `el botón flotante no tapa el final de la página ${tapados.join(" | ")}`);
+  await p.goto(B + PASTEL, { waitUntil: "networkidle" });
 
   // 2. Visor desde la lupa
   await p.click(".producto-detalle .foto-ampliar");
@@ -106,6 +133,14 @@ for (const [w, h, tag] of [[390, 844, "m"], [1440, 900, "d"]]) {
   await p.keyboard.press("Escape"); await p.waitForTimeout(150);
   ok(!(await visorAbierto()) && await p.evaluate(() => !!document.querySelector("#modalProducto.show")), "Esc cierra el visor y deja la vista rápida");
   ok((await p.getAttribute("#modalPedirDiseno", "href")) === "/disenar?diseno=pasteles/pastel-dragon-ball", "Pedir este diseño del modal sin cambios");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await p.click(`#catalogo a.boutique-product-card[href="${conPrecio}"]`); await p.waitForTimeout(400);
+  const am = await alineacion("#modalProducto");
+  ok(am.precio === am.desc && am.precio === esperado && am.mismaCaja, `modal: precio y descripción alineados (${am.precio}/${am.desc})`);
+  if (tag === "m") {
+    const div = await p.$eval("#modalProducto .boutique-modal-divider", (d) => { const r = d.getBoundingClientRect(), c = d.parentElement.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - (c.left + c.right) / 2); });
+    ok(div < 2, `modal: divisor centrado bajo el título (${div.toFixed(1)} px)`);
+  }
 
   ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
   await ctx.close();
