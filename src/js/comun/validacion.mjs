@@ -12,6 +12,7 @@ export const LIMITES = {
   dedicatoria: 40,
   cambios: 500,
   notas: 300,
+  notasPanel: 1000,  // notas internas del pedido (panel), varias líneas
   cantidad: 20,      // por rebanada (o lo que haya en inventario, si es menos)
   telefonoEscrito: 22, // "+52 1 (288) 123 45 67"
   correo: 254,
@@ -172,6 +173,12 @@ export function validarCambios(v) {
 export function validarNotas(v) {
   const t = limpiarTexto(v);
   return t.length > LIMITES.notas ? r(t, `Escribe tus notas en máximo ${LIMITES.notas} caracteres.`) : r(t);
+}
+
+/** Notas internas del pedido (panel, solo para la dueña): varias líneas, limpias, máx. 1000 (CHECK pedidos_notas_validas). */
+export function validarNotasPanel(v) {
+  const t = limpiarTexto(v, { lineas: true });
+  return t.length > LIMITES.notasPanel ? r(t, `Escribe las notas en máximo ${LIMITES.notasPanel} caracteres.`) : r(t);
 }
 
 /**

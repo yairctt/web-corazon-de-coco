@@ -11,7 +11,7 @@ import {
 } from "../lib/flujo.js";
 import { htmlReferencias, chipsReferencia, firmarFotos, activarReferencias } from "../lib/referencias.js";
 import { hoyMx, sumarDias, sumarMeses, semanasDelMes, partes, MESES, etiquetaLarga } from "../../js/comun/fechas.mjs";
-import { LIMITES, validarNombre, validarTelefono, validarCorreo, validarDireccion, filtrarTelefono, limpiarTexto } from "../../js/comun/validacion.mjs";
+import { LIMITES, validarNombre, validarTelefono, validarCorreo, validarDireccion, validarNotasPanel, filtrarTelefono, limpiarTexto } from "../../js/comun/validacion.mjs";
 
 export const ESTADOS = {
   nuevo: { texto: "Nuevo", chip: "ambar" },
@@ -453,7 +453,7 @@ export async function formulario(ctx) {
           <label><input type="radio" name="entrega" value="domicilio" ${p.entrega === "domicilio" ? "checked" : ""}><span>A domicilio</span></label>
         </div>
       </fieldset>
-      <label class="campo" id="campo-direccion"><span class="etiqueta">Dirección</span>
+      <label class="campo" id="campo-direccion"><span class="etiqueta">Dirección *</span>
         <textarea class="entrada" name="direccion" maxlength="${LIMITES.direccion.max}" style="min-height:72px">${esc(p.direccion || "")}</textarea></label>
       <div class="dos-col">
         <label class="campo"><span class="etiqueta">Total</span>
@@ -467,7 +467,7 @@ export async function formulario(ctx) {
         ${id ? '<span class="ayuda">Para avisarle al cliente, mejor usa los botones de arriba.</span>' : ""}</label>
       <div id="correo-estado"></div>
       <label class="campo"><span class="etiqueta">Notas (solo para ti)</span>
-        <textarea class="entrada" name="notas" maxlength="1000" style="min-height:72px">${esc(p.notas || "")}</textarea></label>
+        <textarea class="entrada" name="notas" maxlength="${LIMITES.notasPanel}" style="min-height:72px">${esc(p.notas || "")}</textarea></label>
       ${id ? `<div class="botones" style="margin-bottom:8px">
         <button type="button" class="btn peligro chico" data-accion="borrar"><i class="fa fa-trash"></i> Borrar</button>
       </div>` : ""}
@@ -486,8 +486,11 @@ export async function formulario(ctx) {
     const nombre = validarNombre(d.cliente, { quien: "cliente" });
     const tel = validarTelefono(d.telefono, { opcional: true });
     const correo = validarCorreo(d.correo);
-    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { error: null };
+    // A domicilio la dirección es obligatoria (misma regla que el sitio: 5–200)
+    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion) : { error: null };
+    const notas = validarNotasPanel(d.notas);
     if (nombre.error) errores.cliente = nombre.error;
+    if (notas.error) errores.notas = notas.error;
     if (tel.error) errores.telefono = tel.error;
     if (correo.error) errores.correo = correo.error;
     if (!d.fecha) errores.fecha = "Elige la fecha de entrega.";
@@ -588,14 +591,14 @@ export async function formulario(ctx) {
     const nombre = validarNombre(d.cliente, { quien: "cliente" });
     const tel = validarTelefono(d.telefono, { opcional: true });
     const correo = validarCorreo(d.correo);
-    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion, { opcional: true }) : { valor: "", error: null };
+    const dir = d.entrega === "domicilio" ? validarDireccion(d.direccion) : { valor: "", error: null };
     const sumaPiezas = conPiezas ? listaRebanadas.reduce((s, r) => s + (sel[r.id] || 0) * Number(r.precio), 0) : 0;
     const fila = {
       tipo: d.tipo, cliente: nombre.valor, telefono: tel.valor || null, correo: correo.valor || null, producto_id: conPiezas ? null : d.producto_id || null,
       descripcion: limpiarTexto(d.descripcion, { lineas: true }), fecha: d.fecha, hora: d.hora || null, entrega: d.entrega,
       direccion: d.entrega === "domicilio" ? dir.valor || null : null,
       total: d.total === "" ? (conPiezas ? sumaPiezas : null) : Number(d.total), anticipo: d.anticipo === "" ? null : Number(d.anticipo),
-      estado: d.estado, notas: limpiarTexto(d.notas, { lineas: true }) || null,
+      estado: d.estado, notas: validarNotasPanel(d.notas).valor || null,
     };
     if (esWeb) delete fila.tipo;
     const boton = form.querySelector("button[type=submit]");
