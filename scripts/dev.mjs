@@ -10,7 +10,7 @@ const VIGILAR = ["src", "data", "public", "images", "productos.json", "scripts"]
 const ENTORNO_BUILD = { ...process.env };
 let corriendo = false, pendiente = false;
 function build() {
-  if (corriendo) { pendiente = true; return; }
+  if (corriendo) { pendiente = true; return null; }
   corriendo = true;
   const p = spawn(process.execPath, ["scripts/build.mjs", "--rapido"], { stdio: "inherit", env: ENTORNO_BUILD });
   p.on("exit", (code) => {
@@ -27,6 +27,15 @@ const api = entornoApiDev();
 const conApi = Object.values(api).every(Boolean);
 if (conApi) Object.assign(process.env, api);
 else console.warn("Aviso: faltan variables de dev en .env; las funciones /api no corren en local.");
+// "Publicar cambios" del panel en local: /api/publicar reconstruye aquí en lugar de llamar al Deploy Hook.
+// Esta función en memoria es la señal (solo la pone dev.mjs); /api/publicar la ignora si corre en Vercel.
+// Al terminar, el build escribe /version.json nuevo y el panel pasa a "Publicado en el sitio".
+globalThis[Symbol.for("corazondcoco.reconstruirLocal")] = () => {
+  const enCola = corriendo;
+  if (!enCola) console.log("Publicar (panel) -> recompilando…");
+  build();
+  return { enCola };
+};
 const server = await servir("dist", PUERTO, { api: conApi });
 console.log(`\nServidor de desarrollo: http://localhost:${server.puerto}  (Ctrl+C para salir)\n`);
 
