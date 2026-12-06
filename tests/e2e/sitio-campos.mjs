@@ -24,8 +24,11 @@ async function pagina(ruta, modificar = {}) {
   await ctx.route(BLOQUEAR, (r) => r.abort());
   for (const [tabla, fn] of Object.entries(modificar)) {
     await ctx.route(new RegExp(`/rest/v1/${tabla}\\?`), async (route) => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, json: fn(await res.json()) });
+      // Si la prueba ya cerró la página con la consulta en camino, no pasa nada
+      try {
+        const res = await route.fetch();
+        await route.fulfill({ response: res, json: fn(await res.json()) });
+      } catch { /* página cerrada */ }
     });
   }
   const p = await ctx.newPage();
