@@ -237,7 +237,7 @@ Todo se ve al instante en el sitio:
 - **Precios “desde”:** una fila por cada tamaño del cotizador (Mini, Chico, Mediano, Grande, Extra grande y Fiesta).
   Con precio, *Diseña tu pastel* muestra **«Desde $…»** en ese tamaño; vacío, no muestra precio.
 - **WhatsApp del negocio:** tus 10 dígitos. Todos los botones de WhatsApp del sitio, la página del pedido y los
-  correos usan este número.
+  correos usan este número, y también el teléfono de la barra de arriba, del pie de página y de Contacto.
 - Las colonias y el costo de envío ya no están aquí: están en **Más → Zonas de entrega**.
 
 Toca **Guardar ajustes** al terminar.

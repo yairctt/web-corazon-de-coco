@@ -1,4 +1,4 @@
-// WhatsApp del negocio (ajustes.whatsapp en Supabase) -> número para los enlaces wa.me.
+// WhatsApp del negocio (ajustes.whatsapp en Supabase) -> número para los enlaces wa.me y el teléfono (tel:).
 // Un solo helper para el build, el sitio (también el seguimiento), el panel y los correos al cliente.
 // Es CommonJS para que también lo puedan usar las funciones de /api con require(); el build y el
 // navegador lo importan como módulo (esbuild y Node entienden module.exports).
@@ -22,9 +22,28 @@ function numeroWa(v) {
   return /^\d{11,15}$/.test(d) ? d : WHATSAPP_RESPALDO;
 }
 
+/** Dígitos para llamar (sin el 1 de WhatsApp): México -> 52 + 10 dígitos. */
+function digitosTelefono(v) {
+  const d = numeroWa(v);
+  return d.length === 13 && d.startsWith("521") ? `52${d.slice(3)}` : d;
+}
+
+/** tel:+522881409816 */
+const enlaceTel = (v) => `tel:+${digitosTelefono(v)}`;
+
+/** Para mostrar: "+52 288 140 9816" (otros países: "+" y los dígitos). */
+function telefonoVisible(v) {
+  const d = digitosTelefono(v);
+  const m = /^52(\d{3})(\d{3})(\d{4})$/.exec(d);
+  return m ? `+52 ${m[1]} ${m[2]} ${m[3]}` : `+${d}`;
+}
+
+/** Solo los 10 dígitos con espacios ("288 140 9816"), para textos como la descripción de /contacto. */
+const telefonoCorto = (v) => telefonoVisible(v).replace(/^\+52 /, "");
+
 /** https://wa.me/<número>?text=<texto> (sin texto, solo el número). */
 function enlaceWa(numero, texto) {
   return `https://wa.me/${numeroWa(numero)}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
 }
 
-module.exports = { WHATSAPP_RESPALDO, numeroGuardado, numeroWa, enlaceWa };
+module.exports = { WHATSAPP_RESPALDO, numeroGuardado, numeroWa, enlaceWa, enlaceTel, telefonoVisible, telefonoCorto };

@@ -61,7 +61,7 @@ export const PAGINAS = [
     archivo: "contacto",
     ruta: "/contacto",
     title: "Contacto y Pedidos | Corazón de Coco Cosamaloapan, Veracruz",
-    description: "Pide tus pasteles y postres en Cosamaloapan, Veracruz. Escríbenos por WhatsApp al 288 140 9816 o síguenos en Instagram y Facebook.",
+    description: "Pide tus pasteles y postres en Cosamaloapan, Veracruz. Escríbenos por WhatsApp al {telefono} o síguenos en Instagram y Facebook.",
     dock: "menu",
   },
   {

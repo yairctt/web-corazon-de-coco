@@ -16,7 +16,7 @@ import {
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
 import { rest, urlFoto, supabaseDisponible } from "./comun/supabase.mjs";
-import { numeroWa } from "./comun/whatsapp.cjs";
+import { numeroWa, enlaceTel, telefonoVisible } from "./comun/whatsapp.cjs";
 
 window.cdcSupabase = { rest, urlFoto, disponible: supabaseDisponible };
 
@@ -44,6 +44,9 @@ function aplicarAjustes(ajustes) {
   if (wa !== window.WHATSAPP_NUMERO) {
     window.WHATSAPP_NUMERO = wa;
     document.querySelectorAll('a[href^="https://wa.me/"]').forEach((a) => { a.href = a.href.replace(/^https:\/\/wa\.me\/\d+/, `https://wa.me/${wa}`); });
+    // El teléfono (tel:) es el mismo número
+    document.querySelectorAll('a[data-cdc="telefono"]').forEach((a) => { a.href = enlaceTel(ajustes.whatsapp); });
+    document.querySelectorAll('[data-cdc="telefono-texto"]').forEach((s) => { s.textContent = telefonoVisible(ajustes.whatsapp); });
   }
   window.cdcAjustes = ajustes;
   document.dispatchEvent(new CustomEvent("cdc:ajustes", { detail: ajustes }));

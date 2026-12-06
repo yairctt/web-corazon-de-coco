@@ -19,7 +19,7 @@ import { crearImagenes } from "./lib/imagenes.mjs";
 import { fuenteDatos, leerContenido, urlFoto } from "./lib/datos.mjs";
 import { construirPanel } from "./lib/panel.mjs";
 import { lineasHorario, openingHours } from "../src/js/comun/horario.mjs";
-import { numeroWa } from "../src/js/comun/whatsapp.cjs";
+import { numeroWa, enlaceTel, telefonoVisible, telefonoCorto } from "../src/js/comun/whatsapp.cjs";
 import { CLAVES_TAMANO, precioTamano } from "../src/js/comun/tamanos.mjs";
 import {
   textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
@@ -148,6 +148,9 @@ const varsGlobales = {
   turnstileClave: fuente.turnstile,
   correoContacto: SITE.correoContacto,
   waNumero,
+  // Teléfono (top bar, pie, contacto y JSON-LD): el mismo número de Ajustes
+  telHref: enlaceTel(ajustes.whatsapp),
+  telTexto: telefonoVisible(ajustes.whatsapp),
   tituloFecha: tituloFechaEvento(diasAnticipacion),
   diasAnticipacion: String(diasAnticipacion),
   formasPago: textoMetodosPago(ajustes.metodos_pago),
@@ -289,7 +292,7 @@ async function renderPagina(p, contenido) {
   for (const s of [...comunes, ...(p.scripts || [])]) scripts.push(`  <script defer src="${await emitirJs(s)}"></script>`);
   const vars = {
     title: p.title,
-    description: p.description,
+    description: p.description.replace("{telefono}", telefonoCorto(ajustes.whatsapp)),
     canonical: SITE.url + p.ruta,
     ogType: p.ogType || "website",
     ogImage: SITE.url + (p.ogImage?.path || SITE.ogImage.path),

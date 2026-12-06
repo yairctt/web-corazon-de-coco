@@ -150,5 +150,15 @@ if (destacados.length) {
   }
 }
 
+// Teléfono (tel:) desde ajustes.whatsapp en el HTML publicado
+{
+  const { enlaceTel, telefonoVisible, telefonoCorto } = await import("../../src/js/comun/whatsapp.cjs");
+  const h = html("contacto.html");
+  const tels = [...h.matchAll(/href="(tel:[^"]+)"/g)].map((m) => m[1]);
+  ok(tels.length >= 2 && tels.every((t) => t === enlaceTel(aj.whatsapp)), `tel: de Ajustes en top bar y pie (${[...new Set(tels)]})`);
+  ok(h.includes(telefonoVisible(aj.whatsapp)) && h.includes(`al ${telefonoCorto(aj.whatsapp)} o`), "contacto: texto y descripción con el número de Ajustes");
+  ok(html("index.html").includes(`"telephone": "${telefonoVisible(aj.whatsapp)}"`), "JSON-LD: telephone de Ajustes");
+}
+
 console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
 await br.close(); srv.close();

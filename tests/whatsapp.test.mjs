@@ -17,3 +17,13 @@ test("enlace con texto codificado", () => {
   assert.equal(enlaceWa("2881409816", "¡Hola!"), "https://wa.me/5212881409816?text=%C2%A1Hola!");
   assert.equal(enlaceWa("2881409816"), "https://wa.me/5212881409816");
 });
+
+test("teléfono (tel:) con el mismo número: sin el 1 de WhatsApp", async () => {
+  const { enlaceTel, telefonoVisible, telefonoCorto } = await import("../src/js/comun/whatsapp.cjs");
+  for (const v of ["2881409816", "522881409816", "5212881409816"]) {
+    assert.equal(enlaceTel(v), "tel:+522881409816");
+    assert.equal(telefonoVisible(v), "+52 288 140 9816");
+    assert.equal(telefonoCorto(v), "288 140 9816");
+  }
+  assert.equal(enlaceTel("14155550100"), "tel:+14155550100");
+});
