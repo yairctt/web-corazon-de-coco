@@ -171,15 +171,29 @@ El orden **solo** cambia cuando tocas *Guardar orden*.
 
 - **Productos** y **Categorías** están en dos pestañas.
 - Toca un producto para cambiar su foto, nombre, categoría, descripción, etiqueta o *precio desde*.
+- **Precio desde:** si lo escribes (por ejemplo `450`), el sitio muestra **«Desde $450»** en la tarjeta del catálogo,
+  en la vista rápida y en la página del producto. Déjalo **vacío** para no mostrar precio. Como cualquier cambio del
+  catálogo, se ve en el sitio después de publicar.
 - **Para quitar un producto, mejor ocúltalo:** toca *Ocultar o borrar* y luego **Ocultar (recomendado)**. Lo puedes
   volver a mostrar cuando quieras. Si lo borras, se pierde para siempre.
 - Para cambiar el orden, elige primero una categoría (por ejemplo *Pasteles*) y toca **Cambiar orden**.
 
-**Importante:** los cambios del catálogo tardan un poco en verse en el sitio.
+### Publicar
 
-- Verás el aviso *Cambios sin publicar*. Se publican solos un minuto después de tu último cambio, o puedes tocar
-  **Publicar ahora**.
-- Luego aparece *Publicando… listo en ~1 min*. Cuando dice *Listo*, ya se ve en el sitio.
+Los cambios del catálogo (productos, categorías y su orden) **no salen solos** al sitio: tú decides cuándo.
+Así puedes hacer varios cambios y publicarlos todos juntos.
+
+- Al guardar, arriba aparece la barra *Tienes cambios sin publicar en el catálogo*. Sigue ahí aunque cambies de
+  pantalla o cierres la app.
+- Cuando termines, toca **Publicar cambios**.
+- Verás *Publicando… (1–2 min)*. Puedes seguir usando el panel o cerrarlo: al volver a abrirlo, sigue revisando.
+- Cuando el sitio ya cambió de verdad, dice **✓ Publicado en el sitio**.
+- Si dice *Hay una publicación en curso; espera… s*, otra publicación acaba de empezar: espera esos segundos y el
+  botón vuelve a funcionar.
+- Si dice *Sigue tardando. Revisa en unos minutos*, no pasa nada grave: espera unos minutos y abre el sitio. Si
+  después de 10 minutos no se ve, toca **Reintentar**.
+
+Rebanadas, promociones y ajustes **no** necesitan publicarse: se ven al instante.
 
 ---
 
@@ -252,7 +266,7 @@ En **Más → Respaldos y fotos**:
 ## Si algo no funciona
 
 - **“Sin conexión”:** revisa tu internet y vuelve a intentar. Lo que escribiste sigue ahí.
-- **“No se pudo publicar”:** tus cambios están guardados. Toca **Intentar de nuevo** en unos minutos.
+- **“No se pudo publicar”:** tus cambios están guardados. Toca **Reintentar** en unos minutos.
 - **Recuperamos lo que estabas escribiendo:** el panel guardó un borrador. Revísalo y toca **Guardar**, o
   **Descartar** si ya no lo quieres.
 - **No me llegan los avisos en el iPhone:** abre el panel desde el ícono **Mi panel** (no desde Safari) y revisa en
