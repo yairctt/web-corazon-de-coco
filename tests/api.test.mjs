@@ -161,6 +161,102 @@ describe("/api/publicar", () => {
   });
 });
 
+// Entornos: local con `npm run dev` (reconstruye), vista previa de Vercel (no publica) y Production (Deploy Hook).
+describe("/api/publicar según el entorno", () => {
+  const RECONSTRUIR = Symbol.for("corazondcoco.reconstruirLocal");
+  const VARS = ["VERCEL", "VERCEL_ENV", "VERCEL_URL", "VERCEL_DEPLOY_HOOK_URL"];
+  let reconstrucciones = 0;
+  /** Corre fn con las variables dadas (el resto de VARS sin definir) y, si local, con la señal de dev.mjs. */
+  const conEntorno = async ({ vars = {}, local = false }, fn) => {
+    const antes = Object.fromEntries(VARS.map((k) => [k, process.env[k]]));
+    for (const k of VARS) { if (k in vars) process.env[k] = vars[k]; else delete process.env[k]; }
+    if (local) globalThis[RECONSTRUIR] = () => { reconstrucciones++; return { enCola: reconstrucciones > 1 }; };
+    try { return await fn(); } finally {
+      delete globalThis[RECONSTRUIR];
+      for (const k of VARS) { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; }
+    }
+  };
+  const pedir = (token = tokenAdmin) => llamar(publicar, { metodo: "POST", headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const filas = async () => (await servicio.from("publicaciones").select("id")).data.length;
+
+  test("local (señal de dev.mjs): 202 sin Deploy Hook, sin límite de 2 min y sin registrar en la base", async () => {
+    await servicio.from("publicaciones").delete().gte("id", 0);
+    reconstrucciones = 0;
+    const hookAntes = llamadasHook;
+    await conEntorno({ local: true }, async () => {
+      const a = await pedir();
+      assert.equal(a.status, 202);
+      assert.deepEqual(a.cuerpo, { ok: true, local: true });
+      assert.equal((await pedir()).status, 202, "la segunda (en cola) también es 202");
+    });
+    assert.equal(reconstrucciones, 2);
+    assert.equal(llamadasHook, hookAntes, "nunca llama al Deploy Hook");
+    assert.equal(await filas(), 0);
+  });
+  test("local: sin sesión 401, sesión falsa 401, no admin 403; ninguna reconstruye", async () => {
+    reconstrucciones = 0;
+    await conEntorno({ local: true }, async () => {
+      assert.equal((await pedir(null)).status, 401);
+      assert.equal((await pedir("no-es-un-token")).status, 401);
+      assert.equal((await pedir(tokenComun)).status, 403);
+    });
+    assert.equal(reconstrucciones, 0);
+  });
+  test("vista previa (VERCEL_ENV=preview): 200 “vista-previa”, sin hook, sin reconstruir y sin registrar", async () => {
+    await servicio.from("publicaciones").delete().gte("id", 0);
+    reconstrucciones = 0;
+    const hookAntes = llamadasHook;
+    const r = await conEntorno({ vars: { VERCEL: "1", VERCEL_ENV: "preview", VERCEL_DEPLOY_HOOK_URL: HOOK }, local: true }, () => pedir());
+    assert.equal(r.status, 200);
+    assert.equal(r.cuerpo.estado, "vista-previa");
+    assert.equal(llamadasHook, hookAntes);
+    assert.equal(reconstrucciones, 0);
+    assert.equal(await filas(), 0);
+    const sinSesion = await conEntorno({ vars: { VERCEL: "1", VERCEL_ENV: "preview" } }, () => pedir(null));
+    assert.equal(sinSesion.status, 401);
+  });
+  test("production sin VERCEL_DEPLOY_HOOK_URL: 500 “Falta configurar la publicación”", async () => {
+    const r = await conEntorno({ vars: { VERCEL: "1", VERCEL_ENV: "production" } }, () => pedir());
+    assert.equal(r.status, 500);
+    assert.equal(r.cuerpo.error, "Falta configurar la publicación");
+  });
+  // Con VERCEL_ENV=production, _lib/supabase no se conecta a dev (500 "Configuración incompleta"): igual sirve para
+  // comprobar que la señal se ignora. Con VERCEL o VERCEL_URL solos, se llega hasta el Deploy Hook (simulado).
+  for (const [nombre, vars, conHookEsperado] of [
+    ["VERCEL=1", { VERCEL: "1" }, true],
+    ["solo VERCEL_URL", { VERCEL_URL: "algo.vercel.app" }, true],
+    ["VERCEL=1 + VERCEL_ENV=production", { VERCEL: "1", VERCEL_ENV: "production" }, false],
+    ["solo VERCEL_ENV=production", { VERCEL_ENV: "production" }, false],
+  ]) {
+    test(`seguridad: en Vercel (${nombre}) la reconstrucción local nunca se activa, aunque exista la señal`, async () => {
+      await servicio.from("publicaciones").delete().gte("id", 0);
+      reconstrucciones = 0;
+      const hookAntes = llamadasHook;
+      const r = await conEntorno({ vars: { ...vars, VERCEL_DEPLOY_HOOK_URL: HOOK }, local: true }, () => pedir());
+      assert.equal(reconstrucciones, 0);
+      assert.notEqual(r.cuerpo.local, true);
+      if (conHookEsperado) {
+        assert.equal(r.status, 202);
+        assert.equal(r.cuerpo.job, "job_prueba_1", "usa el Deploy Hook");
+        assert.equal(llamadasHook, hookAntes + 1);
+      } else {
+        assert.deepEqual([r.status, r.cuerpo.error], [500, "Configuración incompleta"]);
+        assert.equal(llamadasHook, hookAntes);
+      }
+    });
+  }
+  test("seguridad: la señal solo la pone scripts/dev.mjs (nada en api/ ni en el build la define)", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const archivos = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? archivos(path.join(dir, d.name)) : [path.join(dir, d.name)]);
+    const conSenal = [...archivos("api"), ...archivos("scripts"), "vercel.mjs"]
+      .filter((f) => /\.(m?js)$/.test(f) && fs.readFileSync(f, "utf8").includes("corazondcoco.reconstruirLocal"))
+      .map((f) => f.split(path.sep).join("/")).sort();
+    assert.deepEqual(conSenal, ["api/publicar.js", "scripts/dev.mjs"]);
+    assert.ok(!/globalThis\[RECONSTRUIR_LOCAL\]\s*=(?!=)/.test(fs.readFileSync("api/publicar.js", "utf8")), "api/publicar.js solo la lee");
+  });
+});
+
 describe("crons", () => {
   test("keepalive: sin CRON_SECRET 401; con él 200", async () => {
     assert.equal((await llamar(keepalive)).status, 401);

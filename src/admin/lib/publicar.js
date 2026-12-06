@@ -7,6 +7,8 @@
 // Antes de publicar se lee la versión; después del 202 de /api/publicar se consulta cada 6 s (solo con la
 // pestaña a la vista) hasta que cambie. Solo entonces se dice "Publicado en el sitio". Si en 4 min no cambia,
 // se avisa que sigue tardando (nunca un "listo" falso). El estado vive en localStorage y se retoma al abrir el panel.
+// En local (npm run dev) /api/publicar reconstruye dist/ y el flujo es el mismo. En la vista previa de Vercel no se
+// publica: responde 200 { estado: "vista-previa" } y la barra lo dice como aviso (no como error).
 import { sb } from "./sb.js";
 import { esc, toast } from "./ui.js";
 
@@ -17,7 +19,7 @@ const LIMITE_MS = 4 * 60_000;     // sin cambio de versión en este tiempo -> "S
 const DEJAR_DE_REVISAR_MS = 30 * 60_000;
 const LISTO_VISIBLE_MS = 10 * 60_000;
 
-// Estado guardado: { pendiente, fase: "publicando"|"listo"|"error", desde, versionAntes, listoEn, error, esperaHasta }
+// Estado guardado: { pendiente, fase: "publicando"|"listo"|"vista-previa"|"error", desde, versionAntes, listoEn, error, esperaHasta }
 const leer = () => {
   let e;
   try { e = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { e = {}; }
@@ -33,7 +35,7 @@ let ultimaRevision = 0;
 const oyentes = new Set();
 const avisar = () => { const s = estado(); oyentes.forEach((fn) => fn(s)); };
 
-/** Estado para pintar: { fase: "nada"|"pendiente"|"enviando"|"espera"|"publicando"|"tarde"|"listo"|"error", ... } */
+/** Estado para pintar: { fase: "nada"|"pendiente"|"enviando"|"espera"|"publicando"|"tarde"|"listo"|"vista-previa"|"error", ... } */
 export function estado() {
   const e = leer();
   const ahora = Date.now();
@@ -42,7 +44,7 @@ export function estado() {
   if (e.fase === "error") return { fase: "error", error: e.error, pendiente: true };
   if (e.esperaHasta && e.esperaHasta > ahora) return { fase: "espera", restante: Math.ceil((e.esperaHasta - ahora) / 1000) };
   if (e.pendiente) return { fase: "pendiente" };
-  if (e.fase === "listo" && ahora - e.listoEn < LISTO_VISIBLE_MS) return { fase: "listo" };
+  if ((e.fase === "listo" || e.fase === "vista-previa") && ahora - e.listoEn < LISTO_VISIBLE_MS) return { fase: e.fase };
   return { fase: "nada" };
 }
 
@@ -98,7 +100,7 @@ function alVolver() { if (document.visibilityState === "visible") revisar(); }
 // ----------------------------------------------------------------------------- Acciones
 /** Llamar cada vez que se guarda algo del catálogo (productos, categorías u orden). */
 export function marcarCambio() {
-  cambiar((e) => { e.pendiente = true; if (e.fase === "error" || e.fase === "listo") delete e.fase; delete e.error; });
+  cambiar((e) => { e.pendiente = true; if (e.fase === "error" || e.fase === "listo" || e.fase === "vista-previa") delete e.fase; delete e.error; });
 }
 
 export async function publicarAhora() {
@@ -115,6 +117,7 @@ export async function publicarAhora() {
     const res = await fetch("/api/publicar", { method: "POST", headers: { Authorization: `Bearer ${token || ""}` } });
     const cuerpo = await res.json().catch(() => ({}));
     if (res.status === 202) resultado = { ok: true, versionAntes };
+    else if (res.status === 200 && cuerpo.estado === "vista-previa") resultado = { vistaPrevia: true };
     else if (res.status === 429) resultado = { espera: Math.max(1, Number(cuerpo.espera) || 60) };
     else if (res.status === 401) resultado = { error: "Tu sesión venció. Vuelve a entrar y publica de nuevo." };
     else if (res.status === 500 && cuerpo.error === "Falta configurar la publicación") resultado = { error: "La publicación no está configurada todavía. Avisa a quien te ayuda con la página." };
@@ -127,6 +130,9 @@ export async function publicarAhora() {
     delete e.error; delete e.esperaHasta;
     if (resultado.ok) {
       Object.assign(e, { fase: "publicando", desde: Date.now(), versionAntes: resultado.versionAntes, pendiente: false });
+    } else if (resultado.vistaPrevia) {
+      Object.assign(e, { fase: "vista-previa", listoEn: Date.now(), pendiente: false });
+      delete e.desde; delete e.versionAntes;
     } else if (resultado.espera) {
       e.esperaHasta = Date.now() + resultado.espera * 1000;
       if (e.fase === "error") delete e.fase;
@@ -154,6 +160,8 @@ function html(s) {
       return `<div class="publicar" role="status"><i class="fa fa-clock-o"></i><span class="texto-publicar">Hay una publicación en curso; espera ${s.restante} s</span>${boton("Publicar cambios", true)}</div>`;
     case "error":
       return `<div class="publicar error" role="alert"><i class="fa fa-exclamation-circle"></i><span class="texto-publicar">${esc(s.error)} Tus cambios están guardados.</span>${boton("Reintentar")}</div>`;
+    case "vista-previa":
+      return `<div class="publicar" role="status"><i class="fa fa-info-circle"></i><span class="texto-publicar">En la vista previa no se publica el sitio. Tus cambios están guardados.</span></div>`;
     case "listo":
       return `<div class="publicar listo" role="status"><i class="fa fa-check-circle"></i><span class="texto-publicar">Publicado en el sitio</span></div>`;
     default:

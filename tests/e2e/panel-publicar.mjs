@@ -2,6 +2,7 @@
 // /api/publicar y /version.json se simulan, así nunca se publica el sitio real.
 //  - Barra "Tienes cambios sin publicar" + "Publicar cambios" (sin publicación automática)
 //  - 429 con la espera real y el botón se reactiva; error con "Reintentar"
+//  - Vista previa de Vercel (200 { estado: "vista-previa" }): aviso informativo, no error
 //  - "Publicando… (1–2 min)" hasta que /version.json cambia; sobrevive a recargar; "Sigue tardando" a los 4 min
 //  - Nota del campo "Precio desde" y precio en la tarjeta, el modal y la página del producto
 // Uso: node tests/e2e/panel-publicar.mjs <dist>
@@ -84,6 +85,20 @@ try {
   ok((await textoBarra()).includes("No se pudo publicar. Tus cambios están guardados."), "error: mensaje claro");
   ok(await p.locator('#barra-publicar [data-accion="publicar"]', { hasText: "Reintentar" }).count() === 1, "error: botón “Reintentar”");
 
+  // ---------------------------------------------------------------- Vista previa: aviso, no error
+  respuestaApi = { status: 200, body: { ok: true, estado: "vista-previa" } };
+  await p.click('#barra-publicar [data-accion="publicar"]');
+  await barra().filter({ hasText: "vista previa" }).waitFor();
+  ok((await textoBarra()) === "En la vista previa no se publica el sitio. Tus cambios están guardados.", `vista previa: “${await textoBarra()}”`);
+  ok(await p.locator("#barra-publicar .publicar.error, #barra-publicar [role=alert]").count() === 0, "vista previa: tono informativo (sin estilo de error)");
+  ok(await p.locator('#barra-publicar [data-accion="publicar"]').count() === 0, "vista previa: sin botón de reintentar");
+  await p.reload();
+  await barra().filter({ hasText: "vista previa" }).waitFor({ timeout: 15000 });
+  ok(true, "vista previa: el aviso sigue al recargar");
+  await ponerEstado({ pendiente: true });
+  await p.reload();
+  await barra().filter({ hasText: "Tienes cambios sin publicar" }).waitFor({ timeout: 15000 });
+
   // ---------------------------------------------------------------- 202: Publicando… hasta que cambie /version.json
   respuestaApi = { status: 202, body: { ok: true, id: 2, job: "job_prueba" } };
   version = "v1";
@@ -106,7 +121,7 @@ try {
   await p.locator("#barra-publicar .publicar.listo").waitFor({ timeout: 15000 });
   ok((await textoBarra()).includes("Publicado en el sitio"), "cuando cambia /version.json: “Publicado en el sitio”");
   ok(lecturasVersion > l0, "consulta /version.json mientras publica");
-  ok(llamadasApi === 3, `una llamada a /api/publicar por toque (${llamadasApi})`);
+  ok(llamadasApi === 4, `una llamada a /api/publicar por toque (${llamadasApi})`);
 
   // ---------------------------------------------------------------- 4 min sin cambio: "Sigue tardando"
   await ponerEstado({ fase: "publicando", desde: Date.now() - 5 * 60_000, versionAntes: "v2", pendiente: false });

@@ -97,4 +97,11 @@ En local, el build usa Supabase **dev**; en Vercel, las variables del entorno (p
   falla si un ícono no existe o no se puede convertir al sprite.
 - **Correos al cliente:** solo Production envía (`api/_lib/correos-cliente.js`); Preview y local quedan en modo prueba
   y el log no lleva datos del cliente. Nunca imágenes en los correos; el estado se guarda antes de mandar el correo.
+- **Publicar (`/api/publicar`) según el entorno:** Production llama al Deploy Hook (`VERCEL_DEPLOY_HOOK_URL`; si
+  falta, 500 y el panel dice “La publicación no está configurada…”). Preview (`VERCEL_ENV=preview`) no publica: 200
+  `{ estado: "vista-previa" }` y el panel lo muestra como aviso. Local con `npm run dev`: `scripts/dev.mjs` deja una
+  función en `globalThis[Symbol.for("corazondcoco.reconstruirLocal")]` (señal en memoria, no variable de entorno);
+  la API verifica `es_admin()`, responde 202 y reconstruye `dist/` con Supabase dev (una en curso + una en cola);
+  el `/version.json` nuevo hace que el panel pase a “Publicado”. En Vercel (`VERCEL*` definidas) la señal se ignora
+  siempre (`tests/api.test.mjs`). Tras cambiar `dev.mjs` o `api/`, reiniciar `npm run dev` (cachea los módulos).
 - **Horas:** “hoy” y las fechas se calculan en `America/Mexico_City` (`hoy_mx()` en SQL, `hoyMx()` en JS).
