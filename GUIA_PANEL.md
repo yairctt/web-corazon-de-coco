@@ -175,7 +175,7 @@ El orden **solo** cambia cuando tocas *Guardar orden*.
 - **Precio desde:** si lo escribes (por ejemplo `450`), el sitio muestra **«Desde $450»** en la tarjeta del catálogo,
   en la vista rápida y en la página del producto. Déjalo **vacío** para no mostrar precio. Como cualquier cambio del
   catálogo, se ve en el sitio después de publicar.
-- **Destacado:** el producto sale con la insignia **«Favorito»**, va primero en su categoría y aparece en la sección
+- **Destacado:** el producto sale con un **corazón** sobre su foto, va primero en su categoría y aparece en la sección
   **Los favoritos** de Inicio (debajo de las rebanadas; se muestran hasta 6). Si no hay destacados, esa sección no
   aparece. También se ve después de publicar.
 - **Para quitar un producto, mejor ocúltalo:** toca *Ocultar o borrar* y luego **Ocultar (recomendado)**. Lo puedes
