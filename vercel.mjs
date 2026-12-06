@@ -65,6 +65,11 @@ const configuracion = {
       headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
     },
     {
+      // Versión del despliegue: el panel la consulta para saber cuándo terminó de publicarse
+      source: "/version.json",
+      headers: [{ key: "Cache-Control", value: "no-store" }],
+    },
+    {
       // Seguimiento de pedidos: el token de la URL no se indexa, no se guarda en caché ni sale como referer
       source: "/pedido(.*)",
       headers: [

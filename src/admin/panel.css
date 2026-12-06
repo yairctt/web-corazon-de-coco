@@ -355,6 +355,10 @@ details.avanzado > summary { cursor: pointer; font-weight: 700; min-height: 44px
 .publicar.listo { background: var(--verde-suave); color: var(--verde); }
 .publicar.error { background: var(--rojo-suave); color: var(--rojo); }
 .publicar .texto-publicar { flex: 1 1 180px; }
+/* Barra fija debajo de la cabecera (top lo pone lib/publicar.js según la altura de la cabecera) */
+.barra-publicar { position: sticky; top: 0; z-index: 15; }
+.barra-publicar .publicar { box-shadow: 0 2px 8px rgba(46, 64, 87, 0.08); }
+.publicar .btn[aria-disabled="true"] { opacity: 0.55; }
 .girando { animation: girar 1s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
 

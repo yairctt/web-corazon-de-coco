@@ -2409,6 +2409,17 @@ body.modal-open-scroll-lock {
   line-height: 1.3 !important;
 }
 
+/* "Desde $…" (solo en productos con precio capturado) */
+.producto-precio {
+  font-family: var(--font-base);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--c-brand-dark-light);
+  margin: 0;
+}
+.producto-precio-grande { font-size: 1.25rem; color: var(--c-brand-dark); margin-bottom: 10px; }
+.producto-precio[hidden] { display: none; }
+
 /* ==========================================================================
    CLASES SEMÁNTICAS PARA HEADER Y APP DRAWER (SIN ESTILOS EN LÍNEA)
    ========================================================================== */

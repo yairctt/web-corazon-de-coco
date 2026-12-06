@@ -220,16 +220,16 @@ try {
   await toastCon("Foto lista");
   creados.fotos.push(await p.inputValue('#form-producto input[name="foto"]'));
   await p.click('#form-producto button[type="submit"]');
-  await toastCon("Se publicará");
+  await toastCon("Publicar cambios");
   const prod = (await servicio.from("productos").select("*").eq("nombre", MARCA)).data;
   creados.productos.push(...prod.map((x) => x.id));
   ok(prod.length === 1 && prod[0].slug.startsWith("prueba-panel"), `producto creado con slug automático (${prod[0] && prod[0].slug})`);
   await p.locator(".publicar", { hasText: "sin publicar" }).waitFor();
-  ok(true, "barra: cambios sin publicar (se publican solos)");
+  ok(true, "barra: cambios sin publicar (publicación manual)");
   await shot("09-catalogo");
   await p.click('.publicar [data-accion="publicar"]');
   await p.locator(".publicar.publicando").waitFor();
-  ok((await p.textContent(".publicar")).includes("Publicando"), "Publicar ahora: muestra Publicando… ~1 min");
+  ok((await p.textContent(".publicar")).includes("Publicando"), "Publicar cambios: muestra Publicando… (1–2 min)");
 
   // Ocultar (recomendado) en lugar de borrar
   await p.goto(B + `/admin/#/catalogo/producto/${prod[0].id}`);

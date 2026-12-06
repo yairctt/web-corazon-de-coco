@@ -164,8 +164,10 @@ Analytics. Está fuera del sitemap, con `Disallow: /admin` en `robots.txt` y `X-
   notificaciones requieren el panel agregado a la pantalla de inicio (iOS 16.4+). La clave pública VAPID va en
   `<meta name="cdc-vapid">`.
 - **Qué se ve al instante y qué se publica**: rebanadas, promociones y ajustes se leen en vivo en el sitio. Los cambios de
-  productos y categorías necesitan volver a generar el sitio: el panel espera 60 s sin más cambios (o “Publicar ahora”)
-  y llama a `/api/publicar`.
+  productos y categorías necesitan volver a generar el sitio, y eso es **manual**: la dueña toca “Publicar cambios” y
+  el panel llama a `/api/publicar` (Deploy Hook; exige 201 con `job.id` y lo guarda en `publicaciones.job_id`).
+  Para confirmar sin claves de Vercel, cada build escribe `dist/version.json` (uuid, `no-store`): el panel lo lee
+  antes de publicar y cada 6 s después, y solo dice “Publicado en el sitio” cuando cambia (a los 4 min, “Sigue tardando”).
 - **Fotos**: se recortan en cuadrado y se comprimen en el teléfono (WebP de máximo 1600 px; en Safari, que no sabe
   generar WebP, JPEG). Se suben al bucket `fotos` en `rebanadas/`, `productos/` o `promos/`. Las fotos reemplazadas no se
   borran del bucket.

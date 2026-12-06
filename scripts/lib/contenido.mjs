@@ -1,6 +1,6 @@
 // Generación de contenido pre-renderizado: rebanadas del día, catálogo y páginas de producto.
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
-import { htmlTarjetaRebanada, rebanadaPublica } from "../../src/js/comun/sitio.mjs";
+import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde } from "../../src/js/comun/sitio.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -43,9 +43,10 @@ export function renderAntojos(antojos, img) {
 // ------------------------------------------------------------------ Tarjeta y catálogo
 export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = {}) {
   const badge = item.etiqueta ? `<span class="boutique-badge">${esc(item.etiqueta)}</span>` : "";
+  const precio = textoPrecioDesde(item.precioDesde);
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
-            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}">
+            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}>
               <div class="boutique-badge-container">
                 ${badge}
                 <div class="boutique-product-img-wrapper">
@@ -53,7 +54,8 @@ export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = 
                 </div>
               </div>
               <div class="boutique-product-info text-center mt-3">
-                <h3 class="product-name" style="font-size: 1.1rem; color: var(--color-dark); font-weight: 600; margin-bottom: 5px;">${esc(item.nombre)}</h3>
+                <h3 class="product-name" style="font-size: 1.1rem; color: var(--color-dark); font-weight: 600; margin-bottom: 5px;">${esc(item.nombre)}</h3>${precio ? `
+                <p class="producto-precio">${esc(precio)}</p>` : ""}
               </div>
             </a>
           </div>`;
@@ -86,6 +88,7 @@ export function paginaProducto(item, catalogo, img, SITE) {
   const waTexto = `¡Hola! Me gustaría cotizar: ${item.nombre}. ¿Me comparten el precio y la disponibilidad?`;
   const waUrl = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(waTexto)}`;
   const pedirDiseno = CATEGORIAS_PEDIR_DISENO.has(item.catSlug);
+  const precio = textoPrecioDesde(item.precioDesde);
 
   const relacionados = catalogo.filter((p) => p.catSlug === item.catSlug && p.url !== item.url);
   const inicio = relacionados.findIndex((p) => p.nombre > item.nombre);
@@ -104,6 +107,8 @@ export function paginaProducto(item, catalogo, img, SITE) {
         url,
         brand: { "@type": "Brand", name: SITE.nombre },
         manufacturer: { "@type": "Bakery", name: SITE.nombre, url: SITE.url + "/" },
+        // Solo con "Precio desde" capturado (es el precio mínimo; el final se cotiza)
+        ...(precio ? { offers: { "@type": "Offer", price: Number(item.precioDesde).toFixed(2), priceCurrency: "MXN", url } } : {}),
       },
       {
         "@type": "BreadcrumbList",
@@ -148,7 +153,8 @@ export function paginaProducto(item, catalogo, img, SITE) {
             ${img(item.imagen, { alt: item.nombre, lazy: false, prioridad: true, sizes: "(max-width: 767.98px) 260px, 320px" })}
           </div>
         </div>
-        <div class="col-md-6 d-flex flex-column justify-content-center">
+        <div class="col-md-6 d-flex flex-column justify-content-center">${precio ? `
+          <p class="producto-precio producto-precio-grande">${esc(precio)}</p>` : ""}
           <p class="boutique-modal-desc">${item.descripcion || ""}</p>
           <p class="producto-detalle-nota">${pedirDiseno
             ? "Pídelo tal cual o con tus cambios: eliges tamaño, sabor y fecha, y te confirmamos el precio por WhatsApp. Pedidos con 3 días de anticipación."
@@ -291,6 +297,7 @@ export function catalogoDesdeSupabase(categorias, productos) {
       if (!p.foto) { console.warn(`  Aviso: "${p.nombre}" no tiene foto; no se publica hasta que la tenga.`); continue; }
       lista.push({
         nombre: p.nombre, descripcion: p.descripcion || "", etiqueta: p.etiqueta || null, imagen: p.foto,
+        precioDesde: p.precio_desde ?? null,
         destacado: !!p.destacado, categoria: cat.nombre, catSlug: cat.slug, slug: p.slug,
         url: `/catalogo/${cat.slug}/${p.slug}`,
       });

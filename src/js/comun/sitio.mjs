@@ -9,6 +9,15 @@ export const fechaCorta = (iso) => { const [, m, d] = String(iso).split("-").map
 
 // ----------------------------------------------------------------------------- Barra superior
 /** Texto de la barra superior: el aviso normal o, si está cerrado temporalmente, el mensaje de cierre. */
+/** "Desde $450" / "Desde $1,250.50" (MXN, sin decimales si son .00). Vacío si no hay precio. */
+export function textoPrecioDesde(valor) {
+  if (valor === null || valor === undefined || valor === "") return "";
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n < 0) return "";
+  const dec = Number.isInteger(n) ? 0 : 2;
+  return `Desde $${n.toLocaleString("es-MX", { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+}
+
 export function textoTopbar(ajustes) {
   if (ajustes && ajustes.cerrado) {
     const msg = (ajustes.cerrado_mensaje || "Por ahora no estamos tomando pedidos").trim();

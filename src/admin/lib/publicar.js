@@ -1,101 +1,187 @@
 // Publicar el catálogo: las páginas de productos son estáticas, así que después de cambiarlas hay que
-// volver a generar el sitio. El panel espera 60 s sin más cambios (o la dueña toca "Publicar ahora")
-// y pide la publicación a /api/publicar, que verifica la sesión y llama al Deploy Hook de Vercel.
+// volver a generar el sitio. La publicación es MANUAL: al guardar algo del catálogo aparece la barra
+// "Tienes cambios sin publicar" y la dueña decide cuándo tocar "Publicar cambios".
 // Rebanadas, promociones y ajustes NO necesitan publicarse: el sitio los lee en vivo.
+//
+// Confirmación real (sin claves de Vercel en el navegador): cada build escribe /version.json con un uuid nuevo.
+// Antes de publicar se lee la versión; después del 202 de /api/publicar se consulta cada 6 s (solo con la
+// pestaña a la vista) hasta que cambie. Solo entonces se dice "Publicado en el sitio". Si en 4 min no cambia,
+// se avisa que sigue tardando (nunca un "listo" falso). El estado vive en localStorage y se retoma al abrir el panel.
 import { sb } from "./sb.js";
-import { esc } from "./ui.js";
+import { esc, toast } from "./ui.js";
 
 const CLAVE = "cdc-panel-publicar";
-const ESPERA_MS = 60_000;   // sin cambios durante este tiempo -> se publica solo
-const DURACION_MS = 75_000; // tiempo estimado hasta que Vercel termina (~1 min)
+const CADA_MS = 6_000;            // consulta de /version.json mientras se publica
+const CADA_TARDE_MS = 30_000;     // ... y cuando ya tardó más de lo normal
+const LIMITE_MS = 4 * 60_000;     // sin cambio de versión en este tiempo -> "Sigue tardando"
+const DEJAR_DE_REVISAR_MS = 30 * 60_000;
+const LISTO_VISIBLE_MS = 10 * 60_000;
 
-const leer = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { return {}; } };
+// Estado guardado: { pendiente, fase: "publicando"|"listo"|"error", desde, versionAntes, listoEn, error, esperaHasta }
+const leer = () => {
+  let e;
+  try { e = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { e = {}; }
+  if (e.pendienteDesde) { e = { pendiente: true }; } // formato anterior (publicación automática)
+  return e;
+};
 const guardar = (e) => { try { localStorage.setItem(CLAVE, JSON.stringify(e)); } catch { /* nada */ } };
+const cambiar = (fn) => { const e = leer(); fn(e); guardar(e); avisar(); return e; };
 
+let enviando = false;
 let temporizador = null;
-let tic = null;
+let ultimaRevision = 0;
 const oyentes = new Set();
-const avisar = () => oyentes.forEach((fn) => fn(estado()));
+const avisar = () => { const s = estado(); oyentes.forEach((fn) => fn(s)); };
 
-/** Estado actual: { fase: "nada" | "pendiente" | "publicando" | "listo" | "error", ... } */
+/** Estado para pintar: { fase: "nada"|"pendiente"|"enviando"|"espera"|"publicando"|"tarde"|"listo"|"error", ... } */
 export function estado() {
   const e = leer();
   const ahora = Date.now();
-  if (e.publicandoDesde && ahora - e.publicandoDesde < DURACION_MS) {
-    return { fase: "publicando", restante: Math.ceil((DURACION_MS - (ahora - e.publicandoDesde)) / 1000), pendiente: !!e.pendienteDesde };
-  }
-  if (e.pendienteDesde) return { fase: e.error ? "error" : "pendiente", error: e.error, restante: Math.max(0, Math.ceil((e.pendienteDesde + ESPERA_MS - ahora) / 1000)) };
-  if (e.publicandoDesde && ahora - e.publicandoDesde < DURACION_MS + 10 * 60_000) return { fase: "listo" };
+  if (enviando) return { fase: "enviando", pendiente: !!e.pendiente };
+  if (e.fase === "publicando") return { fase: ahora - e.desde < LIMITE_MS ? "publicando" : "tarde", pendiente: !!e.pendiente };
+  if (e.fase === "error") return { fase: "error", error: e.error, pendiente: true };
+  if (e.esperaHasta && e.esperaHasta > ahora) return { fase: "espera", restante: Math.ceil((e.esperaHasta - ahora) / 1000) };
+  if (e.pendiente) return { fase: "pendiente" };
+  if (e.fase === "listo" && ahora - e.listoEn < LISTO_VISIBLE_MS) return { fase: "listo" };
   return { fase: "nada" };
 }
 
-function programar() {
-  clearTimeout(temporizador);
-  const e = leer();
-  if (!e.pendienteDesde) return;
-  const falta = e.pendienteDesde + ESPERA_MS - Date.now();
-  const enCurso = e.publicandoDesde && Date.now() - e.publicandoDesde < DURACION_MS;
-  // Si ya hay una publicación en curso, se espera a que termine para no encimarlas
-  const espera = Math.max(falta, enCurso ? e.publicandoDesde + DURACION_MS - Date.now() : 0, 0);
-  temporizador = setTimeout(() => { if (!leer().error) publicarAhora(); }, espera);
+/** Versión publicada del sitio (uuid de /version.json) o null si no se pudo leer. */
+async function versionDelSitio() {
+  try {
+    const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const v = (await r.json()).version;
+    return typeof v === "string" && v ? v : null;
+  } catch { return null; }
 }
 
-/** Llamar cada vez que se guarda algo del catálogo (productos o categorías). */
-export function marcarCambio() {
+// ----------------------------------------------------------------------------- Revisión periódica
+async function revisar() {
   const e = leer();
-  e.pendienteDesde = Date.now(); // cada cambio reinicia la espera (debounce)
-  delete e.error;
-  guardar(e);
-  programar();
-  avisar();
+  if (e.fase !== "publicando") { detener(); return; }
+  ultimaRevision = Date.now();
+  const v = await versionDelSitio();
+  const n = leer();
+  if (n.fase !== "publicando" || n.desde !== e.desde || !v) return;
+  if (!n.versionAntes) { n.versionAntes = v; guardar(n); return; } // no se pudo leer antes: esta es la de referencia
+  if (v !== n.versionAntes) {
+    cambiar((x) => { x.fase = "listo"; x.listoEn = Date.now(); delete x.desde; delete x.versionAntes; });
+    detener();
+    toast(leer().pendiente ? "Publicado. Tienes cambios más nuevos sin publicar." : "Publicado en el sitio.");
+    return;
+  }
+  if (Date.now() - n.desde > DEJAR_DE_REVISAR_MS) detener();
+}
+
+function tic() {
+  const e = leer();
+  if (e.fase !== "publicando") { detener(); avisar(); return; }
+  avisar(); // "Publicando…" -> "Sigue tardando" al pasar los 4 min
+  if (document.visibilityState !== "visible") return;
+  const cada = Date.now() - e.desde < LIMITE_MS ? CADA_MS : CADA_TARDE_MS;
+  if (Date.now() - ultimaRevision >= cada) revisar();
+}
+
+function vigilar() {
+  if (temporizador) return;
+  temporizador = setInterval(tic, 1000);
+  document.addEventListener("visibilitychange", alVolver);
+}
+function detener() {
+  clearInterval(temporizador);
+  temporizador = null;
+  document.removeEventListener("visibilitychange", alVolver);
+}
+function alVolver() { if (document.visibilityState === "visible") revisar(); }
+
+// ----------------------------------------------------------------------------- Acciones
+/** Llamar cada vez que se guarda algo del catálogo (productos, categorías u orden). */
+export function marcarCambio() {
+  cambiar((e) => { e.pendiente = true; if (e.fase === "error" || e.fase === "listo") delete e.fase; delete e.error; });
 }
 
 export async function publicarAhora() {
-  clearTimeout(temporizador);
-  const e = leer();
-  delete e.error;
-  guardar(e);
+  if (enviando) return;
+  const s = estado();
+  if (s.fase === "publicando" || s.fase === "espera") return;
+  enviando = true;
+  avisar();
+  let resultado;
   try {
+    const versionAntes = await versionDelSitio();
     const { data } = await sb.auth.getSession();
     const token = data.session && data.session.access_token;
-    const res = await fetch("/api/publicar", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-    if (res.status === 429) {
-      // Ya hay una publicación reciente: se vuelve a intentar al terminar
-      const n = leer(); n.pendienteDesde = Date.now(); guardar(n); programar(); avisar();
-      return;
-    }
-    if (!res.ok) throw new Error(String(res.status));
-    const n = leer();
-    n.publicandoDesde = Date.now();
-    delete n.pendienteDesde;
-    guardar(n);
-  } catch (err) {
-    const n = leer();
-    n.pendienteDesde = n.pendienteDesde || Date.now();
-    n.error = navigator.onLine ? "No se pudo publicar." : "Sin conexión.";
-    guardar(n);
+    const res = await fetch("/api/publicar", { method: "POST", headers: { Authorization: `Bearer ${token || ""}` } });
+    const cuerpo = await res.json().catch(() => ({}));
+    if (res.status === 202) resultado = { ok: true, versionAntes };
+    else if (res.status === 429) resultado = { espera: Math.max(1, Number(cuerpo.espera) || 60) };
+    else if (res.status === 401) resultado = { error: "Tu sesión venció. Vuelve a entrar y publica de nuevo." };
+    else if (res.status === 500 && cuerpo.error === "Falta configurar la publicación") resultado = { error: "La publicación no está configurada todavía. Avisa a quien te ayuda con la página." };
+    else resultado = { error: "No se pudo publicar." };
+  } catch {
+    resultado = { error: navigator.onLine ? "No se pudo publicar." : "Sin conexión." };
   }
-  avisar();
+  enviando = false;
+  cambiar((e) => {
+    delete e.error; delete e.esperaHasta;
+    if (resultado.ok) {
+      Object.assign(e, { fase: "publicando", desde: Date.now(), versionAntes: resultado.versionAntes, pendiente: false });
+    } else if (resultado.espera) {
+      e.esperaHasta = Date.now() + resultado.espera * 1000;
+      if (e.fase === "error") delete e.fase;
+    } else {
+      Object.assign(e, { fase: "error", error: resultado.error, pendiente: true });
+      delete e.desde; delete e.versionAntes;
+    }
+  });
+  if (resultado.ok) { ultimaRevision = Date.now(); vigilar(); }
 }
 
-/** Barra de estado para las pantallas del catálogo. Devuelve una función para quitarla. */
+// ----------------------------------------------------------------------------- Barra
+function html(s) {
+  const boton = (texto, apagado = false) =>
+    `<button type="button" class="btn chico" data-accion="publicar"${apagado ? ' aria-disabled="true"' : ""}>${esc(texto)}</button>`;
+  switch (s.fase) {
+    case "pendiente":
+      return `<div class="publicar" role="status"><i class="fa fa-clock-o"></i><span class="texto-publicar">Tienes cambios sin publicar en el catálogo</span>${boton("Publicar cambios")}</div>`;
+    case "enviando":
+    case "publicando":
+      return `<div class="publicar publicando" role="status"><i class="fa fa-refresh girando"></i><span class="texto-publicar">Publicando… (1–2 min)${s.pendiente ? " Tus cambios más nuevos quedan para la siguiente publicación." : ""}</span></div>`;
+    case "tarde":
+      return `<div class="publicar" role="status"><i class="fa fa-clock-o"></i><span class="texto-publicar">Sigue tardando. Revisa en unos minutos.</span>${boton("Reintentar")}</div>`;
+    case "espera":
+      return `<div class="publicar" role="status"><i class="fa fa-clock-o"></i><span class="texto-publicar">Hay una publicación en curso; espera ${s.restante} s</span>${boton("Publicar cambios", true)}</div>`;
+    case "error":
+      return `<div class="publicar error" role="alert"><i class="fa fa-exclamation-circle"></i><span class="texto-publicar">${esc(s.error)} Tus cambios están guardados.</span>${boton("Reintentar")}</div>`;
+    case "listo":
+      return `<div class="publicar listo" role="status"><i class="fa fa-check-circle"></i><span class="texto-publicar">Publicado en el sitio</span></div>`;
+    default:
+      return "";
+  }
+}
+
+/** Barra fija (debajo de la cabecera) para las pantallas del catálogo. Devuelve una función para quitarla. */
 export function montarBarra(contenedor) {
+  contenedor.classList.add("barra-publicar");
+  const cabecera = document.querySelector(".cabecera");
+  if (cabecera) contenedor.style.top = `${cabecera.offsetHeight}px`;
   const pintar = (s) => {
-    let html = "";
-    if (s.fase === "pendiente") html = `<div class="publicar" role="status"><i class="fa fa-clock-o"></i><span class="texto-publicar">Cambios sin publicar. Se publican solos en ${s.restante} s.</span><button type="button" class="btn chico" data-accion="publicar">Publicar ahora</button></div>`;
-    else if (s.fase === "error") html = `<div class="publicar error" role="alert"><i class="fa fa-exclamation-circle"></i><span class="texto-publicar">${esc(s.error)} Tus cambios están guardados.</span><button type="button" class="btn chico" data-accion="publicar">Intentar de nuevo</button></div>`;
-    else if (s.fase === "publicando") html = `<div class="publicar publicando" role="status"><i class="fa fa-refresh girando"></i><span class="texto-publicar">Publicando… listo en ~${s.restante > 60 ? "1 min" : s.restante + " s"}.${s.pendiente ? " Después se publican tus últimos cambios." : ""}</span></div>`;
-    else if (s.fase === "listo") html = `<div class="publicar listo" role="status"><i class="fa fa-check-circle"></i><span class="texto-publicar">Listo: el catálogo del sitio ya está actualizado.</span></div>`;
-    if (contenedor.innerHTML !== html) contenedor.innerHTML = html;
+    const h = html(s);
+    if (contenedor.dataset.html !== h) { contenedor.innerHTML = h; contenedor.dataset.html = h; }
   };
-  const clic = (e) => { if (e.target.closest('[data-accion="publicar"]')) publicarAhora(); };
+  const clic = (e) => {
+    const b = e.target.closest('[data-accion="publicar"]');
+    if (b && b.getAttribute("aria-disabled") !== "true") publicarAhora();
+  };
   contenedor.addEventListener("click", clic);
   oyentes.add(pintar);
   pintar(estado());
-  clearInterval(tic);
-  tic = setInterval(() => pintar(estado()), 1000);
-  return () => { oyentes.delete(pintar); contenedor.removeEventListener("click", clic); clearInterval(tic); };
+  const reloj = setInterval(() => pintar(estado()), 1000); // cuenta regresiva de "espera X s"
+  return () => { oyentes.delete(pintar); contenedor.removeEventListener("click", clic); clearInterval(reloj); };
 }
 
-// Al abrir el panel, retoma una publicación pendiente (p. ej. si se cerró la app antes de los 60 s)
-export function retomar() { programar(); }
+/** Al abrir el panel: retoma la revisión de una publicación que estaba en curso. */
+export function retomar() {
+  if (leer().fase === "publicando") { ultimaRevision = 0; vigilar(); }
+}

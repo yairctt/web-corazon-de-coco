@@ -177,7 +177,7 @@ try {
   fs.rmSync(foto, { force: true });
 
   // Catálogo con barra de publicación
-  await p.evaluate(() => localStorage.setItem("cdc-panel-publicar", JSON.stringify({ pendienteDesde: Date.now() })));
+  await p.evaluate(() => localStorage.setItem("cdc-panel-publicar", JSON.stringify({ pendiente: true })));
   await p.goto(`${B}/admin/#/catalogo`);
   await p.locator("#lista-productos .lista").waitFor();
   await capturar("11-catalogo");
