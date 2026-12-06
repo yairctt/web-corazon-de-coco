@@ -8,6 +8,7 @@ import { esc } from "./comun/sitio.mjs";
 import { URL_SB, supabaseDisponible, urlFoto } from "./comun/supabase.mjs";
 import { etiquetaLarga } from "./comun/fechas.mjs";
 import { enlaceWa } from "./comun/whatsapp.cjs";
+import { hora12 } from "./comun/horario.mjs";
 
 const caja = document.getElementById("seguimiento");
 const dinero = (n) => `$${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 })}`;
@@ -66,7 +67,9 @@ function pasosHtml(p) {
 function detallesHtml(p) {
   const filas = [];
   filas.push(["Fecha", capital(etiquetaLarga(p.fecha))]);
+  // Pedido web: franja de 2 h. Pedido capturado en el panel: hora exacta (si la tiene)
   if (p.franja) filas.push(["Horario", `De ${p.franja.replace("-", " a ")}`]);
+  else if (p.hora) filas.push(["Hora", hora12(String(p.hora).slice(0, 5))]);
   filas.push(["Entrega", p.entrega === "domicilio" ? `A domicilio${p.colonia ? `, ${p.colonia}` : ""}` : "Pasas a recogerlo (te compartimos la ubicación por WhatsApp)"]);
   const productos = p.tipo === "rebanadas"
     ? `<ul class="seguimiento-lista">${p.items.map((i) => `<li><span>${i.cantidad}× ${esc(i.nombre)}</span><span>${dinero(i.precio * i.cantidad)}</span></li>`).join("")}</ul>`

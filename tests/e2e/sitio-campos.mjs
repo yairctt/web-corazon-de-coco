@@ -129,5 +129,23 @@ if (destacados.length) {
   ok(bakery && JSON.stringify(bakery.openingHours) === JSON.stringify(openingHours(aj.horario)), `JSON-LD openingHours = ${JSON.stringify(bakery && bakery.openingHours)}`);
 }
 
+// 9. Seguimiento de un pedido del panel (sin franja): muestra la hora
+{
+  const servicio = createClient(dev.url, dev.secret, { auth: { persistSession: false } });
+  const { data: ped, error } = await servicio.from("pedidos")
+    .insert({ cliente: "Prueba Campos Hora", tipo: "pastel", fecha: "2030-01-08", hora: "15:30", entrega: "recoger", estado: "confirmado" })
+    .select("id, token_seguimiento").single();
+  try {
+    ok(!error, `pedido de prueba creado ${error ? error.message : ""}`);
+    const { p, ctx } = await pagina(`/pedido/${ped.token_seguimiento}`);
+    await esperar(p, () => document.getElementById("seguimiento").dataset.estado);
+    const detalles = await p.textContent(".seguimiento-detalles");
+    ok(/Hora\s*3:30 PM/.test(detalles) && !/Horario/.test(detalles), "seguimiento: sin franja muestra la hora (3:30 PM)");
+    await ctx.close();
+  } finally {
+    if (ped) await servicio.from("pedidos").delete().eq("id", ped.id);
+  }
+}
+
 console.log(fallos ? `${fallos} FALLAS` : "TODO OK");
 await br.close(); srv.close();
