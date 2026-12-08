@@ -182,6 +182,51 @@ El orden **solo** cambia cuando tocas *Guardar orden*.
   volver a mostrar cuando quieras. Si lo borras, se pierde para siempre.
 - Para cambiar el orden, elige primero una categoría (por ejemplo *Pasteles*) y toca **Cambiar orden**.
 
+### Presentaciones y sabores
+
+Sirven para cualquier producto que se vende en varios tamaños o sabores (por ejemplo *Mini tartas*: 3, 6 o 9 piezas;
+limón o queso).
+
+- Abre el producto y, en **Presentaciones y precios**, toca **Agregar presentación**. Escribe el nombre (`6 piezas`,
+  `Chico`, `10 personas`…) y su precio (`345`, solo números).
+- Agrega una por una. Con las flechas **↑ ↓** cambias el orden en que salen en el sitio; con **✕** quitas una.
+- En **Sabores**, toca **Agregar sabor** para cada sabor (`Limón`, `Red velvet`…). Si es uno solo, el sitio lo muestra
+  como información; con dos o más, el cliente elige.
+- Con presentaciones, el sitio calcula solo el **«Desde $…»** con la más barata (el campo *Precio desde* se apaga).
+  Sin presentaciones, *Precio desde* sigue funcionando como siempre.
+- En la página del producto y en la vista rápida aparece una tabla con las presentaciones y sus precios, y los
+  selectores. El botón de WhatsApp te llega con lo que eligió el cliente, por ejemplo:
+  *Hola, me interesa Mini tartas · 6 piezas · Limón*.
+- Toca **Guardar** y después **Publicar cambios**.
+
+### Temporadas (Navidad, Día de las madres…)
+
+Una temporada es una **categoría** más del catálogo que solo se muestra entre dos fechas. Por ejemplo, *Navidad 2026*.
+
+**Crear una temporada**
+
+1. Ve a **Catálogo → Categorías** y toca **Crear una temporada** (en el texto de arriba). También puedes abrir
+   cualquier categoría y prender **Es de temporada**.
+2. Escribe el nombre (`Navidad 2026`).
+3. Elige las fechas (las dos son opcionales):
+   - **Desde:** el día que empieza a verse. Vacío = en cuanto publiques.
+   - **Hasta:** el último día que se ve. **Al día siguiente se oculta sola y el sitio se actualiza solo**, no tienes
+     que hacer nada.
+4. **Mostrar en Inicio:** pone un bloque en la página principal con el nombre, el **Texto en Inicio** y hasta 6
+   productos (los **destacados** primero) y un botón **Ver catálogo**. Esos productos ya no se repiten en
+   *Los favoritos*.
+5. Toca **Guardar**. Luego crea sus productos (en **Productos → Nuevo producto**, con la categoría de la temporada)
+   con sus presentaciones y sabores, y toca **Publicar cambios**.
+
+**Ver en qué estado está:** en la lista de categorías, cada temporada tiene la etiqueta *Temporada* y otra con su
+estado: *Activa hasta el 6 ene 2027*, *Empieza el …*, *Terminó* o *Apagada*.
+
+**Apagarla antes de tiempo:** abre la categoría, apaga **Mostrar en el catálogo**, guarda y publica. Sus páginas
+llevan al catálogo mientras está apagada (los enlaces que compartiste no dan error).
+
+**Volver a usarla el próximo año:** abre la categoría, cambia las fechas, prende **Mostrar en el catálogo**, guarda y
+publica. Puedes ocultar o editar los productos que ya no vendas.
+
 ### Publicar
 
 Los cambios del catálogo (productos, categorías y su orden) **no salen solos** al sitio: tú decides cuándo.
