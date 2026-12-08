@@ -40,7 +40,10 @@ async function pagina(ruta, modificar = {}, ancho = 390) {
 }
 
 const { data: [aj] } = await publico.from("ajustes").select("*").eq("id", 1);
-const { data: destacados } = await publico.from("productos").select("nombre").eq("destacado", true);
+// Los destacados de una temporada con bloque en Inicio no se repiten en «Los favoritos»
+const { data: catsInicio } = await publico.from("categorias").select("id").eq("temporada", true).eq("mostrar_en_inicio", true);
+const { data: todosDestacados } = await publico.from("productos").select("nombre, categoria_id").eq("destacado", true).not("foto", "is", null);
+const destacados = todosDestacados.filter((x) => !catsInicio.some((c) => c.id === x.categoria_id));
 const html = (archivo) => fs.readFileSync(path.join(root, archivo), "utf8");
 
 // 4. Favoritos
@@ -51,7 +54,9 @@ const html = (archivo) => fs.readFileSync(path.join(root, archivo), "utf8");
     ok(n === Math.min(6, destacados.length), `Inicio: sección "Los favoritos" con ${n} tarjeta(s)`);
     ok(await p.locator("#favoritos .sello-favorito[aria-label='Favorito'][title='Favorito']").count() === n, "cada favorito lleva el sello con corazón");
     const orden = await p.evaluate(() => [...document.querySelectorAll("section")].map((s) => s.id || s.className));
-    ok(orden.indexOf("favoritos") === orden.indexOf("antojos") + 1, "la sección va debajo de Rebanadas");
+    // Entre Rebanadas y Los favoritos solo pueden ir los bloques de temporada
+    const entre = orden.slice(orden.indexOf("antojos") + 1, orden.indexOf("favoritos"));
+    ok(orden.indexOf("favoritos") > orden.indexOf("antojos") && entre.every((id) => id.startsWith("temporada-")), "la sección va debajo de Rebanadas (y de las temporadas)");
   } else ok(n === 0 && !(await p.locator("#favoritos").count()), "sin destacados la sección no aparece");
   ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
   await ctx.close();

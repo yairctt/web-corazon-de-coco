@@ -6,6 +6,8 @@ import { vincularBorrador } from "../lib/borradores.js";
 import { campoFoto, activarCampoFoto } from "../lib/fotos.js";
 import { asa, activarOrden } from "../lib/ordenar.js";
 import { marcarCambio, montarBarra } from "../lib/publicar.js";
+import { editorLista, activarEditores, leerEditor } from "../lib/opciones.js";
+import { validarOpciones, normalizarPresentaciones, normalizarSabores, precioDesdeDe } from "../../js/comun/presentaciones.mjs";
 
 const RE_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const slugify = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -61,7 +63,7 @@ export async function productos(ctx) {
         ${p.foto ? `<img class="foto" src="${esc(urlFoto(p.foto))}" alt="" loading="lazy" width="52" height="52">` : '<span class="foto" aria-hidden="true"></span>'}
         <a class="cuerpo" href="#/catalogo/producto/${esc(p.id)}" style="text-decoration:none;color:inherit">
           <div class="nombre">${esc(p.nombre)}</div>
-          <div class="detalle">${esc(datos.nombreCat.get(p.categoria_id) || "")}${p.precio_desde != null ? ` · desde ${dinero(p.precio_desde)}` : ""}</div>
+          <div class="detalle">${esc(datos.nombreCat.get(p.categoria_id) || "")}${precioDesdeDe(p.presentaciones, p.precio_desde) != null ? ` · desde ${dinero(precioDesdeDe(p.presentaciones, p.precio_desde))}` : ""}</div>
           ${p.visible && !p.destacado ? "" : `<div style="margin-top:4px;display:flex;gap:4px">${p.visible ? "" : '<span class="chip gris">Oculto</span>'}${p.destacado ? '<span class="chip">Destacado</span>' : ""}</div>`}
         </a>
         <a class="btn-icono" href="#/catalogo/producto/${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}"><i class="fa fa-chevron-right"></i></a>
@@ -76,7 +78,7 @@ export async function productos(ctx) {
     try {
       const [categorias, prods] = await Promise.all([
         q(() => sb.from("categorias").select("id, nombre, orden").order("orden").order("nombre")),
-        q(() => sb.from("productos").select("id, nombre, categoria_id, foto, visible, destacado, orden, precio_desde").order("orden").order("nombre")),
+        q(() => sb.from("productos").select("id, nombre, categoria_id, foto, visible, destacado, orden, precio_desde, presentaciones").order("orden").order("nombre")),
       ]);
       if (!ctx.vigente()) return;
       const ordenCat = new Map(categorias.map((c, i) => [c.id, i]));
@@ -135,7 +137,8 @@ export async function formProducto(ctx) {
   if (!ctx.vigente()) return;
   if (id && !p) { ctx.main.innerHTML = '<div class="vacio"><p>Este producto ya no existe.</p></div>'; return; }
   if (!categorias.length) { ctx.main.innerHTML = '<div class="vacio"><p>Primero crea una categoría.</p><p style="margin-top:12px"><a class="btn rosa chico" href="#/catalogo/categoria/nueva">Nueva categoría</a></p></div>'; return; }
-  p = p || { nombre: "", descripcion: "", etiqueta: "", precio_desde: null, visible: true, destacado: false, foto: "", slug: "", categoria_id: ctx.query.cat || categorias[0].id };
+  p = p || { nombre: "", descripcion: "", etiqueta: "", precio_desde: null, presentaciones: [], sabores: [], visible: true, destacado: false, foto: "", slug: "", categoria_id: ctx.query.cat || categorias[0].id };
+  const presentacionesIniciales = (p.presentaciones || []).map((x) => ({ nombre: x.nombre, precio: String(x.precio) }));
   const slugCat = (cid) => (categorias.find((c) => c.id === cid) || {}).slug || "";
 
   ctx.main.innerHTML = `
@@ -154,7 +157,19 @@ export async function formProducto(ctx) {
         <label class="campo"><span class="etiqueta">Precio desde</span>
           <span class="con-prefijo"><span>$</span><input class="entrada" name="precio_desde" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.precio_desde ?? "")}"></span></label>
       </div>
-      <p class="nota" style="margin:-6px 0 16px">Se muestra en el sitio como «Desde $…». Déjalo vacío para no mostrar precio.</p>
+      <p class="nota" style="margin:-6px 0 16px" id="nota-precio">Se muestra en el sitio como «Desde $…». Déjalo vacío para no mostrar precio.</p>
+      ${editorLista({
+        nombre: "presentaciones", etiqueta: "Presentaciones y precios", agregar: "Agregar presentación",
+        ayuda: "Ej. «6 piezas» $345. Si agregas presentaciones, el sitio muestra «Desde» con la más barata y el cliente elige una.",
+        campos: [{ clave: "nombre", etiqueta: "Presentación", placeholder: "Ej. 6 piezas", max: 60 }, { clave: "precio", etiqueta: "Precio", tipo: "precio" }],
+        valores: presentacionesIniciales,
+      })}
+      ${editorLista({
+        nombre: "sabores", etiqueta: "Sabores", agregar: "Agregar sabor",
+        ayuda: "Opcional. Con dos o más, el cliente elige uno al pedir por WhatsApp.",
+        campos: [{ clave: "sabor", etiqueta: "Sabor", placeholder: "Ej. Red velvet", max: 80 }],
+        valores: p.sabores || [],
+      })}
       <div class="tarjeta" style="margin-bottom:16px">
         <div class="opcion"><span class="texto-opcion">Mostrar en el catálogo<small>Oculto: su página lleva a la categoría hasta que lo vuelvas a mostrar.</small></span>${interruptor({ nombre: "visible", marcado: p.visible, etiqueta: "Mostrar en el catálogo" })}</div>
         <div class="opcion"><span class="texto-opcion">Destacado<small>Aparece con un corazón y en «Los favoritos» de Inicio</small></span>${interruptor({ nombre: "destacado", marcado: p.destacado, etiqueta: "Destacado" })}</div>
@@ -179,10 +194,23 @@ export async function formProducto(ctx) {
     if (id && !RE_SLUG.test(d.slug || "")) errores.slug = "Solo minúsculas, números y guiones (ej. pastel-de-fresa).";
     if (d.precio_desde !== "" && Number(d.precio_desde) < 0) errores.precio_desde = "No puede ser negativo.";
     if (!d.foto) errores.foto = "Agrega una foto del producto.";
+    Object.assign(errores, validarOpciones(leerEditor(d.presentaciones), leerEditor(d.sabores)));
     return errores;
   };
   const borrador = vincularBorrador(form, `producto:${id || "nuevo"}`, { validar });
   activarCampoFoto(form, { carpeta: "productos", nombreDe: () => form.nombre.value || "producto" });
+  activarEditores(form);
+  // Con presentaciones, «Precio desde» se calcula solo: el campo manual se apaga
+  const revisarPrecio = () => {
+    const hay = normalizarPresentaciones(leerEditor(form.presentaciones.value)).length > 0;
+    form.precio_desde.readOnly = hay;
+    $("#nota-precio", form).textContent = hay
+      ? "Con presentaciones, «Desde $…» se calcula solo con la más barata."
+      : "Se muestra en el sitio como «Desde $…». Déjalo vacío para no mostrar precio.";
+  };
+  form.addEventListener("input", revisarPrecio);
+  form.addEventListener("borrador-restaurado", revisarPrecio);
+  revisarPrecio();
   form.categoria_id.addEventListener("change", () => { $("#slug-cat", form).textContent = slugCat(form.categoria_id.value); });
   if (form.slug) form.slug.addEventListener("blur", () => { form.slug.value = slugify(form.slug.value); });
 
@@ -202,6 +230,7 @@ export async function formProducto(ctx) {
     const fila = {
       nombre: d.nombre.trim(), categoria_id: d.categoria_id, descripcion: d.descripcion.trim(), etiqueta: d.etiqueta.trim() || null,
       precio_desde: d.precio_desde === "" ? null : Number(d.precio_desde), visible: d.visible, destacado: d.destacado, foto: d.foto,
+      presentaciones: normalizarPresentaciones(leerEditor(d.presentaciones)), sabores: normalizarSabores(leerEditor(d.sabores)),
     };
     if (id) {
       fila.slug = d.slug;
@@ -250,7 +279,7 @@ export async function categorias(ctx) {
   ctx.main.innerHTML = `
     ${pestanas("categorias")}
     <div id="barra-publicar"></div>
-    <p class="subtitulo">El orden de aquí es el del catálogo del sitio.</p>
+    <p class="subtitulo">El orden de aquí es el del catálogo del sitio. ¿Navidad u otra fecha especial? <a href="#/catalogo/categoria/nueva?temporada=1">Crear una temporada</a>.</p>
     <div id="lista-categorias">${esqueletos(4)}</div>
     <a class="btn rosa flotante" href="#/catalogo/categoria/nueva"><i class="fa fa-plus"></i> Nueva categoría</a>`;
   const soltarBarra = montarBarra($("#barra-publicar", ctx.main));
@@ -258,9 +287,10 @@ export async function categorias(ctx) {
   let soltarOrden = null;
   const cargar = async () => {
     try {
-      const [cats, prods] = await Promise.all([
-        q(() => sb.from("categorias").select("id, nombre, visible, orden, slug").order("orden").order("nombre")),
+      const [cats, prods, hoy] = await Promise.all([
+        q(() => sb.from("categorias").select("id, nombre, visible, orden, slug, temporada, activa_desde, activa_hasta").order("orden").order("nombre")),
         q(() => sb.from("productos").select("categoria_id, visible")),
+        q(() => sb.rpc("hoy_mx")),
       ]);
       if (!ctx.vigente()) return;
       const cuenta = (cid) => prods.filter((x) => x.categoria_id === cid).length;
@@ -270,7 +300,7 @@ export async function categorias(ctx) {
           <a class="cuerpo" href="#/catalogo/categoria/${esc(c.id)}" style="text-decoration:none;color:inherit">
             <div class="nombre">${esc(c.nombre)}</div>
             <div class="detalle">${cuenta(c.id)} producto${cuenta(c.id) === 1 ? "" : "s"} · /catalogo/${esc(c.slug)}</div>
-            ${c.visible ? "" : '<div style="margin-top:4px"><span class="chip gris">Oculta</span></div>'}
+            ${chipsCategoria(c, hoy)}
           </a>
           <a class="btn-icono" href="#/catalogo/categoria/${esc(c.id)}" aria-label="Editar ${esc(c.nombre)}"><i class="fa fa-chevron-right"></i></a>
         </li>`).join("")}</ul>` : '<div class="vacio"><p>No hay categorías.</p></div>';
@@ -284,12 +314,31 @@ export async function categorias(ctx) {
   return () => { soltarBarra(); if (soltarOrden) soltarOrden(); };
 }
 
+/** "2026-12-24" -> "24 dic 2026" */
+const fechaCorta = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }).replace(".", "");
+
+/** Estado de una temporada en palabras: { texto, clase } */
+function estadoTemporada(c, hoy) {
+  if (!c.visible) return { texto: "Apagada", clase: "gris" };
+  if (c.activa_desde && c.activa_desde > hoy) return { texto: `Empieza el ${fechaCorta(c.activa_desde)}`, clase: "gris" };
+  if (c.activa_hasta && c.activa_hasta < hoy) return { texto: "Terminó", clase: "gris" };
+  return { texto: c.activa_hasta ? `Activa hasta el ${fechaCorta(c.activa_hasta)}` : "Activa", clase: "verde" };
+}
+const chipsCategoria = (c, hoy) => {
+  if (c.temporada) {
+    const e = estadoTemporada(c, hoy);
+    return `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap"><span class="chip">Temporada</span><span class="chip ${e.clase}">${esc(e.texto)}</span></div>`;
+  }
+  return c.visible ? "" : '<div style="margin-top:4px"><span class="chip gris">Oculta</span></div>';
+};
+
 export async function formCategoria(ctx) {
   const id = ctx.params.id;
   ctx.titulo(id ? "Editar categoría" : "Nueva categoría");
   ctx.volver("#/catalogo/categorias");
   ctx.main.innerHTML = esqueletos(4);
-  let c = { nombre: "", intro: "", h1: "", titulo_seo: "", descripcion_seo: "", visible: true, slug: "" };
+  let c = { nombre: "", intro: "", h1: "", titulo_seo: "", descripcion_seo: "", visible: true, slug: "",
+    temporada: ctx.query.temporada === "1", activa_desde: null, activa_hasta: null, mostrar_en_inicio: ctx.query.temporada === "1", texto_inicio: "" };
   let productosEn = 0;
   if (id) {
     try {
@@ -312,8 +361,22 @@ export async function formCategoria(ctx) {
       <label class="campo"><span class="etiqueta">Texto de presentación</span>
         <textarea class="entrada" name="intro" maxlength="600" placeholder="Aparece arriba en la página de la categoría">${esc(c.intro || "")}</textarea></label>
       <div class="tarjeta" style="margin-bottom:16px">
-        <div class="opcion"><span class="texto-opcion">Mostrar en el catálogo</span>${interruptor({ nombre: "visible", marcado: c.visible, etiqueta: "Mostrar en el catálogo" })}</div>
+        <div class="opcion"><span class="texto-opcion">Mostrar en el catálogo<small>Apagado: desaparece del sitio y sus páginas llevan al catálogo.</small></span>${interruptor({ nombre: "visible", marcado: c.visible, etiqueta: "Mostrar en el catálogo" })}</div>
+        <div class="opcion"><span class="texto-opcion">Es de temporada<small>Para Navidad, Día de las madres… Se muestra solo entre las fechas que elijas.</small></span>${interruptor({ nombre: "temporada", marcado: c.temporada, etiqueta: "Es de temporada" })}</div>
       </div>
+      <fieldset class="tarjeta" id="campos-temporada" style="margin-bottom:16px;border:0" ${c.temporada ? "" : "hidden"}>
+        <legend class="etiqueta" style="padding-top:12px">Temporada</legend>
+        <div class="dos-col">
+          <label class="campo"><span class="etiqueta">Desde</span>
+            <input class="entrada" type="date" name="activa_desde" value="${esc(c.activa_desde || "")}"></label>
+          <label class="campo"><span class="etiqueta">Hasta</span>
+            <input class="entrada" type="date" name="activa_hasta" value="${esc(c.activa_hasta || "")}"></label>
+        </div>
+        <p class="nota" style="margin:-6px 0 12px">Las dos fechas son opcionales. Sin «Desde» empieza en cuanto publiques; el día después de «Hasta» se oculta sola y el sitio se actualiza solo.</p>
+        <div class="opcion"><span class="texto-opcion">Mostrar en Inicio<small>Un bloque en la página principal con hasta 6 productos (los destacados primero).</small></span>${interruptor({ nombre: "mostrar_en_inicio", marcado: c.mostrar_en_inicio, etiqueta: "Mostrar en Inicio" })}</div>
+        <label class="campo" style="margin-top:8px"><span class="etiqueta">Texto en Inicio</span>
+          <textarea class="entrada" name="texto_inicio" maxlength="300" style="min-height:72px" placeholder="Ej. Postres para tu mesa de Navidad. Apártalos con anticipación.">${esc(c.texto_inicio || "")}</textarea></label>
+      </fieldset>
       <details class="avanzado">
         <summary>Textos para Google</summary>
         <label class="campo"><span class="etiqueta">Título grande de la página</span>
@@ -343,10 +406,15 @@ export async function formCategoria(ctx) {
     const errores = {};
     if (!d.nombre.trim()) errores.nombre = "Escribe el nombre.";
     if (id && !RE_SLUG.test(d.slug || "")) errores.slug = "Solo minúsculas, números y guiones (ej. pasteles-de-boda).";
+    if (d.temporada && d.activa_desde && d.activa_hasta && d.activa_hasta < d.activa_desde) errores.activa_hasta = "Debe ser después de «Desde».";
     return errores;
   };
   const borrador = vincularBorrador(form, `categoria:${id || "nueva"}`, { validar });
   if (form.slug) form.slug.addEventListener("blur", () => { form.slug.value = slugify(form.slug.value); });
+  const camposTemporada = $("#campos-temporada", form);
+  const mostrarTemporada = () => { camposTemporada.hidden = !form.temporada.checked; };
+  form.temporada.addEventListener("change", mostrarTemporada);
+  form.addEventListener("borrador-restaurado", mostrarTemporada);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -355,6 +423,11 @@ export async function formCategoria(ctx) {
     const fila = {
       nombre: d.nombre.trim(), intro: d.intro.trim() || null, h1: d.h1.trim() || null,
       titulo_seo: d.titulo_seo.trim() || null, descripcion_seo: d.descripcion_seo.trim() || null, visible: d.visible,
+      temporada: d.temporada,
+      activa_desde: d.temporada ? d.activa_desde || null : null,
+      activa_hasta: d.temporada ? d.activa_hasta || null : null,
+      mostrar_en_inicio: d.temporada && d.mostrar_en_inicio,
+      texto_inicio: d.temporada ? d.texto_inicio.trim() || null : null,
     };
     if (id) {
       fila.slug = d.slug;

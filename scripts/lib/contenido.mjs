@@ -2,6 +2,7 @@
 // `img(ruta, opciones)` es la función que devuelve el HTML de una imagen (la provee build.mjs).
 import { htmlTarjetaRebanada, rebanadaPublica, textoPrecioDesde, fraseAnticipacion, textoDias } from "../../src/js/comun/sitio.mjs";
 import { enlaceWa } from "../../src/js/comun/whatsapp.cjs";
+import { htmlOpciones, mensajeWhatsapp, eleccion, normalizarPresentaciones, normalizarSabores, precioDesdeDe } from "../../src/js/comun/presentaciones.mjs";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoPlano = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -55,6 +56,10 @@ export function botonAmpliar(item, id = "") {
   return `<button type="button"${id ? ` id="${id}"` : ""} class="foto-ampliar" data-accion="ampliar-foto" aria-label="Ampliar foto${item ? `: ${esc(item.nombre)}` : ""}"${item ? attrsFotoGrande(item) + ` data-foto-alt="${esc(item.nombre)}"` : ""}><i class="fa fa-search-plus"></i></button>`;
 }
 
+/** Presentaciones y sabores para la vista rápida (JSON en atributos; solo si hay). */
+const attrsOpciones = (item) => (item.presentaciones?.length ? ` data-presentaciones="${esc(JSON.stringify(item.presentaciones))}"` : "")
+  + (item.sabores?.length ? ` data-sabores="${esc(JSON.stringify(item.sabores))}"` : "");
+
 export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = {}) {
   // Etiqueta (p. ej. "Más vendido"): centrada arriba de la foto, una línea (title con el texto completo por si se corta)
   const badge = item.etiqueta ? `<span class="boutique-badge" title="${esc(item.etiqueta)}">${esc(item.etiqueta)}</span>` : "";
@@ -63,7 +68,7 @@ export function tarjetaProducto(item, img, { lazy = true, prioridad = false } = 
   const precio = textoPrecioDesde(item.precioDesde);
   return `
           <div class="col-6 col-md-4 col-lg-3 mb-4 px-2">
-            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}${item.destacado ? " data-favorito" : ""}${attrsFotoGrande(item)}>
+            <a class="boutique-product-card" href="${item.url}"${CATEGORIAS_PEDIR_DISENO.has(item.catSlug) ? ` data-pedir="${esc(urlPedirDiseno(item))}"` : ""} data-nombre="${esc(item.nombre)}" data-imagen="${esc(item.imagenEstable || rutaAbs(item.imagen))}" data-descripcion="${esc(item.descripcion || "")}"${precio ? ` data-precio-desde="${esc(precio)}"` : ""}${attrsOpciones(item)}${item.destacado ? " data-favorito" : ""}${attrsFotoGrande(item)}>
               <div class="boutique-badge-container">
                 ${favorito}${badge}
                 <div class="boutique-product-img-wrapper">
@@ -101,8 +106,9 @@ export function renderCatalogo(catalogo, img) {
  * catálogo. Sin destacados, la sección no se publica.
  */
 export const MAX_FAVORITOS = 6;
-export function renderFavoritos(catalogo, img) {
-  const favoritos = catalogo.filter((p) => p.destacado).slice(0, MAX_FAVORITOS);
+export function renderFavoritos(catalogo, img, { excluir = new Set() } = {}) {
+  // Los productos de una temporada con bloque en Inicio no se repiten aquí
+  const favoritos = catalogo.filter((p) => p.destacado && !excluir.has(p.catSlug)).slice(0, MAX_FAVORITOS);
   if (!favoritos.length) return "";
   return `
   <section id="favoritos" class="product_section seccion-favoritos">
@@ -119,6 +125,36 @@ export function renderFavoritos(catalogo, img) {
       </div>
     </div>
   </section>`;
+}
+
+/**
+ * Bloques de temporada en Inicio: cada categoría de temporada vigente con «Mostrar en Inicio» (ya filtradas por
+ * fecha: RLS solo deja ver las vigentes). Nombre, texto, hasta 6 productos (destacados primero, el orden de
+ * catalogoDesdeSupabase) y «Ver catálogo». Sin temporadas vigentes no se publica nada.
+ */
+export function temporadasInicio(categorias, catalogo) {
+  return categorias
+    .filter((c) => c.temporada && c.mostrar_en_inicio)
+    .map((c) => ({ cat: c, items: catalogo.filter((p) => p.catSlug === c.slug) }))
+    .filter((t) => t.items.length);
+}
+export function renderTemporadas(temporadas, img) {
+  return temporadas.map(({ cat, items }) => `
+  <section id="temporada-${esc(cat.slug)}" class="product_section seccion-temporada">
+    <div class="container">
+      <div class="boutique-category-section">
+        <div class="heading_container heading_center mb-5">
+          <h2 class="boutique-category-title">${esc(cat.nombre)}</h2>${cat.texto_inicio ? `
+          <p class="temporada-texto">${esc(cat.texto_inicio)}</p>` : ""}
+        </div>
+        <div class="row justify-content-center">${items.slice(0, MAX_FAVORITOS).map((p) => tarjetaProducto(p, img)).join("")}
+        </div>
+        <div class="text-center mt-2">
+          <a href="/catalogo/${esc(cat.slug)}" class="btn-primary-custom">Ver catálogo</a>
+        </div>
+      </div>
+    </div>
+  </section>`).join("");
 }
 
 // ------------------------------------------------------------------ Página de producto
@@ -225,7 +261,9 @@ export function paginaProducto(item, catalogo, img, SITE) {
   const desc = textoPlano(item.descripcion);
   let description = `${desc} Pídelo en Corazón de Coco, Cosamaloapan, Veracruz.`;
   if (description.length > 155) description = description.slice(0, 152).replace(/\s+\S*$/, "") + "…";
-  const waTexto = `¡Hola! Me gustaría cotizar: ${item.nombre}. ¿Me comparten el precio y la disponibilidad?`;
+  const elegido = eleccion(item.presentaciones, item.sabores);
+  const waTexto = mensajeWhatsapp(item.nombre, elegido);
+  const opciones = htmlOpciones({ nombre: item.nombre, presentaciones: item.presentaciones, sabores: item.sabores, id: "producto" });
   const waUrl = enlaceWa(SITE.whatsapp, waTexto);
   const pedirDiseno = CATEGORIAS_PEDIR_DISENO.has(item.catSlug);
   const precio = textoPrecioDesde(item.precioDesde);
@@ -248,8 +286,10 @@ export function paginaProducto(item, catalogo, img, SITE) {
         url,
         brand: { "@type": "Brand", name: SITE.nombre },
         manufacturer: { "@type": "Bakery", name: SITE.nombre, url: SITE.url + "/" },
-        // Solo con "Precio desde" capturado (es el precio mínimo; el final se cotiza)
-        ...(precio ? { offers: { "@type": "Offer", price: Number(item.precioDesde).toFixed(2), priceCurrency: "MXN", url } } : {}),
+        // Una oferta por presentación; sin presentaciones, solo con "Precio desde" capturado (el final se cotiza)
+        ...(item.presentaciones?.length
+          ? { offers: item.presentaciones.map((x) => ({ "@type": "Offer", name: x.nombre, price: Number(x.precio).toFixed(2), priceCurrency: "MXN", url })) }
+          : precio ? { offers: { "@type": "Offer", price: Number(item.precioDesde).toFixed(2), priceCurrency: "MXN", url } } : {}),
       },
       {
         "@type": "BreadcrumbList",
@@ -305,13 +345,13 @@ export function paginaProducto(item, catalogo, img, SITE) {
         </div>
         <div class="col-md-6 d-flex flex-column justify-content-center">${precio ? `
           <p class="producto-precio producto-precio-grande">${esc(precio)}</p>` : ""}
-          <p class="boutique-modal-desc">${item.descripcion || ""}</p>
+          <p class="boutique-modal-desc">${item.descripcion || ""}</p>${opciones}
           <p class="producto-detalle-nota">${NOTA_PRODUCTO} ${fraseAnticipacion(SITE.diasAnticipacion)}</p>
           <div class="boutique-modal-actions acciones-doble mt-4">${pedirDiseno ? `
             <a href="${esc(urlPedirDiseno(item))}" data-pedir-diseno class="btn-primary-custom boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-birthday-cake mr-2" style="font-size: 1.2rem;"></i> Pedir este diseño
             </a>` : ""}
-            <a href="${waUrl}" target="_blank" rel="noopener" data-wa-origen="producto" class="${pedirDiseno ? "btn-outline-custom btn-sobre-blanco" : "btn-primary-custom"} boutique-pill-btn d-inline-flex align-items-center">
+            <a href="${waUrl}" target="_blank" rel="noopener" data-wa-origen="producto"${opciones ? " data-wa-opciones" : ""} class="${pedirDiseno ? "btn-outline-custom btn-sobre-blanco" : "btn-primary-custom"} boutique-pill-btn d-inline-flex align-items-center">
               <i class="fa fa-whatsapp mr-2" style="font-size: 1.2rem;"></i> Pedir por WhatsApp
             </a>
             <button type="button" data-accion="compartir" data-url="${esc(url)}" data-titulo="${esc(item.nombre)}" class="btn-outline-custom boutique-pill-btn btn-sobre-blanco d-inline-flex align-items-center">
@@ -467,9 +507,12 @@ export function catalogoDesdeSupabase(categorias, productos) {
     const deCategoria = productos.filter((x) => x.categoria_id === cat.id);
     for (const p of [...deCategoria.filter((x) => x.destacado), ...deCategoria.filter((x) => !x.destacado)]) {
       if (!p.foto) { console.warn(`  Aviso: "${p.nombre}" no tiene foto; no se publica hasta que la tenga.`); continue; }
+      const presentaciones = normalizarPresentaciones(p.presentaciones);
       lista.push({
         nombre: p.nombre, descripcion: p.descripcion || "", etiqueta: p.etiqueta || null, imagen: p.foto,
-        precioDesde: p.precio_desde ?? null,
+        // Con presentaciones, «Desde» es la más barata; si no, el precio capturado a mano
+        precioDesde: precioDesdeDe(presentaciones, p.precio_desde ?? null),
+        presentaciones, sabores: normalizarSabores(p.sabores),
         destacado: !!p.destacado, categoria: cat.nombre, catSlug: cat.slug, slug: p.slug,
         url: `/catalogo/${cat.slug}/${p.slug}`,
       });
