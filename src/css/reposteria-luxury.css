@@ -2752,6 +2752,39 @@ picture.foto > img {
   text-underline-offset: 6px;
 }
 
+/* Banner del cotizador (Inicio): dos botones iguales; en línea en escritorio, apilados a todo el ancho en móvil */
+.banner-cotizador-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.banner-cotizador-acciones a {
+  justify-content: center;
+  min-height: 52px;
+  padding: 12px 28px !important;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+  .banner-cotizador-acciones {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .banner-cotizador-acciones {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .banner-cotizador-acciones a {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
 /* ==========================================================================
    SIN REBANADAS DISPONIBLES: la sección #antojos se vuelve una franja compacta (una tarjeta)
    ========================================================================== */
