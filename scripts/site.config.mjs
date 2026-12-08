@@ -26,8 +26,8 @@ export const JS_BAJO_DEMANDA = ["pedido.js"];
 // Catálogo completo (/catalogo) y páginas de categoría (/catalogo/<categoria>): las genera la misma plantilla
 // (paginaListado en scripts/lib/contenido.mjs) con los mismos scripts: tarjetas, vista rápida y visor de fotos.
 export const CATALOGO = {
-  h1: "Nuestro Catálogo",
-  title: "Catálogo de Pasteles y Postres | Corazón de Coco Cosamaloapan",
+  h1: "Nuestro catálogo",
+  title: "Catálogo de pasteles y postres | Corazón de Coco Cosamaloapan",
   description: "Más de 75 diseños de pasteles temáticos, cupcakes, fresas y mesas de postres hechos en Cosamaloapan, Veracruz. Cotiza tu favorito por WhatsApp.",
   intro: "Explora nuestros pasteles temáticos, postres enteros y creaciones exclusivas de alta repostería.",
   scripts: ["opciones-producto.js", "product.js", "visor.js"],
@@ -38,7 +38,7 @@ export const PAGINAS = [
   {
     archivo: "index",
     ruta: "/",
-    title: "Corazón de Coco | Pasteles y Repostería en Cosamaloapan, Veracruz",
+    title: "Corazón de Coco | Pasteles y repostería en Cosamaloapan, Veracruz",
     description: "Pasteles personalizados, rebanadas del día, cupcakes y mesas de postres en Cosamaloapan, Veracruz. Haz tu pedido fácil por WhatsApp.",
     dock: "inicio",
     headExtra: ["jsonld-bakery"],
@@ -46,7 +46,7 @@ export const PAGINAS = [
   {
     archivo: "disenar",
     ruta: "/disenar",
-    title: "Diseña tu Pastel Personalizado | Corazón de Coco Cosamaloapan",
+    title: "Diseña tu pastel personalizado | Corazón de Coco Cosamaloapan",
     description: "Elige tamaño, bizcocho, relleno y dedicatoria de tu pastel y envía tu solicitud de cotización por WhatsApp. Repostería en Cosamaloapan, Ver.",
     dock: "disenar",
     scripts: ["builder.js"],
@@ -54,14 +54,14 @@ export const PAGINAS = [
   {
     archivo: "nosotros",
     ruta: "/nosotros",
-    title: "Nuestra Historia | Corazón de Coco, Repostería en Cosamaloapan",
+    title: "Nuestra historia | Corazón de Coco, repostería en Cosamaloapan",
     description: "Conoce Corazón de Coco: repostería artesanal y pasteles personalizados hechos con dedicación en Cosamaloapan, Veracruz.",
     dock: "menu",
   },
   {
     archivo: "contacto",
     ruta: "/contacto",
-    title: "Contacto y Pedidos | Corazón de Coco Cosamaloapan, Veracruz",
+    title: "Contacto y pedidos | Corazón de Coco Cosamaloapan, Veracruz",
     description: "Pide tus pasteles y postres en Cosamaloapan, Veracruz. Escríbenos por WhatsApp al {telefono} o síguenos en Instagram y Facebook.",
     dock: "menu",
   },

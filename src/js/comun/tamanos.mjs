@@ -5,7 +5,7 @@ export const BUILDER_TAMANOS = {
   "chico": { nombre: "Chico", porciones: "8 a 10 personas" },
   "mediano": { nombre: "Mediano", porciones: "15 personas" },
   "grande": { nombre: "Grande", porciones: "20 personas" },
-  "extra": { nombre: "Extra Grande", porciones: "30 personas" },
+  "extra": { nombre: "Extra grande", porciones: "30 personas" },
   "fiesta": { nombre: "Fiesta / Pisos", porciones: "40+ personas" },
 };
 export const CLAVES_TAMANO = Object.keys(BUILDER_TAMANOS);

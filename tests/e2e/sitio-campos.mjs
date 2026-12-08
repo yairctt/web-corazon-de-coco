@@ -122,7 +122,7 @@ for (const ancho of [390, 1440]) {
   const { p, ctx, errores } = await pagina("/contacto");
   const visible = await p.isVisible('[data-cdc="formas-pago-item"]');
   const texto = (await p.textContent('[data-cdc="formas-pago"]')).trim();
-  ok(esperado.length ? visible && esperado.every((m) => texto.includes(m)) : !visible, `contacto: «Formas de pago» (${texto || "oculta"})`);
+  ok(esperado.length ? visible && esperado.every((m) => texto.toLowerCase().includes(m.toLowerCase())) : !visible, `contacto: «Formas de pago» (${texto || "oculta"})`);
   ok(errores.length === 0, `sin errores de JS ${errores.join(" | ")}`);
   await ctx.close();
   const vacio = await pagina("/contacto", { ajustes: (d) => d.map((a) => ({ ...a, metodos_pago: [] })) });
@@ -131,7 +131,7 @@ for (const ancho of [390, 1440]) {
   await vacio.ctx.close();
   const otros = await pagina("/contacto", { ajustes: (d) => d.map((a) => ({ ...a, metodos_pago: ["Efectivo", "Vales"] })) });
   await esperar(otros.p, () => document.documentElement.dataset.cdcEnVivo);
-  ok((await otros.p.textContent('[data-cdc="formas-pago"]')).trim() === "Efectivo y Vales", "contacto: incluye los «otros» métodos en vivo");
+  ok((await otros.p.textContent('[data-cdc="formas-pago"]')).trim() === "Efectivo y vales", "contacto: incluye los «otros» métodos en vivo (estilo oración)");
   await otros.ctx.close();
 }
 
@@ -162,7 +162,7 @@ for (const ancho of [390, 1440]) {
   const dirPasteles = path.join(root, "catalogo", "pasteles");
   const unaPagina = fs.readdirSync(dirPasteles).find((f) => f.endsWith(".html") && f !== "index.html");
   ok(html(path.join("catalogo", "pasteles", unaPagina)).includes(fraseAnticipacion(d)), `página de producto: «${fraseAnticipacion(d)}»`);
-  ok(!/Mínimo 3 días|Pedidos con 3 días/.test(html("disenar.html")) || d === 3, "sin «3 días» fijos");
+  ok(!/[Mm]ínimo 3 días|Pedidos con 3 días/.test(html("disenar.html")) || d === 3, "sin «3 días» fijos");
 }
 
 // 8. openingHours del JSON-LD desde el horario de Ajustes

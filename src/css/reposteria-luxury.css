@@ -2752,53 +2752,144 @@ picture.foto > img {
   text-underline-offset: 6px;
 }
 
+/* Banner del cotizador (Inicio): dos botones iguales; en línea en escritorio, apilados a todo el ancho en móvil */
+.banner-cotizador-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.banner-cotizador-acciones a {
+  justify-content: center;
+  min-height: 52px;
+  padding: 12px 28px !important;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+  .banner-cotizador-acciones {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .banner-cotizador-acciones {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .banner-cotizador-acciones a {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
 /* ==========================================================================
-   SIN REBANADAS DISPONIBLES (invitación a pedir por encargo, debajo de la grilla)
+   SIN REBANADAS DISPONIBLES: la sección #antojos se vuelve una franja compacta (una tarjeta)
    ========================================================================== */
-.sin-rebanadas {
-  max-width: 640px;
-  margin: 24px auto 0 auto;
-  text-align: center;
+.seccion-antojos.seccion-antojos--vacia {
+  padding: 28px 0 !important;
+}
+
+.franja-sin-rebanadas {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
   background: var(--c-brand-cream);
   border: 1px solid var(--c-brand-border);
   border-radius: 20px;
-  padding: 28px 22px;
+  padding: 18px 22px;
+  box-shadow: var(--shadow-brand-sm);
 }
 
-.sin-rebanadas-icono {
-  width: 60px;
-  height: 60px;
+.franja-sin-rebanadas-icono {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 14px auto;
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   color: var(--c-brand-dark);
   box-shadow: var(--shadow-brand-sm);
 }
 
-.sin-rebanadas-titulo {
+.franja-sin-rebanadas-cuerpo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.franja-sin-rebanadas-titulo {
   font-family: var(--font-title);
-  font-size: 2rem;
+  font-size: 1.75rem;
   font-weight: 700;
+  line-height: 1.15;
   color: var(--c-brand-dark);
-  margin-bottom: 8px;
+  margin: 0 0 2px 0;
 }
 
-.sin-rebanadas-texto {
+.franja-sin-rebanadas-texto {
+  font-size: 0.98rem;
   color: #555;
-  max-width: 480px;
-  margin: 0 auto 18px auto;
-  line-height: 1.6;
+  margin: 0;
+  line-height: 1.4;
 }
 
-.sin-rebanadas-acciones {
+.franja-sin-rebanadas-texto a {
+  color: var(--c-brand-dark);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.franja-sin-rebanadas-acciones {
+  flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
   gap: 10px;
-  justify-content: center;
+}
+
+.franja-sin-rebanadas-acciones a {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .seccion-antojos.seccion-antojos--vacia {
+    padding: 16px 0 20px 0 !important;
+  }
+  .franja-sin-rebanadas {
+    flex-wrap: wrap;
+    gap: 12px 14px;
+    padding: 14px 14px 16px 14px;
+    border-radius: 18px;
+  }
+  .franja-sin-rebanadas-icono {
+    width: 44px;
+    height: 44px;
+    font-size: 1.15rem;
+  }
+  .franja-sin-rebanadas-cuerpo {
+    flex-basis: calc(100% - 58px);
+  }
+  .franja-sin-rebanadas-titulo {
+    font-size: 1.35rem;
+  }
+  .franja-sin-rebanadas-texto {
+    font-size: 0.88rem;
+  }
+  .franja-sin-rebanadas-acciones {
+    width: 100%;
+  }
+  .franja-sin-rebanadas-acciones a {
+    flex: 1 1 0;
+    padding: 10px 12px !important;
+    font-size: 0.9rem;
+  }
 }
 
 /* ==========================================================================

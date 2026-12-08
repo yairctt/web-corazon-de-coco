@@ -116,11 +116,11 @@ function crearElementosBandejaEnDOM() {
         <span id="bandejaNumBubble" class="bandeja-num-bubble">0</span>
       </div>
       <div class="bandeja-info-resumen">
-        <span class="bandeja-titulo">Tu Bandeja</span>
+        <span class="bandeja-titulo">Tu bandeja</span>
         <span id="bandejaTotalPrecio" class="bandeja-total-precio">$0 MXN</span>
       </div>
       <button type="button" class="bandeja-btn-abrir" data-accion="abrir-bandeja">
-        Ver Pedido <i class="fa fa-chevron-right"></i>
+        Ver pedido <i class="fa fa-chevron-right"></i>
       </button>
     </div>
 
@@ -130,7 +130,7 @@ function crearElementosBandejaEnDOM() {
         <div class="cajita-header">
           <div class="cajita-header-title">
             <i class="fa fa-shopping-basket" style="color: var(--c-brand-dark); font-size: 1.3rem;"></i>
-            <h4>Tu Selección de Postres</h4>
+            <h4>Tu selección de postres</h4>
           </div>
           <button type="button" class="cajita-close-btn" data-accion="cerrar-bandeja">&times;</button>
         </div>
@@ -221,7 +221,7 @@ function renderizarCajitaModal(items, totalMonto) {
         <h5 style="color: var(--c-brand-dark, #2E4057); font-weight: 700; margin-bottom: 8px;">Tu bandeja está vacía</h5>
         <p style="color: #777; font-size: 0.92rem; margin-bottom: 18px;">Agrega una o más rebanadas frescas para continuar con tu pedido.</p>
         <a href="/#antojos" data-accion="cerrar-bandeja" class="btn-primary-custom" style="font-size: 0.88rem; padding: 9px 22px; text-decoration: none;">
-          <i class="fa fa-cutlery mr-1"></i> Ver Rebanadas de Hoy
+          <i class="fa fa-cutlery mr-1"></i> Ver rebanadas de hoy
         </a>
       </div>
     `;

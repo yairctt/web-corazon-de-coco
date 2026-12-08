@@ -105,7 +105,7 @@ const elegido = (p) => p.evaluate(() => document.querySelector(".cdc-cal-dia.ele
   const { p, ctx } = await abrir({ fechas: [], ajustes: { cerrado: true, cerrado_mensaje: "Estamos de vacaciones.", cerrado_hasta: regreso, dias_anticipacion: 5 } });
   ok(await p.isVisible("#avisoCerrado"), `aviso de cerrado visible: "${(await p.textContent("#avisoCerrado")).trim()}"`);
   ok((await elegido(p)) === regreso, `solo se puede elegir desde el regreso (${regreso})`);
-  ok((await p.textContent('[data-cdc="titulo-fecha"]')).includes("Mínimo 5 días"), "el título usa la anticipación configurada (5 días)");
+  ok((await p.textContent('[data-cdc="titulo-fecha"]')).includes("mínimo 5 días"), "el título usa la anticipación configurada (5 días)");
   await ctx.close();
 }
 

@@ -21,7 +21,7 @@ ok(await hay("#appDrawerOverlay.open"), "abrir menú lateral");
 await p.click('#appDrawerOverlay .cajita-close-btn');
 ok(!(await hay("#appDrawerOverlay.open")), "cerrar menú lateral");
 await p.click('[data-accion="abrir-drawer"].app-chip');
-ok(await hay("#appDrawerOverlay.open"), "chip 'Info & Pedidos' abre el menú");
+ok(await hay("#appDrawerOverlay.open"), "chip 'Info & pedidos' abre el menú");
 await p.click('#appDrawerOverlay [data-accion="cerrar-drawer"].cajita-close-btn');
 
 const card = '[data-antojo-id="red-velvet"]';

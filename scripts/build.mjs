@@ -22,7 +22,7 @@ import { lineasHorario, openingHours } from "../src/js/comun/horario.mjs";
 import { numeroWa, enlaceTel, telefonoVisible, telefonoCorto } from "../src/js/comun/whatsapp.cjs";
 import { CLAVES_TAMANO, precioTamano } from "../src/js/comun/tamanos.mjs";
 import {
-  textoTopbar, hayRebanadasDisponibles, SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlSinRebanadas,
+  textoTopbar, estadoRebanadas, SUBTITULO_REBANADAS, htmlSinRebanadas,
   htmlPromos, promoVigente, firmaRebanadas, firmaPromos, rebanadasVisibles, textoMetodosPago, textoPrecioDesde, tituloFechaEvento,
 } from "../src/js/comun/sitio.mjs";
 
@@ -353,13 +353,16 @@ async function renderPagina(p, contenido) {
 }
 
 // Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{favoritos}}}…)
-const hayRebanadas = hayRebanadasDisponibles(antojos);
+const estadoHoy = estadoRebanadas(antojos, datos.rebanadasAgotadasHoy ?? !!ajustes.ocultar_rebanadas_agotadas);
+const hayRebanadas = estadoHoy === "hay";
 const temporadas = temporadasInicio(datos.categorias, catalogo);
 const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
   firmaRebanadas: firmaRebanadas(antojos),
-  subtituloRebanadas: hayRebanadas ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS,
-  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(waNumero, diasAnticipacion),
+  subtituloRebanadas: SUBTITULO_REBANADAS,
+  claseSinRebanadas: hayRebanadas ? "" : " seccion-antojos--vacia",
+  conRebanadasOculto: hayRebanadas ? "" : " hidden",
+  sinRebanadas: hayRebanadas ? "" : htmlSinRebanadas(estadoHoy, waNumero),
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
@@ -425,8 +428,8 @@ const purgado = await new PurgeCSS().purge({
   safelist: {
     // estados que se agregan por JS o por interacción
     standard: ["open", "show", "active", "activa", "has-items", "top-bar-hidden", "modal-open-scroll-lock", "d-none",
-      "rebanada-agotada", "hot", "fade", "collapse", "collapsing", "disabled"],
-    greedy: [/^modal/, /^boutique-modal/, /^cajita/, /^bandeja/, /^antojo-toast/],
+      "rebanada-agotada", "hot", "fade", "collapse", "collapsing", "disabled", "seccion-antojos--vacia"],
+    greedy: [/^modal/, /^boutique-modal/, /^cajita/, /^bandeja/, /^antojo-toast/, /^franja-sin-rebanadas/],
   },
 });
 const cssMin = (await esbuild.transform(purgado[0].css, { loader: "css", minify: true, charset: "utf8" })).code;
