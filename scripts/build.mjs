@@ -11,7 +11,7 @@ import { minify as minificarHtml } from "html-minifier-terser";
 import sharp from "sharp";
 import { SITE, CSS_FILES, JS_COMUNES, JS_BAJO_DEMANDA, PAGINAS, FUENTES_PRECARGA, CATEGORIAS, CATALOGO } from "./site.config.mjs";
 import {
-  renderAntojos, renderFavoritos, paginaProducto, paginaListado, paginaRedireccion,
+  renderAntojos, renderFavoritos, renderTemporadas, temporadasInicio, paginaProducto, paginaListado, paginaRedireccion,
   catalogoDesdeSupabase, rebanadasComoAntojos, textosCategoria, esc as escHtml, CATEGORIAS_PEDIR_DISENO,
 } from "./lib/contenido.mjs";
 import { crearIconos } from "./lib/iconos.mjs";
@@ -354,6 +354,7 @@ async function renderPagina(p, contenido) {
 
 // Contenido pre-renderizado que se inserta en las páginas ({{{antojos}}}, {{{favoritos}}}…)
 const hayRebanadas = hayRebanadasDisponibles(antojos);
+const temporadas = temporadasInicio(datos.categorias, catalogo);
 const contenidoGenerado = {
   antojos: renderAntojos(antojos, img),
   firmaRebanadas: firmaRebanadas(antojos),
@@ -362,7 +363,8 @@ const contenidoGenerado = {
   promos: htmlPromos(promosVigentes, (p) => img(p.foto, { alt: p.titulo, lazy: true, sizes: "(max-width: 767.98px) 100vw, 300px" })),
   firmaPromos: firmaPromos(promosVigentes),
   promosOculto: promosVigentes.length ? "" : " hidden",
-  favoritos: renderFavoritos(catalogo, img),
+  temporadas: renderTemporadas(temporadas, img),
+  favoritos: renderFavoritos(catalogo, img, { excluir: new Set(temporadas.map((t) => t.cat.slug)) }),
 };
 
 const salidas = []; // { archivo, html, ruta }
@@ -388,7 +390,7 @@ escribir(path.join(DIST, "datos", "disenos.json"), JSON.stringify(Object.fromEnt
 // Una página estática por producto: /catalogo/<categoria>/<slug>
 for (const item of catalogo) {
   const { contenido, meta } = paginaProducto(item, catalogo, img, sitio);
-  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo", scripts: ["visor.js"] }, contenido) });
+  salidas.push({ archivo: `${item.url.slice(1)}.html`, ruta: item.url, html: await renderPagina({ ...meta, dock: "catalogo", scripts: ["visor.js", ...(item.presentaciones.length || item.sabores.length ? ["opciones-producto.js"] : [])] }, contenido) });
 }
 
 // Redirecciones registradas en Supabase (slug cambiado, producto borrado u oculto): página mínima con

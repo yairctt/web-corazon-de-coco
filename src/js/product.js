@@ -53,8 +53,21 @@
       modalPrecio.textContent = card.dataset.precioDesde || '';
       modalPrecio.hidden = !card.dataset.precioDesde;
     }
+    // Presentaciones y sabores (opciones-producto.js): tabla, selectores y WhatsApp con la elección
+    const modalOpciones = document.getElementById('modalOpciones');
+    const op = window.CDC_OPCIONES;
+    const leerLista = (v) => { try { const l = JSON.parse(v || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+    const presentaciones = leerLista(card.dataset.presentaciones);
+    const sabores = leerLista(card.dataset.sabores);
+    if (modalOpciones) modalOpciones.innerHTML = op ? op.htmlOpciones({ nombre: nombre, presentaciones: presentaciones, sabores: sabores, id: 'modal' }) : '';
+    const bloque = modalOpciones && modalOpciones.querySelector('[data-opciones]');
     if (linkWa) {
-      linkWa.href = "https://wa.me/" + window.WHATSAPP_NUMERO + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar: " + nombre + ". ¿Me comparten el precio y la disponibilidad?");
+      if (bloque) linkWa.setAttribute('data-wa-opciones', ''); else linkWa.removeAttribute('data-wa-opciones');
+      if (bloque) {
+        op.actualizar(bloque);
+      } else {
+        linkWa.href = "https://wa.me/" + window.WHATSAPP_NUMERO + "?text=" + encodeURIComponent("¡Hola! Me gustaría cotizar: " + nombre + ". ¿Me comparten el precio y la disponibilidad?");
+      }
     }
     // Pasteles: "Pedir este diseño" (lleva a /disenar con el diseño precargado) y WhatsApp pasa a secundario.
     // Las demás categorías siguen con "Pedir por WhatsApp" como acción principal.

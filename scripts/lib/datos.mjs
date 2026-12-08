@@ -65,8 +65,8 @@ export const urlFoto = (fuente, ruta) => `${fuente.url}/storage/v1/object/public
  */
 export async function leerContenido(fuente) {
   const [categorias, productos, rebanadas, ajustes, promociones, redirecciones] = await Promise.all([
-    consultar(fuente, "categorias", "select=id,slug,nombre,h1,titulo_seo,descripcion_seo,intro,orden&order=orden.asc,nombre.asc"),
-    consultar(fuente, "productos", "select=id,categoria_id,slug,nombre,descripcion,etiqueta,precio_desde,foto,destacado,orden&order=orden.asc,nombre.asc"),
+    consultar(fuente, "categorias", "select=id,slug,nombre,h1,titulo_seo,descripcion_seo,intro,orden,temporada,mostrar_en_inicio,texto_inicio&order=orden.asc,nombre.asc"),
+    consultar(fuente, "productos", "select=id,categoria_id,slug,nombre,descripcion,etiqueta,precio_desde,presentaciones,sabores,foto,destacado,orden&order=orden.asc,nombre.asc"),
     consultar(fuente, "rebanadas", `select=${COLUMNAS_REBANADA_PUBLICA}&order=orden.asc,nombre.asc`),
     consultar(fuente, "ajustes", "select=*&id=eq.1"),
     consultar(fuente, "promociones", "select=id,titulo,texto,foto,boton_texto,boton_url,inicio,fin,orden&order=orden.asc,inicio.asc"),
