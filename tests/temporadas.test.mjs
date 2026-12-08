@@ -29,7 +29,8 @@ describe("Presentaciones y sabores (módulo compartido)", () => {
     assert.deepEqual(validarOpciones([{ nombre: "6 piezas", precio: "345" }, { nombre: "", precio: "" }], ["Limón"]), {});
     assert.ok(validarOpciones([{ nombre: "", precio: "10" }], []).presentaciones);
     assert.ok(validarOpciones([{ nombre: "Caja", precio: "" }], []).presentaciones);
-    assert.ok(validarOpciones([], ["x".repeat(41)]).sabores);
+    assert.ok(validarOpciones([], ["x".repeat(81)]).sabores);
+    assert.deepEqual(validarOpciones([], ["Chocolate con cheesecake y crema de avellana"]), {});
   });
   test("mensaje de WhatsApp con la elección (y el de siempre sin opciones)", () => {
     assert.equal(mensajeWhatsapp("Mini tartas", { presentacion: "6 piezas", sabor: "Limón", conOpciones: true }), "Hola, me interesa Mini tartas · 6 piezas · Limón");

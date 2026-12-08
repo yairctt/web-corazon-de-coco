@@ -167,7 +167,7 @@ export async function formProducto(ctx) {
       ${editorLista({
         nombre: "sabores", etiqueta: "Sabores", agregar: "Agregar sabor",
         ayuda: "Opcional. Con dos o más, el cliente elige uno al pedir por WhatsApp.",
-        campos: [{ clave: "sabor", etiqueta: "Sabor", placeholder: "Ej. Red velvet", max: 40 }],
+        campos: [{ clave: "sabor", etiqueta: "Sabor", placeholder: "Ej. Red velvet", max: 80 }],
         valores: p.sabores || [],
       })}
       <div class="tarjeta" style="margin-bottom:16px">

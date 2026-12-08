@@ -6,7 +6,7 @@ import { textoPrecioDesde } from "./sitio.mjs";
 export const MAX_PRESENTACIONES = 20;
 export const MAX_SABORES = 20;
 export const LARGO_PRESENTACION = 60;
-export const LARGO_SABOR = 40;
+export const LARGO_SABOR = 80;
 export const PRECIO_MAXIMO = 100000;
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
