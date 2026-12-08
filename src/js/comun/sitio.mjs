@@ -117,21 +117,34 @@ export function rebanadasVisibles(filas, ajustes) {
 }
 export const COLUMNAS_REBANADA_PUBLICA = "clave,nombre,descripcion,precio,foto,etiqueta,resaltada,disponible,nivel,orden";
 
-export const SUBTITULO_CON_REBANADAS ="Elige tus favoritas y pide directo a WhatsApp.";
-export const SUBTITULO_SIN_REBANADAS = "Por hoy se terminaron las rebanadas. ¡Pide tu pastel por encargo!";
-export const hayRebanadasDisponibles = (antojos) => antojos.some((a) => a.disponible !== false);
+export const SUBTITULO_REBANADAS = "Elige tus favoritas y pide directo a WhatsApp.";
 
-/** Invitación a pedir por encargo cuando ninguna rebanada está disponible (va debajo de la grilla). */
-export function htmlSinRebanadas(whatsapp, dias = 3) {
-  const wa = enlaceWa(whatsapp, "¡Hola! Me gustaría pedir un pastel por encargo. ¿Qué fechas tienen disponibles?");
+/**
+ * Estado de las rebanadas de hoy en Inicio:
+ *   "hay"      al menos una se puede pedir (la sección se ve como siempre);
+ *   "agotadas" las del menú ya se acabaron (se ven como "Agotado", o están ocultas por el ajuste);
+ *   "ninguna"  no hay rebanadas en el menú.
+ * hayAgotadasOcultas: lo que responde rebanadas_agotadas_hoy() (o, si no respondió, una aproximación).
+ */
+export function estadoRebanadas(antojos, hayAgotadasOcultas = false) {
+  if (antojos.some((a) => a.disponible !== false)) return "hay";
+  return antojos.length || hayAgotadasOcultas ? "agotadas" : "ninguna";
+}
+
+/** Franja compacta que reemplaza la sección de rebanadas cuando no hay ninguna disponible. */
+export function htmlSinRebanadas(estado, whatsapp) {
+  const titulo = estado === "ninguna" ? "Hoy no hay rebanadas" : "Hoy ya se acabaron las rebanadas";
+  const wa = enlaceWa(whatsapp, "¡Hola! Me gustaría apartar rebanadas para mañana. ¿Cuáles va a haber?");
   return `
-      <div class="sin-rebanadas">
-        <div class="sin-rebanadas-icono"><i class="fa fa-birthday-cake"></i></div>
-        <h3 class="sin-rebanadas-titulo">Tu pastel puede ser el siguiente</h3>
-        <p class="sin-rebanadas-texto">Las rebanadas de hoy ya volaron, pero horneamos pasteles por encargo con ${textoDias(dias)} de anticipación: a tu gusto, para tu fecha.</p>
-        <div class="sin-rebanadas-acciones">
-          <a href="/disenar" class="btn-primary-custom"><i class="fa fa-magic"></i> Diseñar mi pastel</a>
-          <a href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="sin-rebanadas" class="btn-outline-custom btn-sobre-blanco"><i class="fa fa-whatsapp"></i> Pedir por WhatsApp</a>
+      <div class="franja-sin-rebanadas" data-estado="${estado}">
+        <div class="franja-sin-rebanadas-icono" aria-hidden="true"><i class="fa fa-birthday-cake"></i></div>
+        <div class="franja-sin-rebanadas-cuerpo">
+          <h2 class="franja-sin-rebanadas-titulo">${titulo}</h2>
+          <p class="franja-sin-rebanadas-texto">Aparta las de mañana <a href="${esc(wa)}" target="_blank" rel="noopener" data-wa-origen="sin-rebanadas">por WhatsApp <i class="fa fa-whatsapp"></i></a></p>
+        </div>
+        <div class="franja-sin-rebanadas-acciones">
+          <a href="/catalogo" class="btn-outline-custom btn-sobre-blanco">Ver catálogo</a>
+          <a href="/disenar" class="btn-primary-custom">Pide tu pastel</a>
         </div>
       </div>`;
 }

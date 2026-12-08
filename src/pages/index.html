@@ -30,21 +30,23 @@
   <!-- ==========================================================================
        SECCIÓN: BARRA DE REBANADAS & ANTOJOS DEL DÍA (COMPRA INMEDIATA)
        ========================================================================== -->
-  <section id="antojos" class="seccion-antojos">
+  <!-- Sin ninguna rebanada disponible, la sección se vuelve una franja compacta (mismo #antojos; se actualiza en vivo) -->
+  <section id="antojos" class="seccion-antojos{{{claseSinRebanadas}}}" data-cdc="antojos">
     <div class="container">
-      <div class="antojos-header text-center mb-3">
-        <h2 class="antojos-title">Rebanadas & Antojos del Día</h2>
-        <p class="antojos-subtitle" data-cdc="subtitulo-rebanadas">
-          {{subtituloRebanadas}}
-        </p>
+      <div data-cdc="con-rebanadas"{{{conRebanadasOculto}}}>
+        <div class="antojos-header text-center mb-3">
+          <h2 class="antojos-title">Rebanadas & Antojos del Día</h2>
+          <p class="antojos-subtitle">
+            {{subtituloRebanadas}}
+          </p>
+        </div>
+
+        <!-- Grid dinámico interactivo con fotos 100% circulares y selectores de cantidad -->
+        <div class="row justify-content-center" id="gridAntojos" data-firma="{{firmaRebanadas}}">
+          {{{antojos}}}
+        </div>
       </div>
 
-      <!-- Grid dinámico interactivo con fotos 100% circulares y selectores de cantidad -->
-      <div class="row justify-content-center" id="gridAntojos" data-firma="{{firmaRebanadas}}">
-        {{{antojos}}}
-      </div>
-
-      <!-- Invitación a pedir por encargo cuando ninguna rebanada está disponible (se actualiza en vivo) -->
       <div data-cdc="sin-rebanadas">{{{sinRebanadas}}}</div>
     </div>
   </section>

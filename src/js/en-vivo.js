@@ -1,7 +1,7 @@
 /**
  * en-vivo.js - Contenido que la dueña cambia desde el panel y se ve al instante (sin publicar el sitio).
  *
- * Al cargar cada página se leen de Supabase (clave pública de solo lectura, RLS):
+ * Al cargar cada página se leen de Supabase (clave pública de solo lectura, RLS; en Inicio, las rebanadas cada minuto):
  *   - ajustes: aviso de la barra superior (o el mensaje de "cerrado temporalmente") y horario de contacto;
  *   - rebanadas del día (solo en inicio): las que están en el menú, disponibilidad, precios, textos y fotos;
  *   - promociones vigentes (solo en inicio).
@@ -10,8 +10,7 @@
  * Expone window.cdcSupabase (consultas) y el evento "cdc:ajustes" para el cotizador.
  */
 import {
-  esc, textoTopbar, htmlTarjetaRebanada, htmlSinRebanadas, hayRebanadasDisponibles,
-  SUBTITULO_CON_REBANADAS, SUBTITULO_SIN_REBANADAS, htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
+  esc, textoTopbar, htmlTarjetaRebanada, htmlSinRebanadas, estadoRebanadas, htmlPromos, promoVigente, firmaRebanadas, firmaPromos,
   rebanadaPublica, rebanadasVisibles, COLUMNAS_REBANADA_PUBLICA, textoMetodosPago,
 } from "./comun/sitio.mjs";
 import { lineasHorario } from "./comun/horario.mjs";
@@ -53,7 +52,7 @@ function aplicarAjustes(ajustes) {
 }
 
 // ----------------------------------------------------------------------------- Rebanadas
-function aplicarRebanadas(filas, whatsapp, dias) {
+function aplicarRebanadas(filas, whatsapp, hayAgotadasOcultas) {
   const grid = document.getElementById("gridAntojos");
   if (!grid) return;
   const items = filas.filter((r) => r.foto).map(rebanadaPublica);
@@ -83,16 +82,18 @@ function aplicarRebanadas(filas, whatsapp, dias) {
     if (typeof window.recargarCatalogoAntojos === "function") window.recargarCatalogoAntojos();
   }
 
-  // Sin rebanadas disponibles: cambia el subtítulo (misma altura) y aparece la invitación debajo de la grilla
-  const hay = hayRebanadasDisponibles(items);
-  const subtitulo = document.querySelector('[data-cdc="subtitulo-rebanadas"]');
-  const deseado = hay ? SUBTITULO_CON_REBANADAS : SUBTITULO_SIN_REBANADAS;
-  if (subtitulo && subtitulo.textContent.trim() !== deseado) subtitulo.textContent = deseado;
+  // Sin ninguna disponible: la sección se vuelve una franja compacta (mismo #antojos); si vuelve a haber, regresa
+  const estado = estadoRebanadas(items, hayAgotadasOcultas);
+  const hay = estado === "hay";
+  const seccion = document.querySelector('[data-cdc="antojos"]');
+  const conRebanadas = document.querySelector('[data-cdc="con-rebanadas"]');
   const caja = document.querySelector('[data-cdc="sin-rebanadas"]');
-  if (caja) {
-    if (hay && caja.innerHTML.trim()) caja.innerHTML = "";
-    if (!hay && !caja.innerHTML.trim()) caja.innerHTML = htmlSinRebanadas(whatsapp, dias);
-  }
+  if (!seccion || !conRebanadas || !caja) return;
+  seccion.classList.toggle("seccion-antojos--vacia", !hay);
+  conRebanadas.hidden = !hay;
+  const franja = caja.querySelector(".franja-sin-rebanadas");
+  if (hay) { if (franja) caja.innerHTML = ""; }
+  else if (!franja || franja.dataset.estado !== estado) caja.innerHTML = htmlSinRebanadas(estado, whatsapp);
 }
 
 // ----------------------------------------------------------------------------- Promociones
@@ -121,6 +122,38 @@ function aplicarPromos(promos) {
 }
 
 // ----------------------------------------------------------------------------- Arranque
+const leerRebanadas = () => Promise.all([
+  rest(`rebanadas?select=${COLUMNAS_REBANADA_PUBLICA}&order=orden.asc,nombre.asc`),
+  rest("rpc/rebanadas_agotadas_hoy"),
+]);
+function mostrarRebanadas([rebanadas, agotadasHoy], aj) {
+  if (!Array.isArray(rebanadas)) return;
+  // rebanadas_agotadas_hoy() distingue "se acabaron" de "no hay" aunque las agotadas estén ocultas; si no responde,
+  // con el ajuste encendido se supone que se acabaron
+  const hayAgotadasOcultas = typeof agotadasHoy === "boolean" ? agotadasHoy : !!(aj && aj.ocultar_rebanadas_agotadas);
+  aplicarRebanadas(rebanadasVisibles(rebanadas, aj), window.WHATSAPP_NUMERO, hayAgotadasOcultas);
+}
+
+// Con Inicio abierto, las rebanadas se vuelven a revisar cada minuto (solo con la pestaña visible) y al volver a
+// ella: si se agota la última, la sección pasa a la franja "sin rebanadas"; si vuelve a haber, regresa.
+const CADA_REVISION_MS = 60000;
+function revisarRebanadasPeriodicamente(ajIniciales) {
+  let ultima = Date.now();
+  let enCurso = false;
+  const revisar = async () => {
+    if (enCurso || document.hidden) return;
+    enCurso = true;
+    ultima = Date.now();
+    try {
+      const [ajustes, datos] = await Promise.all([rest("ajustes?select=ocultar_rebanadas_agotadas&id=eq.1"), leerRebanadas()]);
+      mostrarRebanadas(datos, (Array.isArray(ajustes) && ajustes[0]) || ajIniciales);
+    } finally { enCurso = false; }
+  };
+  setInterval(revisar, CADA_REVISION_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultima > CADA_REVISION_MS / 2) revisar(); });
+  window.cdcRevisarRebanadas = revisar; // para pruebas
+}
+
 async function iniciar() {
   const seccionPromos = document.querySelector('[data-cdc="promos"]');
   if (seccionPromos) filtrarPromosPorFecha(seccionPromos);
@@ -128,13 +161,14 @@ async function iniciar() {
   const esInicio = !!document.getElementById("gridAntojos");
   const [ajustes, rebanadas, promos] = await Promise.all([
     rest("ajustes?select=*&id=eq.1"),
-    esInicio ? rest(`rebanadas?select=${COLUMNAS_REBANADA_PUBLICA}&order=orden.asc,nombre.asc`) : null,
+    esInicio ? leerRebanadas() : null,
     seccionPromos ? rest("promociones?select=id,titulo,texto,foto,boton_texto,boton_url,inicio,fin,orden&order=orden.asc,inicio.asc") : null,
   ]);
   const aj = Array.isArray(ajustes) && ajustes[0];
   if (aj) aplicarAjustes(aj);
-  if (Array.isArray(rebanadas)) aplicarRebanadas(rebanadasVisibles(rebanadas, aj), window.WHATSAPP_NUMERO, aj && Number.isInteger(aj.dias_anticipacion) ? aj.dias_anticipacion : 3);
+  if (rebanadas) mostrarRebanadas(rebanadas, aj);
   if (Array.isArray(promos)) aplicarPromos(promos);
+  if (esInicio) revisarRebanadasPeriodicamente(aj);
   // Señal de que terminó (útil para pruebas y para revisar en el navegador): "ok" o "sin-datos"
   document.documentElement.dataset.cdcEnVivo = aj ? "ok" : "sin-datos";
 }
