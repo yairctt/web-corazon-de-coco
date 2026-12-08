@@ -33,12 +33,16 @@ export const textoDias = (n) => `${n} ${n === 1 ? "día" : "días"}`;
 /** Nota de las páginas de producto: "Pedidos con 3 días de anticipación." */
 export const fraseAnticipacion = (n) => (n > 0 ? `Pedidos con ${textoDias(n)} de anticipación.` : "Recibimos pedidos para el mismo día.");
 /** Título del paso de la fecha en /disenar (el cotizador lo actualiza en vivo). */
-export const tituloFechaEvento = (n) => (n > 0 ? `Fecha de tu Evento (Mínimo ${textoDias(n)} de anticipación)` : "Fecha de tu Evento");
+export const tituloFechaEvento = (n) => (n > 0 ? `Fecha de tu evento (mínimo ${textoDias(n)} de anticipación)` : "Fecha de tu evento");
 
 // ----------------------------------------------------------------------------- Formas de pago
-/** ["Efectivo", "Transferencia", "Tarjeta"] -> "Efectivo, Transferencia y Tarjeta" ("" si no hay). */
+/**
+ * ["Efectivo", "Transferencia", "Tarjeta"] -> "Efectivo, transferencia y tarjeta" ("" si no hay).
+ * En estilo oración: solo el primero con mayúscula (las siglas, como SPEI, se quedan igual).
+ */
 export function textoMetodosPago(metodos) {
-  const lista = (Array.isArray(metodos) ? metodos : []).map((m) => String(m || "").trim()).filter(Boolean);
+  const lista = (Array.isArray(metodos) ? metodos : []).map((m) => String(m || "").trim()).filter(Boolean)
+    .map((m, i) => (i ? m.replace(/^(\p{Lu})(?=\p{Ll})/u, (l) => l.toLowerCase()) : m));
   if (lista.length < 2) return lista[0] || "";
   return `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}`;
 }

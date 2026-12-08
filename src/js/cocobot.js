@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <button id="cocobot-send"><i class="fa fa-paper-plane"></i></button>
                 </div>
             </div>
-            <div id="cocobot-toggler" aria-label="Abrir Asistente">
+            <div id="cocobot-toggler" aria-label="Abrir asistente">
                 <i class="fa fa-comments" style="color: #ffffff; font-size: 26px;"></i>
             </div>
         </div>
