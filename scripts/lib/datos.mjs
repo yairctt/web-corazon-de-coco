@@ -40,17 +40,17 @@ export function fuenteDatos(entorno = process.env) {
   return { nombre: nombreDe(refDe(url)), url: url.replace(/\/+$/, ""), clave, turnstile: turnstile || "" };
 }
 
-async function consultar(fuente, tabla, query) {
+async function consultar(fuente, tabla, query, { intentos = 3 } = {}) {
   const url = `${fuente.url}/rest/v1/${tabla}?${query}`;
   let ultimoError;
-  for (let intento = 1; intento <= 3; intento++) {
+  for (let intento = 1; intento <= intentos; intento++) {
     try {
       const res = await fetch(url, { headers: { apikey: fuente.clave, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
       return await res.json();
     } catch (e) {
       ultimoError = e;
-      await new Promise((r) => setTimeout(r, intento * 1500));
+      if (intento < intentos) await new Promise((r) => setTimeout(r, intento * 1500));
     }
   }
   throw new Error(`No se pudo leer "${tabla}" de Supabase (${fuente.nombre}): ${ultimoError.message}`);
@@ -61,7 +61,7 @@ export const urlFoto = (fuente, ruta) => `${fuente.url}/storage/v1/object/public
 
 /**
  * Lee todo el contenido publicado.
- * Devuelve { categorias, productos, rebanadas, ajustes, promociones, redirecciones }.
+ * Devuelve { categorias, productos, rebanadas, ajustes, promociones, redirecciones, rebanadasAgotadasHoy }.
  */
 export async function leerContenido(fuente) {
   const [categorias, productos, rebanadas, ajustes, promociones, redirecciones] = await Promise.all([
@@ -73,5 +73,8 @@ export async function leerContenido(fuente) {
     consultar(fuente, "redirecciones", "select=origen,destino,permanente&order=origen.asc"),
   ]);
   if (!ajustes.length) throw new Error("La tabla ajustes está vacía en Supabase.");
-  return { categorias, productos, rebanadas, ajustes: ajustes[0], promociones, redirecciones };
+  // ¿Hay rebanadas del menú agotadas (aunque estén ocultas)? Solo cambia el título de la franja "sin rebanadas":
+  // si la función aún no existe en ese proyecto (migración pendiente), null y el build sigue.
+  const rebanadasAgotadasHoy = await consultar(fuente, "rpc/rebanadas_agotadas_hoy", "", { intentos: 1 }).catch(() => null);
+  return { categorias, productos, rebanadas, ajustes: ajustes[0], promociones, redirecciones, rebanadasAgotadasHoy };
 }

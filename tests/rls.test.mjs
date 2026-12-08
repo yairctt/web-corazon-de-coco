@@ -140,6 +140,10 @@ describe("Público (clave publishable)", () => {
       assert.deepEqual(data, [{ nombre: "[PRUEBA] Disponible" }]);
       const { data: comoAdmin } = await servicio.from("rebanadas").select("nombre").like("nombre", "[PRUEBA]%");
       assert.equal(comoAdmin.length, 4, "el panel sigue viendo todas");
+      // …pero el sitio sí puede saber que hay agotadas (solo un sí/no) para decir "Hoy ya se acabaron"
+      const { data: agotadas, error: errorRpc } = await publico.rpc("rebanadas_agotadas_hoy", {}, { get: true });
+      assert.equal(errorRpc, null);
+      assert.equal(agotadas, true);
     } finally {
       await servicio.from("ajustes").update({ ocultar_rebanadas_agotadas: false }).eq("id", 1);
     }
