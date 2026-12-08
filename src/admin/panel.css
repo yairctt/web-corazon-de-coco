@@ -504,3 +504,14 @@ input[type="date"].entrada, input[type="time"].entrada, input[type="datetime-loc
    aria-disabled: sin cambios o con campos por corregir. Se puede tocar (enfoca lo pendiente), pero se ve apagado. */
 .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 .btn[aria-disabled="true"]:active { transform: none; }
+
+/* Editor de presentaciones y sabores (lib/opciones.js) */
+.editor-filas { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.editor-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.editor-fila > .entrada { flex: 1 1 0; min-width: 0; }
+/* Presentación: tarjeta con el nombre arriba y, abajo, el precio y los botones */
+.editor-fila:has(.editor-precio) { padding: 8px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
+.editor-fila:has(.editor-precio) > .entrada { flex-basis: 100%; }
+.editor-fila > .editor-precio { flex: 0 1 140px; }
+.editor-botones { display: flex; gap: 2px; margin-left: auto; }
+.editor-botones .btn-icono[aria-disabled="true"] { opacity: 0.35; }
