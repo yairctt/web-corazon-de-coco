@@ -80,7 +80,17 @@ const elegido = (p) => p.evaluate(() => document.querySelector(".cdc-cal-dia.ele
   await p.focus(`[data-fecha="${inicial}"]`);
   await p.keyboard.press("ArrowRight");
   ok(await p.evaluate(() => document.activeElement.dataset.fecha), "las flechas mueven el foco");
-  const enfocada = await p.evaluate(() => document.activeElement.dataset.fecha);
+  // No depende de la fecha de hoy: el día siguiente puede estar cerrado (p. ej. sábado en el horario de dev).
+  // Enter sobre un día no disponible no cambia la elección; se avanza con las flechas hasta uno disponible.
+  const foco = () => p.evaluate(() => ({ fecha: document.activeElement.dataset.fecha, apagado: document.activeElement.getAttribute("aria-disabled") === "true" }));
+  let f = await foco();
+  if (f.apagado) {
+    await p.keyboard.press("Enter");
+    ok((await elegido(p)) === inicial, `Enter sobre un día no disponible no lo elige (${f.fecha})`);
+  }
+  for (let i = 0; i < 14 && f.apagado; i++) { await p.keyboard.press("ArrowRight"); f = await foco(); }
+  ok(!f.apagado, `las flechas llegan a un día disponible (${f.fecha})`);
+  const enfocada = f.fecha;
   await p.keyboard.press("Enter");
   ok((await elegido(p)) === enfocada, `Enter elige el día enfocado (${enfocada})`);
   const mesAntes = await p.textContent(".cdc-cal-mes");
